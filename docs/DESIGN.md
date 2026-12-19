@@ -1003,6 +1003,19 @@ Settled with the project owner (2026-12-11); colours come later.
   attunement and summary, tagged "with the GM": nothing about their magic
   is worked out yet (a ring of protection does not change AC), and
   attunement is not tracked.
+- **One-of-a-kind items** (`character.inventory {op: 'adjust', item, mod}`,
+  owner or GM): the gear on an inventory row takes one weapon, armor or
+  shield off its stack into an entry of its own, `base#n`, with `mod
+  {name?, hit?, dmg?, ac?, brands?}` (bonuses -5 to +5). `withGear` makes a
+  weapon or armor definition of it from the plain item, so readying, wearing
+  and attacks work as for any other. Brands (weapons): Bane (dice of a damage
+  type against up to four creature types: ConditionalDamage `vs`), Elemental
+  (an element's dice on every hit), Holy Avenger (2d10 radiant against
+  fiends and undead; while in hand, `traits.holyAura`: its side within 10 ft,
+  30 for a 17th-level paladin, saves against magic with advantage). A mod
+  made plain puts the item back on its stack. The SRD magic items these make
+  (+1 to +3 weapons, armor and shields, Holy Avenger, Dragon Slayer) are no
+  longer in the catalogue.
 - **Spells**: every spell the character has is listed, tagged "on the map"
   (the engine plays it) or "with the GM" (cast at the table: its slot is
   ticked by hand; the map refuses to cast it). Domain spells are marked ✦.

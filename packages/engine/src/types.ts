@@ -154,6 +154,50 @@ export interface ConditionalDamage {
   oncePerTurn?: boolean;
   /** advantage-or-ally: the attack has advantage, or another foe of the target stands within 5 ft of it (and no disadvantage); wounded: the target is below its hit point maximum. */
   when?: 'advantage-or-ally' | 'wounded';
+  /** Only against creatures of these types (a weapon's Bane brand). */
+  vs?: string[];
+}
+
+/** The kinds of creature (a creature's type is its first word). */
+export const CREATURE_TYPES = [
+  'aberration',
+  'beast',
+  'celestial',
+  'construct',
+  'dragon',
+  'elemental',
+  'fey',
+  'fiend',
+  'giant',
+  'humanoid',
+  'monstrosity',
+  'ooze',
+  'plant',
+  'undead',
+] as const;
+
+/** The elements an Elemental brand may carry. */
+export const ELEMENTS = ['fire', 'cold', 'lightning', 'acid', 'thunder'] as const;
+/** The dice a brand may add. */
+export const BRAND_DICE = ['1d4', '1d6', '1d8', '1d10', '2d6', '2d8', '2d10', '3d6'] as const;
+
+/**
+ * What a weapon carries beyond its bonus: Bane (more damage against some kinds of creature), Elemental (more damage of
+ * an element on every hit), Holy Avenger (2d10 radiant against fiends and undead, and while drawn an aura of
+ * advantage on saves against magic).
+ */
+export type Brand =
+  | { id: 'bane'; types: string[]; dice: (typeof BRAND_DICE)[number]; type: DamageType }
+  | { id: 'elemental'; element: (typeof ELEMENTS)[number]; dice: (typeof BRAND_DICE)[number] }
+  | { id: 'holy-avenger' };
+
+/** An item made one of a kind: its own name, a bonus to hit and damage (weapons) or to AC (armor, shields), and brands (weapons). */
+export interface ItemMod {
+  name?: string;
+  hit?: number;
+  dmg?: number;
+  ac?: number;
+  brands?: Brand[];
 }
 
 /**
@@ -311,6 +355,8 @@ export interface CreatureTraits {
   divineSense?: { uses: number };
   /** A paladin's auras, while it is conscious, over friendly creatures within `rangeFt`: Protection (its Charisma modifier on saves), Courage, Devotion. */
   auras?: { rangeFt: number; protection?: number; courage?: boolean; devotion?: boolean };
+  /** A Holy Avenger drawn: the bearer and its side within `rangeFt` have advantage on saves against magic. */
+  holyAura?: { rangeFt: number };
   /** Sacred Weapon: a Channel Divinity use for `bonus` on weapon attack rolls for a minute. */
   sacredWeapon?: { bonus: number };
   /** Turn Undead or Turn the Unholy: a Channel Divinity use; creatures of `types` within 30 ft save or are turned (destroyed at or under `destroyCr`). */

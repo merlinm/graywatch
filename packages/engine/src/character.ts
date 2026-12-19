@@ -26,8 +26,14 @@ import {
   type Ability,
   type Attack,
   type Condition,
+  type Brand,
+  BRAND_DICE,
   type ConditionalDamage,
+  CREATURE_TYPES,
+  DAMAGE_TYPES,
+  ELEMENTS,
   type CreatureStats,
+  type ItemMod,
   type CreatureTraits,
   type KengoTraits,
   type DamageType,
@@ -565,6 +571,8 @@ export interface ArmorDef {
   stealthDisadvantage: boolean;
   /** Where it comes from: see SOURCES. */
   source?: string;
+  /** One made one of a kind (a character's own, `base#n`): its bonus to AC is in its base. */
+  mod?: ItemMod;
 }
 interface Named {
   id: string;
@@ -599,6 +607,101 @@ export interface MagicInfo {
 }
 
 export const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary'] as const;
+
+/* ================================================================== */
+/* Items made one of a kind: a bonus, brands, a name of their own.     */
+/* ================================================================== */
+
+/** The plain item a one-of-a-kind item (`base#n`) was made from. */
+export const baseItem = (id: string) => id.split('#')[0]!;
+
+/** Whether an adjustment changes nothing: the item is plain again. */
+export const plainMod = (m: ItemMod | null | undefined) => !m || (!m.name && !m.hit && !m.dmg && !m.ac && !m.brands?.length);
+
+const signed = (n: number) => (n < 0 ? `${n}` : `+${n}`);
+
+/** The words for a brand, as the sheet shows it. */
+export function brandWords(b: Brand): string {
+  if (b.id === 'bane') return `Bane: +${b.dice} ${b.type} against ${b.types.join(', ')}`;
+  if (b.id === 'elemental') return `${b.element[0]!.toUpperCase()}${b.element.slice(1)}: +${b.dice} ${b.element}`;
+  return 'Holy Avenger: +2d10 radiant against fiends and undead; drawn, its bearer and allies near have advantage on saves against magic';
+}
+
+/** An adjustment checked and tidied (for a weapon, or armor; either, unsaid): a bonus of -5 to +5, at most four brands, a name of up to 60 letters; or what is wrong with it. */
+export function cleanMod(v: unknown, kind?: 'weapon' | 'armor'): ItemMod | string {
+  if (v === null || v === undefined) return {};
+  if (typeof v !== 'object' || Array.isArray(v)) return 'an adjustment is an object';
+  const x = v as Record<string, unknown>;
+  const out: ItemMod = {};
+  if (x.name !== undefined && x.name !== null && x.name !== '') {
+    if (typeof x.name !== 'string' || x.name.trim().length > 60) return 'a name is up to 60 letters';
+    if (x.name.trim()) out.name = x.name.trim();
+  }
+  const bonus = (k: 'hit' | 'dmg' | 'ac') => {
+    const n = x[k];
+    if (n === undefined || n === null || n === 0) return null;
+    if (!Number.isInteger(n) || (n as number) < -5 || (n as number) > 5) return `${k} is a whole number from -5 to +5`;
+    out[k] = n as number;
+    return null;
+  };
+  for (const k of kind === 'weapon' ? (['hit', 'dmg'] as const) : kind === 'armor' ? (['ac'] as const) : (['hit', 'dmg', 'ac'] as const)) {
+    const bad = bonus(k);
+    if (bad) return bad;
+  }
+  if (kind && (x[kind === 'weapon' ? 'ac' : 'hit'] || (kind === 'armor' && x.dmg)))
+    return kind === 'weapon' ? 'a weapon has no AC bonus' : 'armor has no bonus to hit or damage';
+  if (x.brands !== undefined && x.brands !== null) {
+    if (!Array.isArray(x.brands) || x.brands.length > 4) return 'at most four brands';
+    if (x.brands.length && kind === 'armor') return 'brands are for weapons';
+    const brands: Brand[] = [];
+    for (const b of x.brands as Record<string, unknown>[]) {
+      const dice = (d: unknown) => (BRAND_DICE as readonly unknown[]).includes(d);
+      if (b?.id === 'bane') {
+        const types = Array.isArray(b.types) ? [...new Set(b.types)] : [];
+        if (!types.length || types.length > 4 || !types.every((t) => (CREATURE_TYPES as readonly unknown[]).includes(t)))
+          return 'a bane names one to four kinds of creature';
+        if (!dice(b.dice)) return `a bane's dice are ${BRAND_DICE.join(', ')}`;
+        if (!(DAMAGE_TYPES as readonly unknown[]).includes(b.type)) return `a bane's damage is one of ${DAMAGE_TYPES.join(', ')}`;
+        brands.push({ id: 'bane', types: types as string[], dice: b.dice as (typeof BRAND_DICE)[number], type: b.type as DamageType });
+      } else if (b?.id === 'elemental') {
+        if (!(ELEMENTS as readonly unknown[]).includes(b.element)) return `an element is one of ${ELEMENTS.join(', ')}`;
+        if (!dice(b.dice)) return `an element's dice are ${BRAND_DICE.join(', ')}`;
+        brands.push({ id: 'elemental', element: b.element as (typeof ELEMENTS)[number], dice: b.dice as (typeof BRAND_DICE)[number] });
+      } else if (b?.id === 'holy-avenger') {
+        if (brands.some((y) => y.id === 'holy-avenger')) return 'one Holy Avenger brand is enough';
+        brands.push({ id: 'holy-avenger' });
+      } else return 'a brand is bane, elemental or holy-avenger';
+    }
+    if (brands.length) out.brands = brands;
+  }
+  return out;
+}
+
+/** An item's name with its bonus: its own name, else the plain item's with the bonus after it ("Longsword +1"). */
+export function moddedName(plain: string, m: ItemMod): string {
+  if (m.name) return m.name;
+  const hit = m.hit ?? 0;
+  const dmg = m.dmg ?? 0;
+  const bonus = m.ac ? ` ${signed(m.ac)}` : hit === dmg ? (hit ? ` ${signed(hit)}` : '') : ` (${signed(hit)} to hit, ${signed(dmg)} damage)`;
+  const brand = m.brands?.some((b) => b.id === 'holy-avenger') ? ' (Holy Avenger)' : '';
+  return `${plain}${bonus}${brand}`;
+}
+
+/** The content with a character's one-of-a-kind weapons and armor in it, each made from its plain item. */
+export function withGear(content: Content, inventory: { id: string; mod?: ItemMod }[] | undefined): Content {
+  const own = (inventory ?? []).filter((x) => x.id.includes('#') && x.mod);
+  if (!own.length) return content;
+  const weapons = [...content.weapons];
+  const armor = [...content.armor];
+  for (const x of own) {
+    const base = baseItem(x.id);
+    const w = content.weapons.find((y) => y.id === base);
+    const a = content.armor.find((y) => y.id === base);
+    if (w) weapons.push({ ...w, id: x.id, name: moddedName(w.name, x.mod!), mod: x.mod });
+    else if (a) armor.push({ ...a, id: x.id, name: moddedName(a.name, x.mod!), base: a.base + (x.mod!.ac ?? 0), mod: x.mod });
+  }
+  return { ...content, weapons, armor };
+}
 
 /** An item's rarity for sorting and filtering: 'none' for anything not magic. */
 export const itemRarity = (def: { magic?: MagicInfo }): MagicInfo['rarity'] | 'none' => def.magic?.rarity ?? 'none';
@@ -811,7 +914,7 @@ export interface CharacterBuild {
    * What is carried, once changed after finalizing (character.inventory);
    * until then the starting equipment the choices grant.
    */
-  inventory?: { id: string; qty: number }[];
+  inventory?: { id: string; qty: number; mod?: ItemMod }[];
   details: {
     name: string;
     alignment?: string;
@@ -1074,6 +1177,9 @@ export interface SheetItem {
   equipped: boolean;
   /** Where a wondrous item or ring is worn. */
   slot?: WornSlot;
+  /** One made one of a kind: the plain item it was made from, and what makes it so. */
+  base?: string;
+  mod?: ItemMod;
 }
 
 export interface SheetCasting {
@@ -1234,7 +1340,7 @@ const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterit
 
 /** Pure: build (+ recorded rolls) → sheet, what's still to choose, and what's wrong. */
 export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): DeriveResult {
-  const content = withSubclassCasting(withClasses(opts.content ?? SRD_CONTENT, build.classes), build);
+  const content = withGear(withSubclassCasting(withClasses(opts.content ?? SRD_CONTENT, build.classes), build), build.inventory);
   const rules = opts.rules ?? DEFAULT_RULES;
   const pending: PendingChoice[] = [];
   const choices: ChoicePoint[] = [];
@@ -1781,7 +1887,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
   } else {
     worn = ownedArmor.filter(proficientArmor).sort((a, b) => armorAc(b) - armorAc(a))[0] ?? null;
   }
-  const shieldDef = content.armor.find((a) => a.category === 'shield');
+  /* The shield: the best one carried (one made better than plain first). */
+  const shieldDef =
+    content.armor.filter((a) => a.category === 'shield' && inv.has(a.id)).sort((a, b) => b.base - a.base)[0] ??
+    content.armor.find((a) => a.category === 'shield');
   /* Without proficiency, a shield is carried only when put on by hand (and said loudly); otherwise left aside. */
   const shieldProf = acc.armorProf.has('shield');
   const shieldCarried = !!shieldDef && inv.has(shieldDef.id) && build.equipped?.shield !== false && (shieldProf || build.equipped?.shield === true);
@@ -1897,8 +2006,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       }
     }
   if (shield) {
-    acValue += 2;
-    parts.push('shield 2');
+    acValue += shieldDef!.base;
+    parts.push(`${shieldDef!.mod ? shieldDef!.name.toLowerCase() : 'shield'} ${shieldDef!.base}`);
   }
   if (worn && has('style-defense')) {
     acValue += 1;
@@ -1972,6 +2081,26 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const two = martial(weaponAttack(w, who, { twoHanded: true }));
       attacks.push({ ...two, ...monk, id: `${two.id}-2h`, name: `${w.name} (two-handed)`, source: w.id });
     } else attacks.push({ ...main, ...monk, source: w.id });
+  }
+  /*
+   * A weapon made one of a kind: its bonus to hit and damage, and its brands, on every attack made with it (swung,
+   * thrown, two-handed). Bane and Holy Avenger only against their kinds of creature; Elemental on every hit.
+   */
+  for (const a of attacks) {
+    const m = content.weapons.find((x) => x.id === a.source)?.mod;
+    if (!m) continue;
+    a.toHit += m.hit ?? 0;
+    if (m.dmg) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + m.dmg! } : d));
+    for (const [n, b] of (m.brands ?? []).entries()) {
+      if (b.id === 'elemental') a.damage = [...a.damage, { dice: b.dice, bonus: 0, type: b.element }];
+      else
+        a.conditional = [
+          ...(a.conditional ?? []),
+          b.id === 'bane'
+            ? { id: `bane-${n}`, name: 'Bane', dice: b.dice, type: b.type, vs: b.types }
+            : { id: 'holy-avenger', name: 'Holy Avenger', dice: '2d10', type: 'radiant', vs: ['fiend', 'undead'] },
+        ];
+    }
   }
   /* House rule: unarmed only when wielded so, save for a monk's Martial Arts, whose strikes go with a monk weapon. */
   if (hand === 'unarmed' || martialDie)
@@ -2088,6 +2217,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
 
   /* What features do in play: the map applies these (CreatureTraits). */
   const traits: CreatureTraits = {};
+  /* A Holy Avenger drawn: its aura, 30 ft for a paladin of 17th level, else 10. */
+  if (readied.some((w) => w.mod?.brands?.some((b) => b.id === 'holy-avenger')))
+    traits.holyAura = { rangeFt: (classLevels.get('srd51:class:paladin') ?? 0) >= 17 ? 30 : 10 };
   /* A light weapon in each hand: the second one's attack, for the off hand's bonus-action strike. */
   if (readied.length === 2) {
     const off = readied[1]!;
@@ -2523,8 +2655,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     const armor = content.armor.find((x) => x.id === id);
     const kind: SheetItem['kind'] = content.weapons.some((x) => x.id === id) ? 'weapon' : armor ? (armor.category === 'shield' ? 'shield' : 'armor') : 'gear';
     const slot = kind === 'gear' ? content.items.find((x) => x.id === id)?.slot : undefined;
-    const equipped = kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shieldCarried : kind === 'armor' ? worn?.id === id : wornGear.has(id);
-    return { id, name: itemName(id), qty, kind, equipped, ...(slot ? { slot } : {}) };
+    const equipped =
+      kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shieldCarried && id === shieldDef?.id : kind === 'armor' ? worn?.id === id : wornGear.has(id);
+    const mod = (content.weapons.find((x) => x.id === id) ?? armor)?.mod;
+    return { id, name: itemName(id), qty, kind, equipped, ...(slot ? { slot } : {}), ...(mod ? { base: baseItem(id), mod } : {}) };
   });
 
   const sheet: CharacterSheet = {

@@ -1078,6 +1078,13 @@ const HOUSE_RULES: HelpGuide = {
             <b>Two-weapon fighting:</b> attacking with a light weapon in each hand sends the off-hand attack (your bonus action) straight after the main one.
             The crossed-blades switch by your weapons turns that off.
           </li>
+          <li>
+            <b>Magic weapons and armor</b> are made, not picked from a list: the gear beside an inventory row adjusts one weapon, armor or shield (taken from
+            its stack): a bonus to hit and damage, or to AC, a name of its own, and for a weapon its <i>brands</i>. <i>Bane</i>: more damage against up to four
+            kinds of creature. <i>Elemental</i>: fire, cold, lightning, acid or thunder on every hit. <i>Holy Avenger</i>: 2d10 radiant against fiends and
+            undead, and while it is in hand you and your side within 10 ft (30 ft for a 17th-level paladin) have advantage on saves against magic. A Holy
+            Avenger is a longsword +3 with that brand. Attunement is left to the GM. Made plain again, the item goes back on its stack.
+          </li>
         </ul>
       ),
     },

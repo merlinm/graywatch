@@ -1480,6 +1480,7 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
 /** Whether a hit earns a feature's conditional damage: once a turn, and its condition. */
 function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creature, mode: RollMode, used: string[]): boolean {
   if (x.oncePerTurn && used.includes(x.id)) return false;
+  if (x.vs && !x.vs.includes(target.creatureType)) return false;
   if (x.when === 'wounded') return target.hp < target.maxHp;
   if (x.when === 'advantage-or-ally') {
     if (hindered(mode)) return false;

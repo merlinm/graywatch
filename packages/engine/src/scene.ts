@@ -1095,13 +1095,14 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Noon Heat: raging, fire does not burn it. */
   if (rage !== undefined && body.traits?.noonHeat && !resist.includes('fire')) resist = [...resist, 'fire'];
   const traits =
-    advSaves.length || resolve || advChecks.length
+    advSaves.length || resolve || advChecks.length || aura.holy
       ? {
           ...(body.traits ?? {}),
           ...(advChecks.length ? { checkAdvantage: [...(body.traits?.checkAdvantage ?? []), { abilities: advChecks, source: 'Rage' }] } : {}),
           saveAdvantage: [
             ...(body.traits?.saveAdvantage ?? []),
             ...(advSaves.length ? [{ abilities: advSaves, source: 'spell' }] : []),
+            ...(aura.holy ? [{ vs: 'magic' as const, source: 'Holy Avenger' }] : []),
             ...(resolve
               ? [
                   { vs: 'frightened' as const, source: 'Verse of Resolve' },
@@ -1218,8 +1219,8 @@ function defenders(w: World, t: Token, sizeFt: number): { wall: boolean; anchore
 }
 
 /** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
-function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean; shackled: boolean } {
-  const out = { save: 0, courage: false, devotion: false, shackled: false };
+function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean; shackled: boolean; holy: boolean } {
+  const out = { save: 0, courage: false, devotion: false, shackled: false, holy: false };
   if (t.side === 'neutral') return out;
   for (const id of w.scene.tokenOrder) {
     const p = w.scene.tokens[id];
@@ -1233,6 +1234,8 @@ function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; coura
       out.courage ||= !!a.courage;
       out.devotion ||= !!a.devotion;
     }
+    /* A Holy Avenger drawn: its bearer and its side within it save against magic with advantage. */
+    if (tr.holyAura && withinFt(from, { pos: t.pos, sizeFt }, tr.holyAura.rangeFt)) out.holy = true;
     /* Aura of Shackles: the knight and its side within it resist necrotic. */
     if (tr.shackles && withinFt(from, { pos: t.pos, sizeFt }, tr.shackles.rangeFt)) out.shackled = true;
   }

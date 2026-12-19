@@ -97,36 +97,6 @@
     }
   },
   {
-    "id": "srd51:magic:armor-plus1",
-    "name": "Armor, +1",
-    "category": "magic",
-    "magic": {
-      "type": "armor (light, medium or heavy)",
-      "rarity": "rare",
-      "summary": "+1 to AC while worn."
-    }
-  },
-  {
-    "id": "srd51:magic:armor-plus2",
-    "name": "Armor, +2",
-    "category": "magic",
-    "magic": {
-      "type": "armor (light, medium or heavy)",
-      "rarity": "very rare",
-      "summary": "+2 to AC while worn."
-    }
-  },
-  {
-    "id": "srd51:magic:armor-plus3",
-    "name": "Armor, +3",
-    "category": "magic",
-    "magic": {
-      "type": "armor (light, medium or heavy)",
-      "rarity": "legendary",
-      "summary": "+3 to AC while worn."
-    }
-  },
-  {
     "id": "srd51:magic:armor-of-invulnerability",
     "name": "Armor of invulnerability",
     "category": "magic",
@@ -755,16 +725,6 @@
     }
   },
   {
-    "id": "srd51:magic:dragon-slayer",
-    "name": "Dragon slayer",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any sword)",
-      "rarity": "rare",
-      "summary": "+1 sword; extra damage against dragons."
-    }
-  },
-  {
     "id": "srd51:magic:dust-of-disappearance",
     "name": "Dust of disappearance",
     "category": "magic",
@@ -1220,17 +1180,6 @@
       "rarity": "rare",
       "attunement": true,
       "summary": "Three charges: cast teleport."
-    }
-  },
-  {
-    "id": "srd51:magic:holy-avenger",
-    "name": "Holy avenger",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any sword)",
-      "rarity": "legendary",
-      "attunement": "by a paladin",
-      "summary": "+3 sword; extra radiant damage to fiends and undead and an aura against spells."
     }
   },
   {
@@ -2515,36 +2464,6 @@
     }
   },
   {
-    "id": "srd51:magic:shield-plus1",
-    "name": "Shield, +1",
-    "category": "magic",
-    "magic": {
-      "type": "armor (shield)",
-      "rarity": "uncommon",
-      "summary": "+1 to AC on top of the shield's normal bonus."
-    }
-  },
-  {
-    "id": "srd51:magic:shield-plus2",
-    "name": "Shield, +2",
-    "category": "magic",
-    "magic": {
-      "type": "armor (shield)",
-      "rarity": "rare",
-      "summary": "+2 to AC on top of the shield's normal bonus."
-    }
-  },
-  {
-    "id": "srd51:magic:shield-plus3",
-    "name": "Shield, +3",
-    "category": "magic",
-    "magic": {
-      "type": "armor (shield)",
-      "rarity": "very rare",
-      "summary": "+3 to AC on top of the shield's normal bonus."
-    }
-  },
-  {
     "id": "srd51:magic:shield-of-missile-attraction",
     "name": "Shield of missile attraction",
     "category": "magic",
@@ -3160,36 +3079,6 @@
       "rarity": "rare",
       "attunement": "by a spellcaster",
       "summary": "Charges: a random magical effect, from fireball to a cloud of butterflies."
-    }
-  },
-  {
-    "id": "srd51:magic:weapon-plus1",
-    "name": "Weapon, +1",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any)",
-      "rarity": "uncommon",
-      "summary": "+1 to attack and damage rolls."
-    }
-  },
-  {
-    "id": "srd51:magic:weapon-plus2",
-    "name": "Weapon, +2",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any)",
-      "rarity": "rare",
-      "summary": "+2 to attack and damage rolls."
-    }
-  },
-  {
-    "id": "srd51:magic:weapon-plus3",
-    "name": "Weapon, +3",
-    "category": "magic",
-    "magic": {
-      "type": "weapon (any)",
-      "rarity": "very rare",
-      "summary": "+3 to attack and damage rolls."
     }
   },
   {

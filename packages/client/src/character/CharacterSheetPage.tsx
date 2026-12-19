@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ABILITIES,
   SRD_CONTENT,
+  brandWords,
   deriveSheet,
   playable,
   slotRecoveryOf,
@@ -40,6 +41,7 @@ import { KnownSpellsModal } from './KnownSpellsModal';
 import { FeatModal, picksAt, raises } from './FeatModal';
 import { RestModal } from './RestModal';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
+import { ItemAdjustModal } from './ItemAdjustModal';
 import { NoProf } from './NoProf';
 import { StatusStrip } from '../status';
 import { ask } from '../dialog';
@@ -154,6 +156,8 @@ function Sheet({
   const [goldOpen, setGoldOpen] = useState(false);
   /* The rules for gear used against them: all of it, or one item's. */
   const [rulesFor, setRulesFor] = useState<GearAlert[] | null>(null);
+  /* The inventory row whose gear is open: one weapon, armor or shield to make one of a kind. */
+  const [adjustFor, setAdjustFor] = useState<string | null>(null);
   /* The breakout of what is worn and held, over the inventory. */
   const [eqOpen, setEqOpen] = useState(false);
   /* A click anywhere else closes it, as a modal would: not its own button (that toggles), nor a window opened from it. */
@@ -299,6 +303,30 @@ function Sheet({
           }}
         />
       )}
+      {(() => {
+        const i = adjustFor ? sheet.items.find((x) => x.id === adjustFor) : undefined;
+        if (!i || !live || (i.kind !== 'weapon' && i.kind !== 'armor' && i.kind !== 'shield')) return null;
+        const base = i.base ?? i.id;
+        const plain = SRD_CONTENT.weapons.find((x) => x.id === base)?.name ?? SRD_CONTENT.armor.find((x) => x.id === base)?.name ?? i.name;
+        return (
+          <ItemAdjustModal
+            name={i.name}
+            plain={plain}
+            kind={i.kind === 'weapon' ? 'weapon' : 'armor'}
+            mod={i.mod}
+            onClose={() => setAdjustFor(null)}
+            onSave={async (mod) => {
+              try {
+                const r = await session.submit(me.accountId, { characterId }, { type: 'character.inventory', op: 'adjust', item: i.id, mod });
+                settle(r);
+                return r.ok ? null : r.message;
+              } catch (err) {
+                return (err as Error).message;
+              }
+            }}
+          />
+        );
+      })()}
       {restOpen && live && (
         <RestModal
           name={sheet.name}
@@ -806,8 +834,9 @@ function Sheet({
               {sheet.items
                 .filter((i) => i.id !== GOLD)
                 .map((i) => {
-                  const w = SRD_CONTENT.weapons.find((x) => x.id === i.id);
-                  const a = SRD_CONTENT.armor.find((x) => x.id === i.id);
+                  /* One of a kind: what it was made from. */
+                  const w = SRD_CONTENT.weapons.find((x) => x.id === (i.base ?? i.id));
+                  const a = SRD_CONTENT.armor.find((x) => x.id === (i.base ?? i.id));
                   const g = SRD_CONTENT.items.find((x) => x.id === i.id);
                   /* Sheets saved before items said what they were: work it out. */
                   const kind = i.kind ?? (w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
@@ -871,21 +900,47 @@ function Sheet({
                               </svg>
                             </button>
                           )}
+                          {live && kind !== 'gear' && (
+                            <button
+                              type="button"
+                              className={`cs-adjust${i.mod ? ' on' : ''}`}
+                              aria-label={`Adjust ${i.name}`}
+                              title={
+                                i.mod
+                                  ? `Adjust ${i.name}: its bonus, brands and name`
+                                  : `Adjust ${i.qty > 1 ? `one ${i.name}` : i.name}: a bonus${kind === 'weapon' ? ' to hit and damage, brands' : ' to AC'} and a name of its own`
+                              }
+                              onClick={() => setAdjustFor(i.id)}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" />
+                              </svg>
+                            </button>
+                          )}
                         </span>
                       </div>
                       {w && (
                         <div className="cs-sub">
-                          {w.damage} {w.type}
+                          {w.damage}
+                          {i.mod?.dmg ? ` ${i.mod.dmg > 0 ? '+' : '−'} ${Math.abs(i.mod.dmg)}` : ''} {w.type}
+                          {i.mod?.hit ? ` · ${i.mod.hit > 0 ? '+' : '−'}${Math.abs(i.mod.hit)} to hit` : ''}
                           {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
                         </div>
                       )}
                       {a && (
                         <div className="cs-sub">
-                          {a.category === 'shield' ? `+${a.base} AC` : `AC ${a.base}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`} ·{' '}
-                          {a.category}
+                          {a.category === 'shield'
+                            ? `+${a.base + (i.mod?.ac ?? 0)} AC`
+                            : `AC ${a.base + (i.mod?.ac ?? 0)}${a.dexMax === 0 ? '' : a.dexMax ? ' + Dex (max 2)' : ' + Dex'}`}{' '}
+                          · {a.category}
                           {a.stealthDisadvantage ? ' · stealth disadvantage' : ''}
                         </div>
                       )}
+                      {i.mod?.brands?.map((b, n) => (
+                        <div key={n} className="cs-sub cs-brand">
+                          {brandWords(b)}
+                        </div>
+                      ))}
                       {g?.contents && <div className="cs-sub">{g.contents.join(', ')}</div>}
                       {g?.magic && (
                         <div className="cs-sub">

@@ -4,7 +4,7 @@ import weaponsJson from './content/srd51/weapons.json';
 import { SIZE_FT, type SizeCategory } from './grid';
 import { abilityMod } from './rules';
 import { fromSource } from './sources';
-import type { Ability, Attack, Condition, DamageType, MonsterInit, Spellcasting } from './types';
+import type { Ability, Attack, Condition, DamageType, ItemMod, MonsterInit, Spellcasting } from './types';
 
 export interface Trait {
   name: string;
@@ -60,6 +60,8 @@ export interface WeaponDef {
   versatile?: string;
   /** Where it comes from: see SOURCES. */
   source?: string;
+  /** One made one of a kind (a character's own, `base#n`): its bonus and brands. */
+  mod?: ItemMod;
 }
 
 /** The SRD's monsters, then Graywatch's own: the beast-folk of the Hearth and the Fang. */

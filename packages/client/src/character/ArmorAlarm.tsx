@@ -6,7 +6,7 @@
  */
 
 import { useEffect } from 'react';
-import { SRD_CONTENT, type ArmorAlert, type CharacterSheet } from '@graywatch/engine';
+import { SRD_CONTENT, baseItem, type ArmorAlert, type CharacterSheet } from '@graywatch/engine';
 
 /** What is against the rules about an item: armor's, or a weapon held without proficiency. */
 export type GearAlert = ArmorAlert | { item: string; name: string; kind: 'weapon' };
@@ -16,9 +16,9 @@ export const what = (a: GearAlert) => (a.kind === 'strength' ? `needs Strength $
 /** What would be against the rules about an item, were it worn or wielded: for the list of what can go in a slot. */
 export function gearAlerts(sheet: CharacterSheet, id: string): GearAlert[] {
   const name = sheet.items.find((x) => x.id === id)?.name ?? id;
-  const w = SRD_CONTENT.weapons.find((x) => x.id === id);
+  const w = SRD_CONTENT.weapons.find((x) => x.id === baseItem(id));
   if (w) return sheet.weaponProf.includes(w.category) || sheet.weaponProf.includes(w.id) ? [] : [{ item: id, name, kind: 'weapon' }];
-  const a = SRD_CONTENT.armor.find((x) => x.id === id);
+  const a = SRD_CONTENT.armor.find((x) => x.id === baseItem(id));
   if (!a) return [];
   const out: GearAlert[] = [];
   if (!sheet.armorProf.includes(a.category)) out.push({ item: id, name, kind: 'proficiency' });

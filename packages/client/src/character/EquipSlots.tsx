@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react';
-import { SRD_CONTENT, throwOnly, type CharacterSheet, type Wield, type WornSlot } from '@graywatch/engine';
+import { SRD_CONTENT, baseItem, throwOnly, type CharacterSheet, type Wield, type WornSlot } from '@graywatch/engine';
 import { gearAlerts, what, type GearAlert } from './ArmorAlarm';
 
 export const GLYPH = {
@@ -72,7 +72,8 @@ export function EquipSlots({
   const [pick, setPick] = useState<string | null>(null);
   const items = sheet.items;
   const name = (id?: string) => (id ? (items.find((i) => i.id === id)?.name ?? id) : undefined);
-  const weapon = (id: string) => SRD_CONTENT.weapons.find((w) => w.id === id);
+  /* One of a kind: as the plain weapon it was made from. */
+  const weapon = (id: string) => SRD_CONTENT.weapons.find((w) => w.id === baseItem(id));
   const wield = sheet.wield ?? { hand: 'unarmed' as const, melee: [], ranged: [], thrown: [] };
   const shield = items.find((i) => i.kind === 'shield' && i.equipped);
   const armor = items.find((i) => i.kind === 'armor' && i.equipped);

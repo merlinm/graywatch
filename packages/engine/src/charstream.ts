@@ -1,6 +1,10 @@
 import {
+  baseItem,
   checkAbilities,
+  cleanMod,
   DEFAULT_RULES,
+  plainMod,
+  withGear,
   deriveSheet,
   emptyBuild,
   freeFeatLevels,
@@ -36,6 +40,7 @@ import {
   type Condition,
   type DamageRecord,
   type DamageType,
+  type ItemMod,
   type LiveEvent,
   type ReactionKind,
   type StandingOrder,
@@ -157,6 +162,11 @@ export type CharacterIntent =
   | { type: 'character.refresh' }
   /** Which readied weapons are in the hands: the melee ones, the ranged one, or none (unarmed). */
   | { type: 'character.inventory'; op: 'wield'; hand: Wield }
+  /**
+   * Make one of a weapon, armor or shield one of a kind (or change one that is): its own name, a bonus to hit and
+   * damage or to AC, and brands. One taken from a stack stands alone (`base#n`); one made plain again goes back to it.
+   */
+  | { type: 'character.inventory'; op: 'adjust'; item: string; mod: ItemMod | null }
   /** Whether the Attack action brings the off hand's strike along, with a weapon in each hand. */
   | { type: 'character.inventory'; op: 'dual'; on: boolean }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
@@ -647,7 +657,11 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
       const it = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
       const itemId = id(it.id) ?? fail('invalid', 'bad item');
       const qty = Number.isInteger(it.qty) && (it.qty as number) >= 1 && (it.qty as number) <= 9999 ? (it.qty as number) : fail('invalid', 'bad item quantity');
-      return { id: itemId, qty };
+      /* One made one of a kind (`base#n`): one of it, with what makes it so. */
+      if (!itemId.includes('#')) return { id: itemId, qty };
+      const mod = cleanMod(it.mod);
+      if (typeof mod === 'string') fail('invalid', mod);
+      return { id: itemId, qty: 1, mod: mod as ItemMod };
     });
   }
   if (Array.isArray(x.prepared)) {
@@ -1246,19 +1260,64 @@ function inventoryChange(
     return { ...built, equipped: { ...built.equipped, hand: i.hand } };
   }
   const itemId = typeof i.item === 'string' ? i.item : '';
+  /* A character's own one-of-a-kind items are content too, while it carries them. */
+  content = withGear(content, built.inventory);
   const weapon = content.weapons.find((w) => w.id === itemId);
   const armor = content.armor.find((a) => a.id === itemId);
   const name = weapon?.name ?? armor?.name ?? content.items.find((x) => x.id === itemId)?.name;
-  if (!name) fail('invalid', `unknown item "${itemId.slice(0, 80)}"`);
+  /* An item the content no longer has (a magic item a brand now makes) may still be taken away. */
+  if (!name && !(i.op === 'remove' && (built.inventory ?? sheet.items).some((x) => x.id === itemId))) fail('invalid', `unknown item "${itemId.slice(0, 80)}"`);
   /* The first change after finalizing makes the starting equipment the inventory. */
-  const inventory = (built.inventory ?? sheet.items.map((x) => ({ id: x.id, qty: x.qty }))).map((x) => ({ ...x }));
+  const inventory: NonNullable<CharacterBuild['inventory']> = (built.inventory ?? sheet.items.map((x) => ({ id: x.id, qty: x.qty }))).map((x) => ({ ...x }));
   const equipped = { ...built.equipped };
   const held = sheet.items.find((x) => x.id === itemId);
   /* The melee and ranged sets, and the thrown set, as the sheet has them. */
   const weaponsAtHand = () => equipped.weapons ?? [...(sheet.wield?.melee ?? []), ...(sheet.wield?.ranged ?? [])];
   const thrownAtHand = () => equipped.thrown ?? sheet.wield?.thrown ?? [];
   const wornNow = () => equipped.worn ?? sheet.items.filter((x) => x.slot && x.equipped).map((x) => x.id);
+  /* What was at hand or worn as one item is so as another (taken from its stack, or put back on it). */
+  const swap = (from: string, to: string) => {
+    const re = (ids: string[]) => ids.map((x) => (x === from ? to : x));
+    if (equipped.armor === from || (equipped.armor === undefined && held?.kind === 'armor' && held.equipped)) equipped.armor = to;
+    if (weaponsAtHand().includes(from)) equipped.weapons = re(weaponsAtHand());
+    if (thrownAtHand().includes(from)) equipped.thrown = re(thrownAtHand());
+  };
+  if ((i.op === 'add' || i.op === 'set') && itemId.includes('#')) fail('invalid', `${name} is one of a kind`);
   switch (i.op) {
+    case 'adjust': {
+      if (!held) fail('invalid', `${sheet.name} has no ${name}`);
+      if (!weapon && !armor) fail('invalid', 'only weapons, armor and shields are adjusted');
+      const mod = cleanMod(i.mod, weapon ? 'weapon' : 'armor');
+      if (typeof mod === 'string') fail('invalid', mod);
+      const at = inventory.find((x) => x.id === itemId)!;
+      const base = baseItem(itemId);
+      if (itemId.includes('#')) {
+        if (!plainMod(mod as ItemMod)) {
+          at.mod = mod as ItemMod;
+          break;
+        }
+        /* Plain again: back on its stack. */
+        inventory.splice(inventory.indexOf(at), 1);
+        const stack = inventory.find((x) => x.id === base);
+        if (stack) stack.qty += 1;
+        else inventory.push({ id: base, qty: 1 });
+        swap(itemId, base);
+        break;
+      }
+      if (plainMod(mod as ItemMod)) break;
+      if (inventory.length >= 200) fail('invalid', 'too many kinds of item');
+      /* One off the stack, standing alone; the last one off takes its place at hand. */
+      let n = 1;
+      while (inventory.some((x) => x.id === `${base}#${n}`)) n++;
+      const own = `${base}#${n}`;
+      inventory.push({ id: own, qty: 1, mod: mod as ItemMod });
+      at.qty -= 1;
+      if (at.qty === 0) {
+        inventory.splice(inventory.indexOf(at), 1);
+        swap(itemId, own);
+      }
+      break;
+    }
     case 'add': {
       const qty = i.qty ?? 1;
       if (!Number.isInteger(qty) || qty < 1 || qty > 999) fail('invalid', 'add 1 to 999 at a time');

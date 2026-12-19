@@ -402,7 +402,7 @@ describe('magic items', () => {
     const names = SRD_CONTENT.items.map((i) => i.name.toLowerCase());
     expect(new Set(names).size).toBe(names.length);
     expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:bag-of-holding')!.magic).toMatchObject({ type: 'wondrous item', rarity: 'uncommon' });
-    expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:holy-avenger')!.magic!.attunement).toBe('by a paladin');
+    expect(SRD_CONTENT.items.find((i) => i.id === 'srd51:magic:dwarven-thrower')!.magic!.attunement).toBe('by a dwarf');
   });
 });
 
@@ -837,6 +837,66 @@ describe('character stream', () => {
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:plate', on: false });
     c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: false });
     expect(sheet().armorAlerts).toBeUndefined();
+  });
+
+  it('makes one of a weapon, armor or shield one of a kind: a bonus, brands, a name, and back to plain', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const sheet = () => c.s.sheet!;
+    const axe = 'srd51:weapon:battleaxe';
+    const was = sheet().attacks.find((a) => a.source === axe)!;
+    const ac = sheet().ac.value;
+    const adjust = (item: string, mod: unknown, actor?: { userId: string }) =>
+      c.do({ type: 'character.inventory', op: 'adjust', item, mod } as never, actor ? { actor } : undefined);
+    /* A +1 battleaxe of holy wrath: taken off its stack, at hand in its place, its numbers on every attack with it. */
+    expect(adjust(axe, { hit: 1, dmg: 1, brands: [{ id: 'holy-avenger' }, { id: 'elemental', element: 'fire', dice: '1d6' }] })).toHaveLength(1);
+    const own = `${axe}#1`;
+    expect(sheet().items.find((x) => x.id === own)).toMatchObject({ name: 'Battleaxe +1 (Holy Avenger)', qty: 1, equipped: true, base: axe });
+    expect(sheet().items.some((x) => x.id === axe)).toBe(false);
+    const now = sheet().attacks.find((a) => a.source === own)!;
+    expect(now.toHit).toBe(was.toHit + 1);
+    expect(now.damage[0]!.bonus).toBe(was.damage[0]!.bonus + 1);
+    expect(now.damage[1]).toEqual({ dice: '1d6', bonus: 0, type: 'fire' });
+    expect(now.conditional).toContainEqual({ id: 'holy-avenger', name: 'Holy Avenger', dice: '2d10', type: 'radiant', vs: ['fiend', 'undead'] });
+    expect(sheet().traits?.holyAura).toEqual({ rangeFt: 10 });
+    /* Changed again, with a name of its own; a bad one refused. */
+    adjust(own, { name: 'Oathkeeper', hit: 2, dmg: 2, brands: [{ id: 'bane', types: ['giant'], dice: '2d6', type: 'slashing' }] });
+    expect(sheet().items.find((x) => x.id === own)?.name).toBe('Oathkeeper');
+    expect(sheet().traits?.holyAura).toBeUndefined();
+    expect(adjust(own, { hit: 9 })).toMatch(/-5 to \+5/);
+    expect(adjust(own, { ac: 1 })).toMatch(/no AC bonus/);
+    expect(adjust(own, { brands: [{ id: 'bane', types: ['kobold'], dice: '2d6', type: 'fire' }] })).toMatch(/kinds of creature/);
+    expect(c.do({ type: 'character.inventory', op: 'add', item: own })).toMatch(/one of a kind/);
+    /* The GM may too; someone else may not. */
+    expect(adjust(own, { hit: 3, dmg: 3 }, { userId: 'u-other' })).toMatch(/forbidden/);
+    /* Plain again: back on its stack, still at hand. */
+    adjust(own, null);
+    expect(sheet().items.find((x) => x.id === axe)).toMatchObject({ qty: 1, equipped: true });
+    expect(sheet().attacks.find((a) => a.source === axe)).toEqual(was);
+    /* Armor and a shield: their bonus to AC. */
+    const armor = sheet().armorWorn!;
+    adjust(armor, { ac: 2 });
+    expect(sheet().armorWorn).toBe(`${armor}#1`);
+    expect(sheet().ac.value).toBe(ac + 2);
+    expect(adjust(`${armor}#1`, { hit: 1 })).toMatch(/no bonus to hit/);
+    /* A shield made +1 out of three: the better one carried. */
+    c.do({ type: 'character.inventory', op: 'add', item: 'srd51:armor:shield', qty: 3 - (sheet().items.find((x) => x.id === 'srd51:armor:shield')?.qty ?? 0) });
+    c.do({ type: 'character.inventory', op: 'wield', hand: 'unarmed' });
+    c.do({ type: 'character.inventory', op: 'equip', item: 'srd51:armor:shield', on: true });
+    const shielded = sheet().ac.value;
+    adjust('srd51:armor:shield', { ac: 1 });
+    expect(sheet().ac.value).toBe(shielded + 1);
+    expect(
+      sheet()
+        .items.filter((x) => x.kind === 'shield')
+        .map((x) => [x.qty, x.equipped]),
+    ).toEqual([
+      [2, false],
+      [1, true],
+    ]);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
   it('keeps a thrown set apart: darts go there, a dagger readied to throw, and slots for wondrous items', () => {

@@ -363,6 +363,29 @@ describe("the paladin's own (SRD)", () => {
     expect(t.c('ana').auraSave).toBeUndefined();
   });
 
+  it('a Holy Avenger: its radiant only on fiends and undead; drawn, its side within the aura saves against magic with advantage', () => {
+    const t = new Table({ rows: HALL });
+    const sword = {
+      ...weaponAttack(weapon('longsword')!, { abilities: { str: 16, dex: 10, con: 14, int: 10, wis: 10, cha: 16 }, profBonus: 2, proficient: true }),
+      conditional: [{ id: 'holy-avenger', name: 'Holy Avenger', dice: '2d10', type: 'radiant' as const, vs: ['fiend', 'undead'] }],
+    };
+    t.hero('pal', 2, 1, { ...paladin({ holyAura: { rangeFt: 10 } }, { attacksPerAction: 2 }), attacks: [sword] });
+    t.hero('ana', 4, 1);
+    t.hero('bo', 9, 1);
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.monster(mob('zombie', 'z', 80), 3, 2);
+    const magic = (id: string) => !!t.c(id).traits?.saveAdvantage?.some((x) => x.vs === 'magic' && x.source === 'Holy Avenger');
+    expect([magic('pal'), magic('ana'), magic('bo'), magic('g')]).toEqual([true, true, false, false]);
+    t.start([20, 1, 1, 1, 1]);
+    /* The goblin: the sword's own damage alone. */
+    let r = t.do({ type: 'attack', attackerId: 'pal', targetId: 'g', attackId: 'longsword' }, [15, 4], pal);
+    expect(ev(r, 'damage.dealt')?.parts).toHaveLength(1);
+    /* The zombie: and 2d10 radiant. */
+    r = t.do({ type: 'attack', attackerId: 'pal', targetId: 'z', attackId: 'longsword' }, [15, 4, 6, 7], pal);
+    expect(ev(r, 'damage.dealt')?.parts).toContainEqual(expect.objectContaining({ type: 'radiant', raw: 13 }));
+    replays(t);
+  });
+
   it('Sacred Weapon: a Channel Divinity use, the Charisma modifier on weapon attack rolls for a minute', () => {
     const t = new Table({ rows: HALL });
     t.hero('pal', 2, 1, paladin({ sacredWeapon: { bonus: 3 } }));

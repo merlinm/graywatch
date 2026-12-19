@@ -14574,6 +14574,95 @@ a.hm-name:hover {
   color: #fff;
 }
 
+/* Adjust: a small gilt gear beside the cross; filled once the item is one of a kind. */
+.cs-adjust {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gilt-dark);
+}
+.cs-adjust svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+.cs-adjust.on {
+  color: var(--crimson);
+}
+.cs-adjust:hover {
+  box-shadow: 0 0 0 2px rgba(201, 162, 74, 0.7);
+}
+.cs-brand {
+  color: var(--crimson);
+  font-style: italic;
+}
+
+/* The adjust window: a name, the bonuses, and each brand with what it is set to. */
+.adj-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+.adj-name input {
+  flex: 1;
+  padding: 4px 8px;
+}
+.adj-head {
+  margin: 16px 0 4px;
+  font-size: 14px;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  color: var(--crimson);
+}
+.adj-brands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.adj-brands li {
+  padding: 6px 0;
+  border-top: 1px solid rgba(138, 106, 42, 0.35);
+}
+.adj-brand-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.adj-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.adj-types button {
+  padding: 1px 7px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.adj-types button.on {
+  background: var(--crimson);
+  color: #fff;
+}
+.adj-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.adj-row select {
+  flex: 1;
+}
+
 /* The list of what can go in a slot: what the slot is for, then the items, each with its alarm. */
 .eq-pick li {
   display: flex;

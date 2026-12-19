@@ -308,8 +308,9 @@ feature, so it is still on the sheet.
 ## What this format does not do
 
 - **Items it changes for others.** A feature that makes an item magical and
-  hands it to an ally (a +1 weapon, a ring) is With GM: the GM gives the ally
-  the matching magic item from Graywatch's catalogue.
+  hands it to an ally (a +1 weapon, a ring) is With GM: the GM adjusts the
+  ally's weapon (the gear on its inventory row), or gives the matching magic
+  item from Graywatch's catalogue.
 - **Attunement.** Features about how many items can be attuned are With GM.
 - **Rules that need a choice in the moment** (spend a die on this hit, or
   not; turn this hit into healing) are With GM, as uses: Graywatch does not
