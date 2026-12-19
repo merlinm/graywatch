@@ -305,7 +305,7 @@ function Ring({ f }: { f: PortraitFxDef }) {
           className={`pfx-halo pfx-halo-${k}`}
           viewBox="-72 -72 144 144"
           aria-hidden="true"
-          style={{ animationDuration: `${((k ? 37 : 23) / pace).toFixed(1)}s${k ? `, ${(3.4 / pace).toFixed(1)}s` : ''}` }}
+          style={{ animationDuration: `${((k ? 148 : 92) / pace).toFixed(1)}s${k ? `, ${(3.4 / pace).toFixed(1)}s` : ''}` }}
         >
           <defs>
             <filter id={`${uid}-w${k}`} filterUnits="userSpaceOnUse" x="-72" y="-72" width="144" height="144">
