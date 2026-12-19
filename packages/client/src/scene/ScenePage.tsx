@@ -169,7 +169,7 @@ interface Clip {
 }
 
 const CLIP_KEY = 'gw.clip';
-/* A walk's pace: 30 ft in 1.35 s, kept between 0.4 s and 2.5 s. */
+/* A walk's pace: 30 ft in 1.35 s, however far it goes (a short step still takes 0.4 s). */
 const WALK_MS_PER_FT = 45;
 
 function readClip(): Clip | null {
@@ -503,7 +503,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: walkMs(cr, ft) };
   };
   /* How long a walk of so many feet takes, at the GM's pace. */
-  const walkMs = (cr: Creature, ft: number) => PACE[motionFor(cr).speed] * Math.min(2500, Math.max(400, Math.max(1, ft) * WALK_MS_PER_FT));
+  const walkMs = (cr: Creature, ft: number) => PACE[motionFor(cr).speed] * Math.max(400, ft * WALK_MS_PER_FT);
   /*
    * A new move of a token still walking. Out of combat it cuts the corner:
    * from where it has got to, it heads for the new end by its own way there

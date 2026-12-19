@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPath, coveredCells, distanceFt, findPath, fits, mapFromRows, monster, monsterInit, overlaps, withinFt } from '../src';
+import { checkPath, coveredCells, distanceFt, findPath, fits, mapFromRows, monster, monsterInit, overlaps, walkCosts, withinFt } from '../src';
 import { sq, Table } from './helpers';
 
 const at = (x: number, y: number, sizeFt = 5) => ({ pos: { x, y }, sizeFt });
@@ -146,6 +146,19 @@ describe('movement paths', () => {
     expect(found.costFt).toBeLessThanOrEqual(25); /* around the wall: 15 east and a 10 ft climb, give or take a corner */
     expect(findPath(t.board, 'ana', sq(5, 2), 10)).toBeNull();
     expect(findPath(t.board, 'ana', sq(0, 0))).toBeNull();
+  });
+
+  it('straightens no corner through difficult ground the walk went round: the path costs what the walk does', () => {
+    /* A patch of difficult ground between ana and a point beyond it: the walk skirts it; a straight line would wade through. */
+    const t = new Table({ rows: ['.........', '..,,,,...', '..,,,,...', '..,,,,...', '.........'] });
+    t.hero('ana', 0, 3);
+    const to = sq(8, 1);
+    const { width } = t.board.map;
+    const walked = Math.ceil(walkCosts(t.board, 'ana', 200)!.costFt[to.y * width + to.x]! - 1e-9);
+    const found = findPath(t.board, 'ana', to, walked)!;
+    expect(found).not.toBeNull();
+    expect(found.costFt).toBeLessThanOrEqual(walked);
+    expect(checkPath(t.board, t.c('ana'), found.path).costFt).toBe(found.costFt);
   });
 
   it('finds nothing in a sealed room, and goes round a hostile standing in the way', () => {

@@ -1170,14 +1170,22 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
   if (!found) return null;
   const nodes: Cell[] = [];
   for (let k = goal; k !== -1; k = prev[k]!) nodes.unshift({ x: k % width, y: Math.floor(k / width) });
-  /* Can the base go straight from a to b? Every sample open, and each foot of it a step heights allow. */
+  /*
+   * Can the base go straight from a to b? Every sample open, each foot of it a step heights allow, and it costs no more than the
+   * walk it cuts short (a straight line through difficult ground the walk went round would overspend the movement).
+   */
   const clear = (a: Cell, b: Cell) => {
     let pk = a.y * width + a.x;
     let px = a.x;
     let py = a.y;
-    for (const p of samples(a, b)) {
+    const pts = samples(a, b);
+    let mults = 0;
+    let flat = 0;
+    for (const p of pts) {
       if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return false;
       const k = p.y * width + p.x;
+      mults += 1 + slow[k]! + crawl;
+      if (g.ladder[k] && !g.ladder[pk]) flat += LADDER_PENALTY_FT;
       if (!open_(pk)) {
         ((pk = k), (px = p.x), (py = p.y));
         continue;
@@ -1188,7 +1196,8 @@ export function findPath(board: Board, creatureId: string, to: Cell, maxCostFt =
       if (k !== pk && !(g.steps[pk]! & (1 << d))) return false;
       ((pk = k), (px = p.x), (py = p.y));
     }
-    return true;
+    const straight = (Math.sqrt(dist2(a, b)) * mults) / pts.length + flat;
+    return straight <= dist[b.y * width + b.x]! - dist[a.y * width + a.x]! + 1e-6;
   };
   /* Straighten: from each anchor, jump to the furthest node in a clear straight line. */
   const path: Cell[] = [];

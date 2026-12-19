@@ -290,6 +290,21 @@ export interface Walk {
 
 export const walkEnd = (w: Walk): Cell => w.cells[w.cells.length - 1]!;
 
+/* How long a walk takes to get up to its pace, and to come to a stop. */
+const WALK_EASE_MS = 250;
+
+/*
+ * How much of a walk is done at a time (0 to 1): a steady pace, gathered over its first WALK_EASE_MS and given up over its last,
+ * so a long walk goes no faster in its middle than a short one.
+ */
+function walkDone(w: Walk, t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const r = Math.min(0.5, WALK_EASE_MS / Math.max(1, w.duration));
+  const v = 1 / (1 - r);
+  return t < r ? (v * t * t) / (2 * r) : t > 1 - r ? 1 - (v * (1 - t) * (1 - t)) / (2 * r) : v * (t - r / 2);
+}
+
 /** Where a walk has got to at a time: along its path at a steady pace, easing in and out at its ends. */
 export function walkAt(w: Walk, now: number): Cell {
   const t = (now - w.start) / w.duration;
@@ -297,7 +312,7 @@ export function walkAt(w: Walk, now: number): Cell {
   if (t <= 0) return w.cells[0]!;
   const legs = w.cells.slice(1).map((p, i) => Math.hypot(p.x - w.cells[i]!.x, p.y - w.cells[i]!.y));
   const total = legs.reduce((a, b) => a + b, 0);
-  let d = total * (0.5 - Math.cos(Math.PI * t) / 2);
+  let d = total * walkDone(w, t);
   for (let i = 0; i < legs.length; i++) {
     if (d <= legs[i]! || i === legs.length - 1) {
       const k = legs[i]! ? Math.min(1, d / legs[i]!) : 1;
@@ -318,7 +333,7 @@ export function walkRest(w: Walk, now: number): { cells: Cell[]; ms: number } {
   /* The leg it is on: the first whose far end is not yet passed, by distance along the path. */
   const t = (now - w.start) / w.duration;
   const legs = w.cells.slice(1).map((p, i) => Math.hypot(p.x - w.cells[i]!.x, p.y - w.cells[i]!.y));
-  let d = legs.reduce((a, b) => a + b, 0) * (0.5 - Math.cos(Math.PI * Math.max(0, t)) / 2);
+  let d = legs.reduce((a, b) => a + b, 0) * walkDone(w, t);
   let i = 0;
   while (i < legs.length - 1 && d > legs[i]!) d -= legs[i++]!;
   return { cells: [at, ...w.cells.slice(i + 1)], ms };
