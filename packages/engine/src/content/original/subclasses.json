@@ -90,7 +90,7 @@
     {
       "id": "siegebreaker",
       "label": "Path of the Siegebreaker",
-      "summary": "You fight with the long, heavy weapons that broke castle gates, and you do not fall easily.",
+      "summary": "You fight with the long, heavy weapons that broke castle gates: you drive foes back like a ram and hold your ground like a wall.",
       "levels": {
         "3": {
           "grants": {
@@ -109,16 +109,12 @@
                 }
               },
               {
-                "id": "gate-breaker",
-                "name": "Gate-Breaker",
-                "summary": "Heavy weapons land with the weight of a ram: +2 damage with heavy melee weapons.",
+                "id": "battering-ram",
+                "name": "Battering Ram",
+                "summary": "Once on each of your turns while raging, when you hit a creature no bigger than Large with a heavy melee weapon, it makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier) or is driven 10 ft straight away from you. If a wall or another creature stops it short, it and whatever creature it struck each take 1d6 bludgeoning damage and fall prone. You can switch it off among your automatic reactions.",
                 "automated": true,
                 "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["heavy"],
-                    "damage": 2
-                  }
+                  "batteringRam": true
                 }
               }
             ]
@@ -133,6 +129,15 @@
                 "name": "Iron Frame",
                 "summary": "Your hit point maximum rises by 1 for each of your levels.",
                 "automated": true
+              },
+              {
+                "id": "hold-the-breach",
+                "name": "Hold the Breach",
+                "summary": "While you rage, nothing can push, pull or knock you prone, and enemies within 10 ft of you move at half speed.",
+                "automated": true,
+                "data": {
+                  "holdBreach": true
+                }
               }
             ]
           }
@@ -143,14 +148,15 @@
               {
                 "id": "earthshaker",
                 "name": "Earthshaker",
-                "summary": "Your heavy weapon attacks score a critical hit on a 19 or 20.",
+                "summary": "As an action while raging, you slam your weapon into the ground. Each other creature within 10 ft of you makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier): 2d8 thunder damage and knocked prone on a failure, half the damage on a success. The broken ground is difficult terrain until the start of your next turn. Uses: your Constitution modifier (at least 1) per long rest.",
                 "automated": true,
+                "uses": {
+                  "max": 0,
+                  "per": "long",
+                  "plusMod": "con"
+                },
                 "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["heavy"],
-                    "critOn": 19
-                  }
+                  "earthshaker": true
                 }
               }
             ]

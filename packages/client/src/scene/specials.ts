@@ -287,6 +287,19 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: offTurn ?? (c.raging === undefined ? 'only while raging' : (t.usedOnce ?? []).includes('eye-of-the-storm') ? 'once a turn' : null),
       pick: { kind: 'target', intent: 'storm.bolt', name: 'Eye of the Storm', send: { type: 'storm.bolt', creatureId: c.id } },
     });
+  /* The Siegebreaker: the ground broken under everyone near, while raging. */
+  const quake = c.traits?.earthshaker;
+  if (quake) {
+    const left = quake.uses - (c.usesSpent?.['earthshaker'] ?? 0);
+    out.push({
+      key: 'earthshaker',
+      name: 'Earthshaker',
+      cost: 'action',
+      title: `Slam the ground (${left} left until a long rest): every other creature within 10 ft makes a DC ${quake.dc} Strength save, 2d8 thunder and knocked prone, or half on a success; the ground there is difficult terrain until your next turn`,
+      why: action ?? (c.raging === undefined ? 'only while raging' : left < 1 ? 'none left until a long rest' : null),
+      intent: { type: 'earth.shake', creatureId: c.id },
+    });
+  }
   const dread = c.traits?.intimidating;
   if (dread && inCombat)
     out.push({

@@ -174,12 +174,14 @@ sub('barbarian', 'stormborn', 'Path of the Stormborn', 'Your fury is a thunderhe
         feat('ride-the-lightning', 'Ride the Lightning', 'As a bonus action while raging, you flash up to 15 ft to an unoccupied space you can see, without provoking opportunity attacks. Each foe within 5 ft of where you land makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier) or takes 1d6 lightning damage, half on a success. 4 uses per long rest.', data={'rideLightning': True}, uses={'max': 4, 'per': 'long'}),
         feat('eye-of-the-storm', 'Eye of the Storm', 'Once on each of your turns while raging, you can call a bolt down on a creature you can see within 30 ft (no action needed). It makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier): 2d8 lightning damage on a failure, half on a success.', data={'eyeOfStorm': True})]),
 })
-sub('barbarian', 'siegebreaker', 'Path of the Siegebreaker', 'You fight with the long, heavy weapons that broke castle gates, and you do not fall easily.', {
+sub('barbarian', 'siegebreaker', 'Path of the Siegebreaker', 'You fight with the long, heavy weapons that broke castle gates: you drive foes back like a ram and hold your ground like a wall.', {
     '3': G(features=[
         feat('long-haft', 'Long Haft', 'With a two-handed melee weapon you reach 5 ft further.', data=rider(kind='melee', needs=['two-handed'], reachFt=5)),
-        feat('gate-breaker', 'Gate-Breaker', 'Heavy weapons land with the weight of a ram: +2 damage with heavy melee weapons.', data=rider(kind='melee', needs=['heavy'], damage=2))]),
-    '6': G(hpPerLevel=1, features=[feat('iron-frame', 'Iron Frame', 'Your hit point maximum rises by 1 for each of your levels.')]),
-    '10': G(features=[feat('earthshaker', 'Earthshaker', 'Your heavy weapon attacks score a critical hit on a 19 or 20.', data=rider(kind='melee', needs=['heavy'], critOn=19))]),
+        feat('battering-ram', 'Battering Ram', 'Once on each of your turns while raging, when you hit a creature no bigger than Large with a heavy melee weapon, it makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier) or is driven 10 ft straight away from you. If a wall or another creature stops it short, it and whatever creature it struck each take 1d6 bludgeoning damage and fall prone. You can switch it off among your automatic reactions.', data={'batteringRam': True})]),
+    '6': G(hpPerLevel=1, features=[
+        feat('iron-frame', 'Iron Frame', 'Your hit point maximum rises by 1 for each of your levels.'),
+        feat('hold-the-breach', 'Hold the Breach', 'While you rage, nothing can push, pull or knock you prone, and enemies within 10 ft of you move at half speed.', data={'holdBreach': True})]),
+    '10': G(features=[feat('earthshaker', 'Earthshaker', 'As an action while raging, you slam your weapon into the ground. Each other creature within 10 ft of you makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier): 2d8 thunder damage and knocked prone on a failure, half the damage on a success. The broken ground is difficult terrain until the start of your next turn. Uses: your Constitution modifier (at least 1) per long rest.', data={'earthshaker': True}, uses={'max': 0, 'per': 'long', 'plusMod': 'con'})]),
 })
 sub('barbarian', 'sunforged', 'Path of the Sunforged', 'Sworn at a dawn shrine, you rage with the heat of noon and stand in fire unburnt.', {
     '3': G(resist=['fire'], features=[

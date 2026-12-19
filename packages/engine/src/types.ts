@@ -125,6 +125,8 @@ export interface Attack {
   notProficient?: boolean;
   /** Made with a monk weapon or an unarmed strike (Kengo Disciple's Whirlwind). */
   monk?: boolean;
+  /** Made with a heavy weapon (Battering Ram). */
+  heavy?: boolean;
   /** Extra weapon damage dice on a critical hit (Savage Attacks, Brutal Critical). */
   critExtraDice?: number;
   /** Damage dice of this many or less are rolled again, once (Great Weapon Fighting: 2). */
@@ -225,6 +227,12 @@ export interface CreatureTraits {
   rideLightning?: { uses: number; dc: number };
   /** Eye of the Storm (Stormborn): raging, once on each of its turns, a bolt on a creature within 30 ft, a Dex save against `dc`. */
   eyeOfStorm?: { dc: number };
+  /** Battering Ram (Siegebreaker): once a turn, raging, a heavy melee weapon hit on a creature no bigger than Large: a Strength save against `dc` or driven 10 ft away. */
+  batteringRam?: { dc: number };
+  /** Hold the Breach (Siegebreaker): raging, it can't be moved or knocked prone against its will, and enemies within 10 ft of it move at half speed. */
+  holdBreach?: boolean;
+  /** Earthshaker (Siegebreaker): raging, an action, `uses` a long rest; a Strength save against `dc` for every other creature within 10 ft. */
+  earthshaker?: { uses: number; dc: number };
   /** Intimidating Presence (Berserker): an action, a Wisdom save against `dc` or frightened until the end of its next turn. */
   intimidating?: { dc: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
@@ -917,6 +925,8 @@ export type SaveOutcome =
       effect: CreatureEffect | null;
       /** Shoved `ft` away from `from`; with `pull`, dragged toward it instead. */
       push?: { from: Cell; ft: number; pull?: boolean };
+      /** Knocked prone on a failure (Earthshaker). */
+      prone?: boolean;
       /** Metamagic on this creature's save: Careful (it succeeds), Heightened (disadvantage). */
       careful?: boolean;
       heightened?: boolean;
@@ -932,7 +942,9 @@ export type SaveOutcome =
   /** Turned (Turn Undead): the effect on a failure, or destroyed outright. */
   | { op: 'turn'; effect: CreatureEffect; destroy: boolean }
   /** Relentless Rage: a success stands it back up at 1 hit point; a failure ends its rage. */
-  | { op: 'relentless'; effectId: string };
+  | { op: 'relentless'; effectId: string }
+  /** Battering Ram: a failure drives it `ft` away from `from`; stopped short by a wall or a creature, it (and that creature) takes `dice` bludgeoning and falls prone. */
+  | { op: 'ram'; from: Cell; ft: number; dice: string };
 
 /** Damage dice already rolled, before the target's resistances. */
 export interface RolledDamage {
@@ -957,7 +969,8 @@ export interface BonusDie {
  * 'never' turns it off (missing: on). The master off leaves the others' own
  * settings as they are, and skips them all.
  */
-export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds' | 'guiding-star';
+export type ReactionKind =
+  'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds' | 'guiding-star' | 'battering-ram';
 export const REACTION_KINDS: readonly ReactionKind[] = [
   'opportunity-attack',
   'auto',
@@ -967,6 +980,7 @@ export const REACTION_KINDS: readonly ReactionKind[] = [
   'riposte',
   'bear-wounds',
   'guiding-star',
+  'battering-ram',
 ];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
@@ -1668,6 +1682,7 @@ export type SceneIntent =
   | { type: 'intimidate'; creatureId: string; targetId: string }
   | { type: 'storm.ride'; creatureId: string; point: Cell }
   | { type: 'storm.bolt'; creatureId: string; targetId: string }
+  | { type: 'earth.shake'; creatureId: string }
   | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
   | { type: 'smite.ready'; creatureId: string; level: number | null }
@@ -2045,6 +2060,8 @@ export type SceneEvent =
   | { type: 'arc.leapt'; creatureId: string; fromId: string; toId: string }
   | { type: 'storm.ridden'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'storm.called'; creatureId: string; targetId: string }
+  | { type: 'ram.struck'; creatureId: string; targetId: string }
+  | { type: 'earth.shaken'; creatureId: string; cost: 'action' | 'none' }
   | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
   | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }

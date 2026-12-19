@@ -533,6 +533,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'ram.struck': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'battering-ram'];
+      break;
+    }
+    case 'earth.shaken': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      break;
+    }
     case 'intimidated': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.actionUsed = true;
@@ -890,7 +900,8 @@ export function creatureOf(w: World, id: string): Creature | null {
   const darkvisionFt = Math.max(body.darkvisionFt ?? 0, ...mods.map((m) => m.darkvisionFt ?? 0));
   let resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
-  if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt))) speedFt = Math.floor(speedFt / 2);
+  /* Hold the Breach: an enemy near a raging Siegebreaker, too. */
+  if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt)) || breachHolds(w, t, body.sizeFt)) speedFt = Math.floor(speedFt / 2);
   /* A Channel Weaver's static: enemies inside take no reactions and hold concentration less surely. */
   const stifles = (w.scene.zones ?? []).filter((z) => z.stifles && zoneOpposes(w, z, t, body.sizeFt));
   /* Mask of the Myrmidon: the bard's side, standing in it, blessed and hitting harder. */
@@ -995,6 +1006,18 @@ export function creatureOf(w: World, id: string): Creature | null {
 }
 
 /** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
+/** Hold the Breach: a raging, conscious Siegebreaker of the other side stands within 10 ft of this token. */
+function breachHolds(w: World, t: Token, sizeFt: number): boolean {
+  if (t.side === 'neutral') return false;
+  return w.scene.tokenOrder.some((id) => {
+    const p = w.scene.tokens[id];
+    const ch = p?.kind === 'character' ? w.characters[id] : undefined;
+    if (!p || p === t || !ch?.sheet?.traits?.holdBreach || !ch.live || p.side === t.side || p.side === 'neutral') return false;
+    if (ch.live.hp <= 0 || ch.live.conditions.includes('unconscious') || !ch.live.effects.some((fx) => fx.mods.rage !== undefined)) return false;
+    return withinFt({ pos: p.pos, sizeFt: SIZE_FT[ch.sheet.size] }, { pos: t.pos, sizeFt }, 10);
+  });
+}
+
 function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean; shackled: boolean } {
   const out = { save: 0, courage: false, devotion: false, shackled: false };
   if (t.side === 'neutral') return out;

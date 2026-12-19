@@ -902,6 +902,15 @@ const HOUSE_RULES: HelpGuide = {
             <i>Eye of the Storm</i>: once on each of your turns, free, a bolt on a creature within 30 ft (Dexterity save, 2d8 lightning, half on a success).
           </li>
           <li>
+            <b>The Path of the Siegebreaker</b> (barbarian) is Graywatch's own: the ram and the wall. <i>Long Haft</i>: 5 ft more reach with a two-handed
+            weapon. <i>Battering Ram</i>: once a turn while raging, a heavy melee weapon hit drives a creature no bigger than Large 10 ft straight back on a
+            failed Strength save; slammed into a wall or another creature, both take 1d6 bludgeoning and fall prone. Switch it off among your automatic
+            reactions when you would rather keep a foe in reach. At 6th, <i>Hold the Breach</i>: raging, nothing pushes, pulls or knocks you down, and enemies
+            within 10 ft of you move at half speed (Graywatch's stand-in for difficult ground around you). At 10th, <i>Earthshaker</i>: an action while raging,
+            every other creature within 10 ft, friend or foe, makes a Strength save (2d8 thunder and prone, half on a success), and the ground there is
+            difficult terrain until your next turn.
+          </li>
+          <li>
             <b>The Oath of the Radiant Star</b> (paladin, which replaces the Oath of the Lighthouse) is Graywatch's own. <i>Illuminated Bulwark</i>: while
             conscious you can't be pushed, pulled or knocked prone against your will. Channel Divinity gives <i>Nova</i> (an action: each foe within 10 ft makes
             a Constitution save, 2d8 + your paladin level radiant and blinded until the end of your next turn, half and not blinded on a success) and{' '}

@@ -325,6 +325,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} rides the lightning`;
     case 'storm.called':
       return `${name(p.creatureId)} calls a bolt down on ${name(p.targetId)} (Eye of the Storm)`;
+    case 'ram.struck':
+      return `${name(p.creatureId)} drives into ${name(p.targetId)} like a ram (Battering Ram)`;
+    case 'earth.shaken':
+      return `${name(p.creatureId)} slams the ground and it breaks (Earthshaker)`;
     case 'intimidated':
       return `${name(p.creatureId)} glares down ${name(p.targetId)} (Intimidating Presence)`;
     case 'chain.bound':

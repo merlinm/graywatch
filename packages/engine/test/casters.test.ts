@@ -412,10 +412,16 @@ describe("Graywatch's own subclasses", () => {
     /* House rule: with a weapon at hand there is no unarmed strike. */
     expect(atk(storm3, 'Unarmed strike')).toBeUndefined();
     expect(storm3.sheet.resist).not.toContain('lightning');
-    /* A Siegebreaker reaches 10 ft with a greataxe, hits harder with it, and crits on 19 at 10th. */
+    /* A Siegebreaker reaches 10 ft with a greataxe, a heavy weapon for its Battering Ram; the rest is in its traits. */
     const siege = autoBuild(C('barbarian'), 10, 'siegebreaker');
-    expect(atk(siege, 'Greataxe')).toMatchObject({ reachFt: 10, critOn: 19 });
-    expect(atk(siege, 'Greataxe').damage[0]!.bonus).toBe(atk(autoBuild(C('barbarian'), 10), 'Greataxe').damage[0]!.bonus + 2);
+    expect(atk(siege, 'Greataxe')).toMatchObject({ reachFt: 10, heavy: true });
+    expect(atk(siege, 'Greataxe').critOn).toBeUndefined();
+    expect(atk(siege, 'Greataxe').damage[0]!.bonus).toBe(atk(autoBuild(C('barbarian'), 10), 'Greataxe').damage[0]!.bonus);
+    expect(siege.sheet.traits).toMatchObject({
+      batteringRam: { dc: 8 + 4 + siege.sheet.mods.str },
+      holdBreach: true,
+      earthshaker: { uses: Math.max(1, siege.sheet.mods.con), dc: 8 + 4 + siege.sheet.mods.str },
+    });
     /* A Kengo Disciple: +2 AC holding a monk weapon (no armor, no shield); Whirlwind from 6th level. */
     const kengo3 = autoBuild(C('monk'), 3, 'kengo').sheet;
     expect(kengo3.attacks.some((a) => a.monk && a.name !== 'Unarmed strike')).toBe(true);

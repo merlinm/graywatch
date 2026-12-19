@@ -446,6 +446,15 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.batteringRam
+      ? [
+          {
+            kind: 'battering-ram' as const,
+            name: 'Battering Ram',
+            title: `Once a turn while raging, a heavy melee weapon hit drives the target 10 ft away on a failed DC ${c.traits.batteringRam.dc} Strength save; switch it off to keep foes in reach (no reaction spent)`,
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

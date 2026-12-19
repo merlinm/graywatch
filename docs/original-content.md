@@ -16,11 +16,11 @@ _Your fury is a thunderhead: blows that boom, a hide that shrugs off lightning._
 
 ### Path of the Siegebreaker
 
-_You fight with the long, heavy weapons that broke castle gates, and you do not fall easily._
+_You fight with the long, heavy weapons that broke castle gates: you drive foes back like a ram and hold your ground like a wall._
 
-- **Level 3.** **Long Haft** (auto): With a two-handed melee weapon you reach 5 ft further. **Gate-Breaker** (auto): Heavy weapons land with the weight of a ram: +2 damage with heavy melee weapons.
-- **Level 6.** **Iron Frame** (auto): Your hit point maximum rises by 1 for each of your levels. Also: +1 hp per level.
-- **Level 10.** **Earthshaker** (auto): Your heavy weapon attacks score a critical hit on a 19 or 20.
+- **Level 3.** **Long Haft** (auto): With a two-handed melee weapon you reach 5 ft further. **Battering Ram** (auto): Once on each of your turns while raging, when you hit a creature no bigger than Large with a heavy melee weapon, it makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier) or is driven 10 ft straight away from you. If a wall or another creature stops it short, it and whatever creature it struck each take 1d6 bludgeoning damage and fall prone. You can switch it off among your automatic reactions.
+- **Level 6.** **Iron Frame** (auto): Your hit point maximum rises by 1 for each of your levels. **Hold the Breach** (auto): While you rage, nothing can push, pull or knock you prone, and enemies within 10 ft of you move at half speed. Also: +1 hp per level.
+- **Level 10.** **Earthshaker** (auto): As an action while raging, you slam your weapon into the ground. Each other creature within 10 ft of you makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier): 2d8 thunder damage and knocked prone on a failure, half the damage on a success. The broken ground is difficult terrain until the start of your next turn. Uses: your Constitution modifier (at least 1) per long rest.
 
 ### Path of the Sunforged
 

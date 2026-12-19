@@ -247,3 +247,111 @@ describe('the Path of the Stormborn', () => {
     replays(t);
   });
 });
+
+describe('the Path of the Siegebreaker', () => {
+  const GREATAXE = {
+    id: 'greataxe',
+    name: 'Greataxe',
+    kind: 'melee' as const,
+    toHit: 5,
+    heavy: true,
+    damage: [{ dice: '1d12', bonus: 3, type: 'slashing' as const }],
+  };
+
+  it('Battering Ram: raging, once a turn, a heavy weapon hit drives the target back; stopped by a wall, it is hurt and falls', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 22, 1, barbarian({ batteringRam: { dc: 13 } }, { attacks: [GREATAXE] }));
+    t.monster(mob('goblin', 'g', 80), 23, 1);
+    t.start([20, 1]);
+    /* Not raging: the hit does no more than hit. */
+    t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'greataxe' }, [15, 6], bar);
+    expect(t.c('g').pos).toEqual(sq(23, 1));
+    roundTo(t, 'bar');
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    /* 6 + 3 + rage 2; the goblin's save 5 - 1 fails DC 13; one square to the wall, then 1d6 of 3 and prone. */
+    const r = t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'greataxe' }, [15, 6, 5, 3], bar);
+    expect(ev(r, 'ram.struck')).toMatchObject({ targetId: 'g' });
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g', stoppedBy: 'wall' });
+    expect(t.c('g').pos.x).toBeGreaterThan(sq(23, 1).x);
+    expect(t.c('g').hp).toBe(80 - 9 - 11 - 3);
+    expect(t.c('g').conditions).toContain('prone');
+    expect(t.c('bar').turn.usedOnce).toContain('battering-ram');
+    replays(t);
+  });
+
+  it('Battering Ram: driven into another creature, both are hurt and fall; switched off, it does nothing', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ batteringRam: { dc: 13 } }, { attacks: [GREATAXE] }));
+    t.monster(mob('goblin', 'g1', 80), 3, 1);
+    t.monster(mob('goblin', 'g2', 80), 5, 1);
+    t.start([20, 2, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    const r = t.do({ type: 'attack', attackerId: 'bar', targetId: 'g1', attackId: 'greataxe' }, [15, 6, 5, 3, 2], bar);
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g1', stoppedBy: t.c('g2').name });
+    expect(t.c('g1').pos.x).toBeGreaterThan(sq(3, 1).x);
+    expect(t.c('g1').hp).toBe(80 - 11 - 3);
+    expect(t.c('g2').hp).toBe(78);
+    expect(t.c('g1').conditions).toContain('prone');
+    expect(t.c('g2').conditions).toContain('prone');
+    replays(t);
+
+    const off = new Table({ rows: HALL });
+    off.hero('bar', 2, 1, barbarian({ batteringRam: { dc: 13 } }, { attacks: [GREATAXE], reactionOrders: { 'battering-ram': 'never' } }));
+    off.monster(mob('goblin', 'g', 80), 3, 1);
+    off.start([20, 1]);
+    off.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    const quiet = off.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'greataxe' }, [15, 6], bar);
+    expect(ev(quiet, 'ram.struck')).toBeUndefined();
+    expect(off.c('g').pos).toEqual(sq(3, 1));
+  });
+
+  it('Hold the Breach: raging, it is not shoved, and enemies within 10 ft move at half speed', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ holdBreach: true, batteringRam: { dc: 13 } }, { attacks: [GREATAXE] }));
+    t.hero('ally', 3, 1, barbarian({ batteringRam: { dc: 30 } }, { attacks: [GREATAXE] }));
+    t.monster(mob('goblin', 'g', 80), 4, 2);
+    t.monster(mob('goblin', 'far', 80), 12, 2);
+    t.start([20, 19, 2, 1]);
+    expect(t.c('g').speedFt).toBe(30);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.c('g').speedFt).toBe(15);
+    expect(t.c('far').speedFt).toBe(30);
+    expect(t.c('ally').speedFt).toBe(30);
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    /* A raging ram (DC 30) finds the barbarian braced: the save fails, and it does not budge or fall. */
+    const ally = player('ally');
+    t.do({ type: 'rage', creatureId: 'ally' }, [], ally);
+    const r = t.do({ type: 'attack', attackerId: 'ally', targetId: 'bar', attackId: 'greataxe' }, [15, 6, 1, 1], ally);
+    expect(ev(r, 'ram.struck')).toMatchObject({ targetId: 'bar' });
+    expect(ev(r, 'pushed')).toBeUndefined();
+    expect(t.c('bar').pos).toEqual(sq(2, 1));
+    expect(t.c('bar').conditions).not.toContain('prone');
+    replays(t);
+  });
+
+  it('Earthshaker: raging, an action; everyone within 10 ft saves against 2d8 thunder and prone, and the ground breaks until its next turn', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 5, 2, barbarian({ earthshaker: { uses: 1, dc: 13 } }));
+    t.monster(mob('goblin', 'g1', 80), 6, 2);
+    t.monster(mob('goblin', 'g2', 80), 7, 2);
+    t.monster(mob('goblin', 'far', 80), 12, 2);
+    t.start([20, 3, 2, 1]);
+    expect(t.refuse({ type: 'earth.shake', creatureId: 'bar' }, bar)).toBe('invalid');
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    /* 2d8 of 3 and 4; g1 saves 5 - 1 (fails), g2 20 (succeeds, half). */
+    const r = t.do({ type: 'earth.shake', creatureId: 'bar' }, [3, 4, 5, 20], bar);
+    expect(ev(r, 'earth.shaken')).toBeDefined();
+    expect(t.c('g1').hp).toBe(73);
+    expect(t.c('g1').conditions).toContain('prone');
+    expect(t.c('g2').hp).toBe(77);
+    expect(t.c('g2').conditions).not.toContain('prone');
+    expect(t.c('far').hp).toBe(80);
+    expect(t.c('bar').usesSpent?.['earthshaker']).toBe(1);
+    expect(t.c('bar').turn.actionUsed).toBe(true);
+    expect(t.w.scene.zones?.some((z) => z.spellId === 'earthshaker')).toBe(true);
+    roundTo(t, 'bar');
+    expect(t.w.scene.zones?.some((z) => z.spellId === 'earthshaker')).toBe(false);
+    expect(t.refuse({ type: 'earth.shake', creatureId: 'bar' }, bar)).toBe('invalid');
+    replays(t);
+  });
+});

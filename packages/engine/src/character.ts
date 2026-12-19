@@ -177,6 +177,10 @@ export interface FeatureData {
   arcStrike?: string;
   rideLightning?: boolean;
   eyeOfStorm?: boolean;
+  /** Siegebreaker: CreatureTraits.batteringRam, holdBreach and earthshaker. */
+  batteringRam?: boolean;
+  holdBreach?: boolean;
+  earthshaker?: boolean;
   /** Paladin auras (CreatureTraits.auras). */
   auraProtection?: boolean;
   auraCourage?: boolean;
@@ -1878,7 +1882,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         damage: a.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus + lift, dice: dieSize(martialDie) > dieSize(d.dice) ? martialDie : d.dice } : d)),
       };
     };
-    const monk = monkWeapon(w) ? { monk: true } : {};
+    /* Its marks: a monk weapon (Whirlwind, Kengo Guard), a heavy one (Battering Ram). */
+    const monk = { ...(monkWeapon(w) ? { monk: true } : {}), ...(w.properties.includes('heavy') ? { heavy: true } : {}) };
     /* Thrown: the weapon flies, at its range; a melee weapon thrown keeps its own ability (Strength, or the better with finesse). */
     if (hand === 'thrown') {
       const t: Attack =
@@ -2071,6 +2076,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.arcStrike) traits.arcStrike = { dice: f.data.arcStrike };
     if (f.data?.rideLightning) traits.rideLightning = { uses: f.uses?.max ?? 3, dc: 8 + prof + mods.con };
     if (f.data?.eyeOfStorm) traits.eyeOfStorm = { dc: 8 + prof + mods.con };
+    if (f.data?.batteringRam) traits.batteringRam = { dc: 8 + prof + mods.str };
+    if (f.data?.holdBreach) traits.holdBreach = true;
+    if (f.data?.earthshaker) traits.earthshaker = { uses: Math.max(1, mods.con), dc: 8 + prof + mods.str };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

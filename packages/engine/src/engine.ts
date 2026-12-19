@@ -211,6 +211,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'intimidate',
   'storm.ride',
   'storm.bolt',
+  'earth.shake',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -259,6 +260,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'intimidate',
   'storm.ride',
   'storm.bolt',
+  'earth.shake',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -531,6 +533,9 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   /* Illuminated Bulwark: no one else knocks a conscious Radiant Star paladin down. */
   if (condition === 'prone' && target.traits?.illuminatedBulwark && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious'))
     return;
+  /* Hold the Breach: nor a raging Siegebreaker. */
+  const braced = condition === 'prone' && target.traits?.holdBreach && sourceId !== target.id && target.hp > 0;
+  if (braced && creatureOf(c.w, target.id)?.raging !== undefined) return;
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
   /* Incapacitated creatures can't concentrate. */
   if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`, true);
@@ -1251,6 +1256,9 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
             ...(then.push.pull ? { pulled: true } : {}),
           });
       }
+      /* Knocked down (Earthshaker). */
+      const down = then.prone && !success ? creatureOf(c.w, targetId) : null;
+      if (down && isAlive(down) && !down.death.dead) addCondition(c, down, 'prone', sourceId);
       const fx = then.effect;
       if (fx) {
         if (!success && isAlive(t) && !t.death.dead) gainEffect(c, targetId, fx);
@@ -1282,6 +1290,21 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       if (success && isAlive(t) && !t.death.dead && t.hp === 0) heal(c, t, 1, undefined, true);
       else loseEffect(c, targetId, then.effectId, `${t.name} fell`);
       return;
+    case 'ram': {
+      if (success || !isAlive(t) || t.death.dead) return;
+      /* Forced movement, so no opportunity attacks; stopped short by something hard, it and what it hit are hurt and fall. */
+      const p = pushTo(board(c), t, then.from, then.ft);
+      if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...t.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+      if (!p.hard) return;
+      for (const id of [targetId, ...(p.into ? [p.into] : [])]) {
+        const x = creatureOf(c.w, id);
+        if (!x || !isAlive(x) || x.death.dead) continue;
+        dealDamage(c, sourceId, id, rollDamage(c, x, [{ dice: then.dice, bonus: 0, type: 'bludgeoning' }], false), false);
+        const after = creatureOf(c.w, id);
+        if (after && isAlive(after) && !after.death.dead) addCondition(c, after, 'prone', sourceId);
+      }
+      return;
+    }
     case 'reel': {
       const turn = c.w.scene.combat?.turns[targetId];
       if (!success && turn && !turn.actionUsed && isAlive(t) && !t.death.dead)
@@ -1757,6 +1780,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     dealDamage(c, targetId, attackerId, rollDamage(c, shocked, [{ dice: '0', bonus: conductor.raging, type: 'lightning' }], false), false);
   /* Arc Strike: once a turn, a raging Stormborn's melee weapon hit leaps on to the nearest other foe within 10 ft of the target. */
   if (!spellId && ctx.attack.kind === 'melee') arcStrike(c, attackerId, targetId);
+  /* Battering Ram: once a turn, a raging Siegebreaker's heavy melee weapon hit may drive the target back. */
+  if (!spellId && ctx.attack.kind === 'melee' && ctx.attack.heavy) batteringRam(c, attackerId, targetId);
   const rider = ctx.attack.onHit;
   /* A hit that destroyed a summoned or bonded creature took it off the map: no rider to follow. */
   if (!creatureOf(c.w, targetId)) return;
@@ -1938,6 +1963,22 @@ function arcStrike(c: Ctx, attackerId: string, fromId: string) {
   if (!next) return;
   scene(c, { type: 'arc.leapt', creatureId: a.id, fromId, toId: next.id });
   dealDamage(c, a.id, next.id, rollDamage(c, next, [{ dice: arc.dice, bonus: 0, type: 'lightning' }], false), false);
+}
+
+/* ---------------- the Siegebreaker (barbarian) ---------------- */
+
+/** Battering Ram: a Strength save, or the target (no bigger than Large) is driven 10 ft straight away; once a turn, raging, unless switched off. */
+function batteringRam(c: Ctx, attackerId: string, targetId: string) {
+  const a = creatureOf(c.w, attackerId);
+  const ram = a?.traits?.batteringRam;
+  if (!a || !ram || a.raging === undefined) return;
+  const turn = c.w.scene.combat?.turns[attackerId];
+  if (!turn || (turn.usedOnce ?? []).includes('battering-ram')) return;
+  if (c.w.scene.tokens[attackerId]?.kind === 'character' && c.w.characters[attackerId]?.reactionOrders['battering-ram'] === 'never') return;
+  const t = creatureOf(c.w, targetId);
+  if (!t || t.sizeFt > 10 || !isAlive(t) || t.death.dead || t.id === a.id) return;
+  scene(c, { type: 'ram.struck', creatureId: a.id, targetId: t.id });
+  requestSave(c, t, 'str', ram.dc, 'Battering Ram', a.id, { op: 'ram', from: { ...a.pos }, ft: 10, dice: '1d6' });
 }
 
 /** Weight of the Vow: 10 ft less speed until the end of the creature's next turn (a new weight replaces the old). */
@@ -3114,6 +3155,10 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
     const conc = vitalsOf(c, id)?.concentration;
     if (conc && conc.endsAt !== null && conc.endsAt <= now && due(id)) endConcentration(c, id, 'duration');
     if (due(id)) endVerses(c, id, 'duration', (z) => z.endsAt !== undefined && z.endsAt <= now);
+    /* Ground broken for a while (Earthshaker): whole again as its maker's turn comes round. */
+    if (due(id))
+      for (const z of [...(c.w.scene.zones ?? [])])
+        if (!z.verse && z.casterId === id && z.endsAt !== undefined && z.endsAt <= now) scene(c, { type: 'zone.removed', id: z.id, reason: 'duration' });
   }
 }
 
@@ -5699,6 +5744,48 @@ const HANDLERS: Handlers = {
       half: true,
       effect: null,
     });
+  },
+
+  /* Earthshaker: raging, an action; every other creature within 10 ft makes a Strength save (2d8 thunder and prone, half and standing on a success); the ground breaks until its next turn. */
+  'earth.shake'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const quake = who.traits?.earthshaker ?? fail('invalid', `${who.name} cannot shake the earth`);
+    if (who.raging === undefined) fail('invalid', `${who.name} shakes the earth only while raging`);
+    const spent = who.usesSpent?.['earthshaker'] ?? 0;
+    if (spent >= quake.uses) fail('invalid', `${who.name} has no Earthshaker left until a long rest`);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'earthshaker', used: spent + 1, reason: 'Earthshaker' });
+    scene(c, { type: 'earth.shaken', creatureId: who.id, cost: inFight ? 'action' : 'none' });
+    scene(c, {
+      type: 'zone.added',
+      zone: {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-quake`,
+        spellId: 'earthshaker',
+        name: 'Broken ground',
+        casterId: who.id,
+        kind: 'growth',
+        at: { ...who.pos },
+        radiusFt: 10 + who.sizeFt / 2,
+        reachFt: 0,
+        save: { ability: 'str', dc: quake.dc },
+        damage: [],
+        half: false,
+        enemiesOnly: false,
+        slows: false,
+        struck: {},
+        costFt: 1,
+        endsAt: c.w.scene.clock + 6,
+      },
+    });
+    const b = board(c);
+    const shaken = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isAlive(x) && !x.death.dead && withinFt(who, x, 10));
+    if (!shaken.length) return;
+    if (shaken.some((x) => isHostile(who, x))) feedRage(c, who.id);
+    const r = rollDice('2d8', c.rng);
+    const damage: RolledDamage[] = [{ type: 'thunder', dice: '2d8', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of shaken) requestSave(c, x, 'str', quake.dc, 'Earthshaker', who.id, { op: 'spell', damage, half: true, effect: null, prone: true });
   },
 
   /* Binding Chain: a bonus action and a Channel Divinity use; a Strength save or dragged 15 ft closer and restrained until the end of its next turn. */

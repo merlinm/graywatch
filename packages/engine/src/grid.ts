@@ -704,32 +704,42 @@ function blockedAt(board: Board, c: Creature, p: Cell): RuleError | null {
  * onto anyone). `stoppedBy` names what cut it short; null if it went the
  * whole way. A creature right on `from` goes nowhere. With `pull` it is
  * dragged toward `from` instead (Binding Chain), stopping against whoever stands there.
+ * `hard`: it was stopped by a wall, the map's edge or a creature (`into`), not a drop.
  */
-export function pushTo(board: Board, c: Creature, from: Cell, ft: number, pull = false): { to: Cell; ft: number; stoppedBy: string | null } {
+export function pushTo(
+  board: Board,
+  c: Creature,
+  from: Cell,
+  ft: number,
+  pull = false,
+): { to: Cell; ft: number; stoppedBy: string | null; into: string | null; hard: boolean } {
   const dx = pull ? from.x - c.pos.x : c.pos.x - from.x;
   const dy = pull ? from.y - c.pos.y : c.pos.y - from.y;
   const len = Math.hypot(dx, dy);
   /* Illuminated Bulwark: a conscious Radiant Star paladin holds its place. */
-  const fixed = !!c.traits?.illuminatedBulwark && c.hp > 0 && !c.conditions.includes('unconscious');
-  if (!len || ft <= 0 || fixed) return { to: { ...c.pos }, ft: 0, stoppedBy: null };
+  /* Hold the Breach: a raging Siegebreaker is not moved either. */
+  const fixed = (!!c.traits?.illuminatedBulwark || (!!c.traits?.holdBreach && c.raging !== undefined)) && c.hp > 0 && !c.conditions.includes('unconscious');
+  if (!len || ft <= 0 || fixed) return { to: { ...c.pos }, ft: 0, stoppedBy: null, into: null, hard: false };
   let at = c.pos;
   let stoppedBy: string | null = null;
+  let into: string | null = null;
+  let hard = false;
   for (let k = 1; k <= ft; k++) {
     const p = { x: Math.round(c.pos.x + (dx / len) * k), y: Math.round(c.pos.y + (dy / len) * k) };
     if (p.x === at.x && p.y === at.y) continue;
     const ground = footCells(p, c.sizeFt).map((q) => terrainAt(board.map, q.x, q.y));
     const wall = ground.find((t) => !t?.walkable);
-    if (ground.some((t) => !t)) stoppedBy = 'the edge of the map';
-    else if (wall) stoppedBy = wall.name;
+    if (ground.some((t) => !t)) [stoppedBy, hard] = ['the edge of the map', true];
+    else if (wall) [stoppedBy, hard] = [wall.name, true];
     else if (straddles(board, p, c.sizeFt) || !heightStepOk(board, at, p)) stoppedBy = 'a drop';
     else {
       const other = Object.values(board.creatures).find((o) => o.id !== c.id && !o.ethereal && isAlive(o) && crowds({ pos: p, sizeFt: c.sizeFt }, o));
-      if (other) stoppedBy = other.name;
+      if (other) [stoppedBy, into, hard] = [other.name, other.id, true];
     }
     if (stoppedBy) break;
     at = p;
   }
-  return { to: { ...at }, ft: Math.round(Math.hypot(at.x - c.pos.x, at.y - c.pos.y)), stoppedBy };
+  return { to: { ...at }, ft: Math.round(Math.hypot(at.x - c.pos.x, at.y - c.pos.y)), stoppedBy, into, hard };
 }
 
 export interface PathOptions {

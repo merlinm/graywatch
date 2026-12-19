@@ -231,12 +231,14 @@ export function StartMenu({
           ...(c.traits?.dances ? [{ kind: 'riposte', name: 'Riposte' }] : []),
           ...(c.traits?.bearWounds ? [{ kind: 'bear-wounds', name: 'Bear Their Wounds' }] : []),
           ...(c.traits?.guidingStar ? [{ kind: 'guiding-star', name: 'Guiding Star' }] : []),
+          ...(c.traits?.batteringRam ? [{ kind: 'battering-ram', name: 'Battering Ram' }] : []),
         ]
   ).map((r): Tile => ({
     key: r.kind,
     name: r.name,
     tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'any',
-    why: t.reactionUsed ? 'Reaction used' : null,
+    /* Battering Ram rides on a hit, not on the reaction. */
+    why: t.reactionUsed && r.kind !== 'battering-ram' ? 'Reaction used' : null,
     go: () => {},
     /* What it does, as the sheet tells it. */
     title: (character?.sheet?.features ?? []).find((f) => f.name === r.name || f.name.endsWith(`: ${r.name}`))?.summary ?? r.name,

@@ -1017,8 +1017,80 @@ function GrowthPatterns() {
 function GrowthMark({ map, zone, at, growing }: { map: GridMap; zone: SpellZone; at: Cell; growing: boolean }) {
   return (
     <GroundClip map={map} at={at} radiusFt={zone.radiusFt}>
-      {zone.slipFt ? <IceMark zone={zone} at={at} spreading={growing} /> : <GrownMark zone={zone} at={at} growing={growing} />}
+      {zone.slipFt ? (
+        <IceMark zone={zone} at={at} spreading={growing} />
+      ) : zone.spellId === 'earthshaker' ? (
+        <RubbleMark zone={zone} at={at} breaking={growing} />
+      ) : (
+        <GrownMark zone={zone} at={at} growing={growing} />
+      )}
     </GroundClip>
+  );
+}
+
+/**
+ * Ground broken by a Siegebreaker's slam (Earthshaker): a dusty ring, jagged
+ * cracks running out from where the blow fell, and loose stones about.
+ * `breaking`: just struck, the cracks spread out.
+ */
+function RubbleMark({ zone, at, breaking }: { zone: SpellZone; at: Cell; breaking: boolean }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const r = zone.radiusFt * PX;
+  const { edge, cracks, stones } = useMemo(() => {
+    const rand = seeded(seedOf(zone.id));
+    const n = 48;
+    const pts = Array.from({ length: n }, (_, k) => {
+      const a = (k / n) * Math.PI * 2;
+      const d = r * (0.9 + rand() * 0.12);
+      return [Math.cos(a) * d, Math.sin(a) * d] as [number, number];
+    });
+    const edge = `M${pts.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join(' L')}Z`;
+    /* Cracks: from near the centre outward, zigzagging, one fork each. */
+    const cracks = Array.from({ length: 9 }, (_, k) => {
+      let dir = (k / 9) * Math.PI * 2 + rand() * 0.5;
+      let [cx, cy] = [Math.cos(dir) * r * 0.08, Math.sin(dir) * r * 0.08];
+      let path = `M${cx.toFixed(1)} ${cy.toFixed(1)}`;
+      let fork = '';
+      const steps = 5;
+      for (let s = 0; s < steps; s++) {
+        dir += (rand() - 0.5) * 0.9;
+        const len = (r * (0.75 + rand() * 0.15)) / steps;
+        cx += Math.cos(dir) * len;
+        cy += Math.sin(dir) * len;
+        path += ` L${cx.toFixed(1)} ${cy.toFixed(1)}`;
+        if (s === 2) fork = ` M${cx.toFixed(1)} ${cy.toFixed(1)} l${(Math.cos(dir + 0.8) * len).toFixed(1)} ${(Math.sin(dir + 0.8) * len).toFixed(1)}`;
+      }
+      return path + fork;
+    });
+    const stones = Array.from({ length: Math.min(40, Math.round(r / 5)) }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * Math.sqrt(rand()) * 0.9;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, s: 1.5 + rand() * 2.5, rot: Math.round(rand() * 360) };
+    });
+    return { edge, cracks, stones };
+  }, [zone.id, r]);
+  return (
+    <g className="zone zone-rubble" pointerEvents="none" transform={`translate(${x} ${y})`}>
+      <title>{zone.name}</title>
+      <g className={breaking ? 'rubble-break' : undefined}>
+        <path d={edge} className="rubble-ground" />
+        {cracks.map((d, i) => (
+          <path key={i} d={d} className="rubble-crack" />
+        ))}
+        {stones.map((s, i) => (
+          <rect
+            key={`s${i}`}
+            x={-s.s}
+            y={-s.s * 0.7}
+            width={s.s * 2}
+            height={s.s * 1.4}
+            rx={s.s * 0.4}
+            className="rubble-stone"
+            transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot})`}
+          />
+        ))}
+      </g>
+    </g>
   );
 }
 

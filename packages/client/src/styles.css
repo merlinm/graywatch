@@ -3849,6 +3849,45 @@ table.pointbuy td.bonus-choice button {
   }
 }
 
+/* Broken ground (Earthshaker): dust, cracks and stones, the cracks racing out as it is struck. */
+.rubble-ground {
+  fill: rgba(112, 88, 60, 0.26);
+  stroke: rgba(96, 72, 46, 0.5);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+.rubble-crack {
+  fill: none;
+  stroke: #3a2a1a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+.rubble-stone {
+  fill: #8a7a66;
+  stroke: #4a3e30;
+  stroke-width: 0.6;
+}
+.rubble-break {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: rubble-break 450ms cubic-bezier(0.1, 0.8, 0.2, 1) both;
+}
+@keyframes rubble-break {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.1);
+  }
+  70% {
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* Overgrown ground (Plant Growth, Spike Growth): lasting, and spreading as it is cast. */
 .growth-ground {
   fill: rgba(64, 104, 36, 0.28);
@@ -4589,6 +4628,7 @@ table.pointbuy td.bonus-choice button {
   .hail-shard,
   .sprout-shoot,
   .growth-spread,
+  .rubble-break,
   .prism-spark {
     animation: none;
   }
