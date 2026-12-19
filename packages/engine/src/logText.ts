@@ -181,6 +181,10 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} lands on their feet (Slow Fall): not prone`;
     case 'mind.stilled':
       return `${name(p.creatureId)} stills their mind: no longer ${p.ended.join(' or ')}`;
+    case 'shape.changed':
+      return p.into
+        ? `${name(p.creatureId)} takes the shape of ${/^[aeiou]/i.test(p.into as string) ? 'an' : 'a'} ${(p.into as string).toLowerCase()} (Wild Shape)`
+        : `${name(p.creatureId)} returns to their own shape${p.reason ? ` (${p.reason as string})` : p.cost === 'bonus' ? ' (bonus action)' : ''}`;
     case 'awareness.sensed': {
       const kinds = (p.types as string[]).map((k) => (k === 'fey' ? 'fey' : k === 'undead' ? 'undead' : `${k}s`));
       return `${name(p.creatureId)} spends a level ${p.level} slot on Primeval Awareness (${p.level} minute${p.level === 1 ? '' : 's'}): ${kinds.length ? `senses ${kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}` : kinds[0]} nearby` : 'senses none of those kinds nearby'}; the GM adds any further off, within a mile`;

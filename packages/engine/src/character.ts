@@ -120,6 +120,8 @@ export interface FeatureData {
    * or the owner gives it back by hand).
    */
   divineIntervention?: { classId: string };
+  /** Wild Shape: the highest challenge of beast it may become ("1/4"), and whether one with a flying or swimming speed. */
+  wildShape?: { maxCr: string; fly: boolean; swim: boolean };
   lucky?: boolean;
   evasion?: boolean;
   initiativeAdvantage?: boolean;
@@ -2207,6 +2209,18 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.divineIntervention) traits.divineIntervention = true;
     if (f.id === 'lands-stride') traits.landsStride = true;
     if (f.id === 'primeval-awareness') traits.primevalAwareness = true;
+    /* Wild Shape: the beasts allowed grow with the druid's level; it lasts half that level in hours. */
+    const ws = f.data?.wildShape as FeatureData['wildShape'];
+    if (ws) {
+      const [n = '0', d = '1'] = ws.maxCr.split('/');
+      traits.wildShape = {
+        maxCr: Number(n) / Number(d),
+        fly: ws.fly,
+        swim: ws.swim,
+        hours: Math.max(1, Math.floor(levelFor(f.id) / 2)),
+        uses: f.uses?.max ?? 2,
+      };
+    }
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };
     if (f.id === 'divine-sense') traits.divineSense = { uses: Math.max(1, 1 + mods.cha) };
     if (f.id === 'aura-of-protection' || f.id === 'aura-of-courage' || f.id === 'aura-of-devotion') {

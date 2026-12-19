@@ -69,6 +69,30 @@ export const WEAPONS: readonly WeaponDef[] = fromSource('srd51', weaponsJson as 
 export const monster = (id: string) => MONSTERS.find((m) => m.id === id || m.id === `srd51:monster:${id}`);
 export const weapon = (id: string) => WEAPONS.find((w) => w.id === id || w.id === `srd51:weapon:${id}`);
 
+/** A monster's other speeds, read from its speed note ("climb 30 ft, fly 60 ft"); 0 where it has none. */
+export function otherSpeeds(def: MonsterDef): { flyFt: number; swimFt: number; climbFt: number } {
+  const ft = (k: string) => Number(new RegExp(`${k} (\\d+) ft`).exec(def.speedNote ?? '')?.[1] ?? 0);
+  return { flyFt: ft('fly'), swimFt: ft('swim'), climbFt: ft('climb') };
+}
+
+/** A challenge rating as a number: "1/4" is 0.25. */
+export function crNumber(cr: string): number {
+  const [n = '0', d = '1'] = cr.split('/');
+  return Number(n) / Number(d);
+}
+
+/**
+ * The beasts a Wild Shape lets a druid become: challenge `maxCr` or lower,
+ * and a flying or swimming speed only where allowed.
+ */
+export function wildShapeBeasts(w: { maxCr: number; fly: boolean; swim: boolean }): MonsterDef[] {
+  return MONSTERS.filter((m) => {
+    if (m.type.split(' ')[0] !== 'beast' || crNumber(m.cr) > w.maxCr) return false;
+    const o = otherSpeeds(m);
+    return (w.fly || !o.flyFt) && (w.swim || !o.swimFt);
+  });
+}
+
 /** A monster ready to place in a scene (with `token.place`). */
 export function monsterInit(def: MonsterDef, opts: { id: string; name?: string; controller?: string | null; hp?: number }): MonsterInit {
   return {

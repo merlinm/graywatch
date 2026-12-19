@@ -3,6 +3,7 @@ import type { CharacterSheet } from './character';
 import { applyCharacterInPlace, type CharacterEvent, type CharacterState } from './charstream';
 import {
   LIVE_EVENT_TYPES,
+  type BeastForm,
   type Board,
   type Creature,
   type CreatureRef,
@@ -17,6 +18,8 @@ import {
   type Token,
 } from './types';
 import { abilityMod } from './rules';
+import { monster, otherSpeeds } from './content';
+import { MONSTER_ART } from './tokenArt';
 import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors, withinFt } from './grid';
 
@@ -246,6 +249,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'braced': {
       const turn = combat().turns[e.creatureId]!;
       turn.braced = true;
+      break;
+    }
+    case 'shape.changed': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
     case 'awareness.sensed': {
@@ -934,6 +943,41 @@ function zoneHolds(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
 }
 
 /**
+ * Wild Shape: a druid in a beast's body. The beast's Strength, Dexterity,
+ * Constitution, size, AC, speed, attacks and hit points; the druid's mind,
+ * features and proficiencies; the defences and senses of both.
+ */
+function beastBody<B extends CreatureStats & Vitals>(body: B, form: BeastForm): B {
+  const def = monster(form.monsterId);
+  if (!def) return body;
+  const fly = otherSpeeds(def).flyFt;
+  const union = <T>(a: readonly T[], b: readonly T[]) => [...new Set([...a, ...b])];
+  return {
+    ...body,
+    creatureType: 'beast',
+    sizeFt: SIZE_FT[def.size],
+    ac: def.ac,
+    armored: false,
+    shielded: false,
+    hp: form.hp,
+    maxHp: form.maxHp,
+    /* A flier goes the faster way, and over heights as a climber does. */
+    speedFt: Math.max(def.speedFt, fly),
+    abilities: { ...body.abilities, str: def.abilities.str, dex: def.abilities.dex, con: def.abilities.con },
+    saveProfs: union(body.saveProfs, def.saveProfs),
+    initiativeBonus: abilityMod(def.abilities.dex),
+    attacksPerAction: def.attacksPerAction,
+    attacks: structuredClone(def.attacks),
+    resist: union(body.resist, def.resist),
+    immune: union(body.immune, def.immune),
+    vulnerable: union(body.vulnerable, def.vulnerable),
+    conditionImmune: union(body.conditionImmune, def.conditionImmune),
+    ...(def.darkvisionFt && def.darkvisionFt > (body.darkvisionFt ?? 0) ? { darkvisionFt: def.darkvisionFt } : {}),
+    traits: { ...(body.traits ?? {}), ...(def.packTactics ? { packTactics: true } : {}), ...(fly ? { beastFlier: true } : {}) },
+  };
+}
+
+/**
  * The creature standing on token `id`: the token joined with its monster or
  * character and its turn state. Read-only; never mutate the result.
  */
@@ -990,6 +1034,7 @@ export function creatureOf(w: World, id: string): Creature | null {
       maxHp: ch.sheet.maxHp + (vitals.maxHpBonus ?? 0) + effectMaxHp(vitals.effects),
       controller: ch.ownerId,
     };
+    if (vitals.form) body = beastBody(body, vitals.form);
   }
   const c = w.scene.combat;
   const inCombat = !!c && c.order.includes(id);
@@ -1075,7 +1120,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(has('stifled') || stifles.length ? { stifled: true } : {}),
     ...(stifles.length ? { frayed: true } : {}),
     /* A flier goes over ledges and heights as a climber does. */
-    climbing: has('climbing') || mods.some((m) => m.flyFt) || !!traits?.monk?.wallRun,
+    climbing: has('climbing') || mods.some((m) => m.flyFt) || !!traits?.monk?.wallRun || !!traits?.beastFlier,
     guided: has('guided'),
     resize: mods.find((m) => m.resize)?.resize ?? null,
     /* Enlarged: twice the size; reduced: half, though nothing goes under a 5 ft square. */
@@ -1112,7 +1157,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     pos: t.pos,
     hidden: t.hidden,
     /* A character's token shows the character's own picture, whatever map it is on. */
-    art: (t.kind === 'character' ? w.characters[id]?.portrait : t.art) ?? null,
+    /* In a beast's shape (Wild Shape), the beast's picture. */
+    art: (body.form ? MONSTER_ART[body.form.monsterId] : undefined) ?? (t.kind === 'character' ? w.characters[id]?.portrait : t.art) ?? null,
     /* Noon Heat: raging, it blazes like a torch. */
     light: t.light ?? (rage !== undefined && body.traits?.noonHeat ? 'torch' : null) ?? (mods.some((m) => m.lantern) ? 'inner-lantern' : null),
     inCombat,

@@ -489,9 +489,10 @@
           {
             "id": "wild-shape",
             "name": "Wild Shape",
-            "summary": "As an action, take the form of a beast you have seen of challenge 1/4 or lower that has no flying or swimming speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
-            "automated": false,
-            "uses": { "max": 2, "per": "short" }
+            "summary": "As an action, take the form of a beast you have seen of challenge 1/4 or lower that has no flying or swimming speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. Pick the beast from the start menu or the sheet; changing back early is a bonus action.",
+            "automated": true,
+            "uses": { "max": 2, "per": "short" },
+            "data": { "wildShape": { "maxCr": "1/4", "fly": false, "swim": false } }
           }
         ]
       },
@@ -638,9 +639,10 @@
           {
             "id": "wild-shape",
             "name": "Wild Shape",
-            "summary": "As an action, take the form of a beast you have seen of challenge 1/2 or lower that has no flying speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
-            "automated": false,
-            "uses": { "max": 2, "per": "short" }
+            "summary": "As an action, take the form of a beast you have seen of challenge 1/2 or lower that has no flying speed, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. Pick the beast from the start menu or the sheet; changing back early is a bonus action.",
+            "automated": true,
+            "uses": { "max": 2, "per": "short" },
+            "data": { "wildShape": { "maxCr": "1/2", "fly": false, "swim": true } }
           }
         ]
       },
@@ -771,9 +773,10 @@
           {
             "id": "wild-shape",
             "name": "Wild Shape",
-            "summary": "As an action, take the form of a beast you have seen of challenge 1 or lower, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. The GM supplies the beast's statistics.",
-            "automated": false,
-            "uses": { "max": 2, "per": "short" }
+            "summary": "As an action, take the form of a beast you have seen of challenge 1 or lower, for up to half your druid level in hours. Your hit points become the beast's; when they reach 0 you change back, carrying any extra damage over. Two uses per short or long rest. Pick the beast from the start menu or the sheet; changing back early is a bonus action.",
+            "automated": true,
+            "uses": { "max": 2, "per": "short" },
+            "data": { "wildShape": { "maxCr": "1", "fly": true, "swim": true } }
           }
         ]
       },

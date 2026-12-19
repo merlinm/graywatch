@@ -72,7 +72,7 @@ import {
   type SpellDef,
   type SpellStep,
 } from './spells';
-import { monster as monsterDef, monsterInit, type MonsterDef } from './content';
+import { monster as monsterDef, monsterInit, wildShapeBeasts, type MonsterDef } from './content';
 import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
@@ -243,6 +243,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'bell.toll',
   'bell.great',
   'primeval.awareness',
+  'wild.shape',
   'venom.ready',
   'fangs',
   'lantern',
@@ -309,6 +310,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'bell.toll',
   'bell.great',
   'primeval.awareness',
+  'wild.shape',
   'venom.ready',
   'fangs',
   'lantern',
@@ -464,6 +466,8 @@ const sortIds = (ids: Iterable<string>) => [...ids].sort((a, b) => (a < b ? -1 :
 /** A check's bonus from the creature: a character's sheet where it has one, else its abilities. */
 function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 'tool', key: string): { bonus: number; name: string; ability: Ability } {
   const sheet = who.kind === 'character' ? c.w.characters[who.id]?.sheet : null;
+  /* Wild Shape: the sheet's bonus, its Strength, Dexterity or Constitution part the beast's. */
+  const body = (a: Ability, n: number) => (sheet && who.form ? n - sheet.mods[a] + abilityMod(who.abilities[a]) : n);
   const ability = (k: string) => ((ABILITIES as readonly string[]).includes(k) ? (k as Ability) : fail('invalid', `no ability "${String(k).slice(0, 20)}"`));
   if (kind === 'ability') {
     const a = ability(key);
@@ -471,12 +475,13 @@ function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 
   }
   if (kind === 'save') {
     const a = ability(key);
-    const bonus = sheet ? sheet.saves[a] : abilityMod(who.abilities[a]) + (who.saveProfs.includes(a) ? who.profBonus : 0);
+    const bonus = sheet ? body(a, sheet.saves[a]) : abilityMod(who.abilities[a]) + (who.saveProfs.includes(a) ? who.profBonus : 0);
     return { bonus, name: `${a.toUpperCase()} save`, ability: a };
   }
   if (kind === 'skill') {
     const def = SRD_CONTENT.skills.find((s) => s.id === key) ?? fail('invalid', `no skill "${String(key).slice(0, 30)}"`);
-    const bonus = sheet?.skills[key]?.bonus ?? abilityMod(who.abilities[def.ability]);
+    const own = sheet?.skills[key]?.bonus;
+    const bonus = own !== undefined ? body(def.ability, own) : abilityMod(who.abilities[def.ability]);
     return { bonus, name: `${def.name} check`, ability: def.ability };
   }
   if (kind === 'tool') {
@@ -485,7 +490,7 @@ function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 
     const tool = SRD_CONTENT.tools.find((t) => t.id === toolId) ?? fail('invalid', `no tool "${toolId.slice(0, 30)}"`);
     const a = ability(abilityKey);
     const prof = sheet?.tools.includes(tool.id) ? (sheet.toolExpertise?.includes(tool.id) ? 2 : 1) * sheet.profBonus : 0;
-    return { bonus: (sheet?.mods[a] ?? abilityMod(who.abilities[a])) + prof, name: `${tool.name} (${a.toUpperCase()})`, ability: a };
+    return { bonus: (sheet ? body(a, sheet.mods[a]) : abilityMod(who.abilities[a])) + prof, name: `${tool.name} (${a.toUpperCase()})`, ability: a };
   }
   return fail('invalid', 'kind is ability, save, skill or tool');
 }
@@ -615,6 +620,8 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
     const rage = view(c, target.id).effects.find((fx) => fx.spellId === 'rage');
     if (rage) loseEffect(c, target.id, rage.id, `${target.name} is unconscious`);
   }
+  /* Wild Shape: knocked out, the druid is itself again (its own hit points as they were). */
+  if (condition === 'unconscious' && view(c, target.id).form) leaveShape(c, target.id, `${target.name} fell unconscious`, 'none');
 }
 
 /** A bard's verses stop (incapacitated, down, gone, or run out: `only` those). */
@@ -731,11 +738,40 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
     requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${conc.name}`, sourceId, { op: 'concentration', effectId: conc.effectId });
 }
 
-function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean) {
+/** Wild Shape ends: its own shape and its own hit points again. `reason`: why, if it did not choose to. */
+function leaveShape(c: Ctx, id: string, reason: string | null, cost: 'bonus' | 'none') {
+  live(c, id, { type: 'form.left', targetId: id, reason: reason ?? 'chose to' });
+  scene(c, { type: 'shape.changed', creatureId: id, into: null, cost, ...(reason ? { reason } : {}) });
+}
+
+function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean): false | void {
   const t = view(c, targetId);
   const total = parts.reduce((n, p) => n + p.applied, 0);
   const absorbed = Math.min(t.tempHp, total);
   const toHp = total - absorbed;
+  /* Wild Shape: the beast takes it; what is left past its last hit point falls on the druid, back in its own shape. */
+  if (t.form) {
+    const hpAfter = Math.max(0, t.hp - toHp);
+    live(c, t.id, {
+      type: 'damage.dealt',
+      sourceId,
+      targetId,
+      crit,
+      parts,
+      total,
+      tempHpBefore: t.tempHp,
+      tempHpAfter: t.tempHp - absorbed,
+      hpBefore: t.hp,
+      hpAfter,
+      form: true,
+    });
+    if (hpAfter > 0) return;
+    leaveShape(c, t.id, `the ${t.form.name.toLowerCase()} dropped to 0 HP`, 'none');
+    const over = toHp - t.hp;
+    if (over <= 0) return;
+    const p = parts.find((x) => x.applied > 0) ?? parts[0]!;
+    return dealDamageToHp(c, sourceId, targetId, [{ ...p, rolls: [], bonus: 0, raw: over, applied: over, modifier: 'none' }], crit);
+  }
   const hpBefore = t.hp;
   /* Rewind: damage that would drop it to 0 never lands, a use spent. */
   const rewind = t.traits?.rewind;
@@ -819,7 +855,15 @@ function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; r
     return;
   }
   const hpAfter = Math.min(target.maxHp, target.hp + amount);
-  live(c, target.id, { type: 'hp.healed', targetId: target.id, amount, hpBefore: target.hp, hpAfter, ...(roll ? { roll } : {}) });
+  live(c, target.id, {
+    type: 'hp.healed',
+    targetId: target.id,
+    amount,
+    hpBefore: target.hp,
+    hpAfter,
+    ...(roll ? { roll } : {}),
+    ...(target.form ? { form: true } : {}),
+  });
   /* Coming back from 0 HP wakes a dying creature, but not one an effect holds asleep. */
   if (target.hp === 0 && hpAfter > 0 && !imposedByEffect(c, target.id, 'unconscious', null)) removeCondition(c, target, 'unconscious');
 }
@@ -1069,7 +1113,7 @@ export function riteSlots(who: Creature): number[] {
 
 function payHp(c: Ctx, id: string, amount: number, reason: string) {
   const x = view(c, id);
-  live(c, id, { type: 'hp.paid', targetId: id, amount, hpBefore: x.hp, hpAfter: x.hp - amount, reason });
+  live(c, id, { type: 'hp.paid', targetId: id, amount, hpBefore: x.hp, hpAfter: x.hp - amount, reason, ...(x.form ? { form: true } : {}) });
 }
 
 /** Sorcery points spent; what is lacking paid in blood (Blood Price). */
@@ -4133,6 +4177,9 @@ function expire(c: Ctx, onTurnOf: string | null, withTurns?: Set<string>) {
     const conc = vitalsOf(c, id)?.concentration;
     if (conc && conc.endsAt !== null && conc.endsAt <= now && due(id)) endConcentration(c, id, 'duration');
     if (due(id)) endVerses(c, id, 'duration', (z) => z.endsAt !== undefined && z.endsAt <= now);
+    /* Wild Shape: the hours run out as its turn comes round. */
+    const form = vitalsOf(c, id)?.form;
+    if (form && form.endsAt !== null && form.endsAt <= now && due(id)) leaveShape(c, id, 'its time ran out', 'none');
     /* Ground broken for a while (Earthshaker): whole again as its maker's turn comes round. */
     if (due(id))
       for (const z of [...(c.w.scene.zones ?? [])])
@@ -4310,6 +4357,7 @@ function planCast(c: Ctx, i: Extract<SceneIntent, { type: 'cast' }>): CastPlan {
   const who = view(c, i.casterId);
   const inFight = c.w.scene.mode === 'combat' && who.inCombat;
   if (who.raging !== undefined) fail('invalid', `${who.name} is raging and cannot cast spells`);
+  if (who.form) fail('invalid', `${who.name} cannot cast spells in the shape of a ${who.form.name.toLowerCase()}`);
   /* A reaction spell (house rule): cast at any moment, on anyone's turn, with the reaction; never in the middle of something waiting. */
   if (inFight && sp.castingTime === 'reaction') {
     noPending(c);
@@ -5387,6 +5435,13 @@ function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
   if (VITAL_KEYS.some(has)) {
     const before: Partial<Vitals> = pick(VITAL_KEYS, who as unknown as Record<string, unknown>);
     const after: Partial<Vitals> = pick(VITAL_KEYS, set as Record<string, unknown>);
+    /* Wild Shape: the hit points it shows are the beast's. */
+    if (who.form && after.hp !== undefined) {
+      before.form = structuredClone(who.form);
+      after.form = { ...who.form, hp: after.hp };
+      delete before.hp;
+      delete after.hp;
+    }
     live(c, who.id, { type: 'vitals.set', targetId: who.id, before, after, cause: 'gm', reason });
   }
   if (TOKEN_KEYS.some(has)) {
@@ -7508,6 +7563,34 @@ const HANDLERS: Handlers = {
       if (x.id !== who.id && isAlive(x) && PRIMEVAL_TYPES.includes(kind)) types.add(kind);
     }
     scene(c, { type: 'awareness.sensed', creatureId: who.id, level, types: PRIMEVAL_TYPES.filter((k) => types.has(k)), cost: inFight ? 'action' : 'none' });
+  },
+
+  'wild.shape'(c, i) {
+    /* Into a beast: the action on its own turn in a fight. Back again: a bonus action. Out of a fight, any time. */
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    control(c, who);
+    const ws = who.traits?.wildShape ?? fail('invalid', `${who.name} has no Wild Shape`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (i.monsterId === null) {
+      if (!who.form) fail('invalid', `${who.name} is already in their own shape`);
+      if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+      return leaveShape(c, who.id, null, inFight ? 'bonus' : 'none');
+    }
+    if (who.form) fail('invalid', `${who.name} is a ${who.form.name.toLowerCase()} already: change back first`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const def = typeof i.monsterId === 'string' ? wildShapeBeasts(ws).find((m) => m.id === i.monsterId) : undefined;
+    if (!def) return fail('invalid', `${who.name} cannot take that shape yet`);
+    const spent = who.usesSpent?.['wild-shape'] ?? 0;
+    if (spent >= ws.uses) fail('invalid', `${who.name} has no Wild Shape left until a rest`);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'wild-shape', used: spent + 1, reason: 'Wild Shape' });
+    live(c, who.id, {
+      type: 'form.taken',
+      targetId: who.id,
+      form: { monsterId: def.id, name: def.name, hp: def.hp, maxHp: def.hp, endsAt: c.w.scene.clock + ws.hours * 3600 },
+    });
+    scene(c, { type: 'shape.changed', creatureId: who.id, into: def.name, cost: inFight ? 'action' : 'none' });
   },
 
   help(c, i) {

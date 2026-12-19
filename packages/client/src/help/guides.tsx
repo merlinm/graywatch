@@ -910,6 +910,12 @@ const HOUSE_RULES: HelpGuide = {
             spell-grown plants still do.
           </li>
           <li>
+            <b>Druid.</b> <i>Wild Shape</i> is in the start menu (a list of the beasts your level allows) and on the sheet: an action and a use. The token
+            becomes the beast, with its Strength, Dexterity, Constitution, size, AC, speed, attacks and hit points; your own mind, skills and features stay, and
+            you cast no spells. Damage comes off the beast&apos;s hit points first; when they run out you are yourself again and the rest falls on you. Changing
+            back early is a bonus action; falling unconscious, the hours running out or a long rest end it too.
+          </li>
+          <li>
             <b>The Way of the Open Hand</b> (monk) shows a Flurry of Blows tile for each technique: <i>Topple</i>, <i>Push</i> or <i>Stifle</i>. The one you
             start with holds for the second strike unless you pick another. <i>Wholeness of Body</i> is in the start menu, once a long rest. <i>Tranquility</i>{' '}
             wards the monk from each long rest until it attacks or casts at a foe.

@@ -1219,6 +1219,8 @@ function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng,
   if (live.hp === 0) fail('invalid', 'a long rest needs at least 1 hit point');
   /* A long rest gives back hit points, every slot and use, and half the character's hit dice (at least one). */
   const hitDice = Math.min(sheet.level, live.hitDice + Math.max(1, Math.floor(sheet.level / 2)));
+  /* Wild Shape lasts no longer than a long rest: the druid wakes in its own shape. */
+  if (live.form) emit({ type: 'form.left', targetId: s.id, reason: 'a long rest' });
   emit({ type: 'character.rested', kind, hp: liveMaxHp(s), hitDice, slotsUsed: freshSlots(), usesSpent });
   /* Companions made at a rest come whole again (destroyed ones too). */
   for (const comp of sheet.companions ?? [])

@@ -33,6 +33,7 @@ export function pickVitals(v: Vitals): Vitals {
     concentration: structuredClone(v.concentration ?? null),
     maxHpBonus: v.maxHpBonus ?? 0,
     usesSpent: { ...(v.usesSpent ?? {}) },
+    form: structuredClone(v.form ?? null),
   };
 }
 
@@ -44,15 +45,21 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
   switch (e.type) {
     case 'damage.dealt':
       v.tempHp = e.tempHpAfter;
-      v.hp = e.hpAfter;
+      if (e.form && v.form) v.form.hp = e.hpAfter;
+      else v.hp = e.hpAfter;
       break;
     case 'tempHp.gained':
       v.tempHp = e.after;
       break;
     case 'hp.paid':
-      v.hp = e.hpAfter;
+      if (e.form && v.form) v.form.hp = e.hpAfter;
+      else v.hp = e.hpAfter;
       break;
     case 'hp.healed':
+      if (e.form && v.form) {
+        v.form.hp = e.hpAfter;
+        break;
+      }
       v.hp = e.hpAfter;
       if (e.hpBefore === 0 && e.hpAfter > 0) v.death = freshDeath();
       break;
@@ -87,6 +94,7 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       if (after.concentration !== undefined) v.concentration = after.concentration;
       if (after.maxHpBonus !== undefined) v.maxHpBonus = after.maxHpBonus;
       if (after.usesSpent !== undefined) v.usesSpent = after.usesSpent;
+      if (after.form !== undefined) v.form = after.form;
       break;
     }
     case 'effect.gained':
@@ -102,6 +110,12 @@ export function applyLive(v: Vitals, e: LiveEvent): void {
       v.pets = pets;
       break;
     }
+    case 'form.taken':
+      v.form = structuredClone(e.form);
+      break;
+    case 'form.left':
+      v.form = null;
+      break;
     case 'effect.lost':
       v.effects = (v.effects ?? []).filter((x) => x.id !== e.effectId);
       break;

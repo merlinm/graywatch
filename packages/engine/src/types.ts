@@ -171,6 +171,14 @@ export interface CreatureTraits {
   primevalAwareness?: boolean;
   /** Land's Stride: the map's own difficult ground (not ice, not spell-grown) costs no extra movement. */
   landsStride?: boolean;
+  /**
+   * Wild Shape: the beasts it may become (challenge `maxCr` or lower; with a
+   * flying or swimming speed only if `fly` or `swim`), for `hours`, `uses`
+   * times between rests.
+   */
+  wildShape?: { maxCr: number; fly: boolean; swim: boolean; hours: number; uses: number };
+  /** In the shape of a beast that flies (Wild Shape): over ledges and heights as a climber goes. */
+  beastFlier?: boolean;
   /** Divine Intervention (used through feature.use): shown with the creature's other special acts. */
   divineIntervention?: boolean;
   /** Roll a natural 1 on an attack roll or saving throw again, and use the new roll (Lucky). */
@@ -660,6 +668,24 @@ export interface Vitals {
   usesSpent?: Record<string, number>;
   /** A character's familiar and companions, by key ('familiar', or the companion's id), on the map or off it. */
   pets?: Record<string, PetRecord>;
+  /** Wild Shape: the beast a druid has become, with the beast's own hit points. Missing or null: its own shape. */
+  form?: BeastForm | null;
+}
+
+/**
+ * The beast a druid has become (Wild Shape). Its body is the beast's (Strength,
+ * Dexterity, Constitution, AC, speed, size, attacks, hit points); its mind and
+ * its features stay its own. Damage that takes the beast's hit points below 0
+ * carries over to the druid's own.
+ */
+export interface BeastForm {
+  /** The beast's monster content id. */
+  monsterId: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  /** Game clock second at which it changes back; null: when it chooses. */
+  endsAt: number | null;
 }
 
 /**
@@ -2014,6 +2040,8 @@ export type SceneIntent =
   | { type: 'brace'; creatureId: string }
   /** The action and a spell slot (the lowest left, or `level`): which of the creature types the ranger senses nearby (Primeval Awareness). */
   | { type: 'primeval.awareness'; creatureId: string; level?: number }
+  /** Wild Shape: become a beast (`monsterId`), as an action, a use spent; or, with null, change back, as a bonus action. */
+  | { type: 'wild.shape'; creatureId: string; monsterId: string | null }
   /** The action and 1 ki: two attacks against every enemy within reach (Whirlwind). */
   | { type: 'whirlwind'; creatureId: string; attackId: string }
   /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
@@ -2166,10 +2194,24 @@ export type LiveEvent =
       tempHpAfter: number;
       hpBefore: number;
       hpAfter: number;
+      /** The hit points were the beast's it had become (Wild Shape). */
+      form?: boolean;
     }
-  | { type: 'hp.healed'; targetId: string; amount: number; hpBefore: number; hpAfter: number; roll?: { dice: string; rolls: number[]; bonus: number } }
+  | {
+      type: 'hp.healed';
+      targetId: string;
+      amount: number;
+      hpBefore: number;
+      hpAfter: number;
+      roll?: { dice: string; rolls: number[]; bonus: number };
+      form?: boolean;
+    }
   /** Hit points paid for magic (Bloodbound's Blood Price and Crimson Rite): not damage, so nothing resists it and no concentration is tested. */
-  | { type: 'hp.paid'; targetId: string; amount: number; hpBefore: number; hpAfter: number; reason: string }
+  | { type: 'hp.paid'; targetId: string; amount: number; hpBefore: number; hpAfter: number; reason: string; form?: boolean }
+  /** Wild Shape: it becomes a beast. */
+  | { type: 'form.taken'; targetId: string; form: BeastForm }
+  /** Its own shape again: chosen, the beast dropped to 0 hit points, it fell unconscious, or the time ran out. */
+  | { type: 'form.left'; targetId: string; reason: string }
   /** Temporary hit points from a feature (Dark One's Blessing): they replace fewer, never stack. */
   | { type: 'tempHp.gained'; targetId: string; before: number; after: number; source: string }
   /** A character spends uses of a feature in play (ki for Whirlwind): `used` is the new total spent. */
@@ -2218,6 +2260,8 @@ export const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'tempHp.gained',
   'uses.spent',
   'pet.set',
+  'form.taken',
+  'form.left',
 ];
 
 export interface InitiativeRoll {
@@ -2450,6 +2494,8 @@ export type SceneEvent =
   | { type: 'wind.caught'; creatureId: string; cost: 'bonus' | 'none' }
   /** Primeval Awareness: the slot spent, and the kinds of creature sensed nearby (none: none of them). */
   | { type: 'awareness.sensed'; creatureId: string; level: number; types: string[]; cost: 'action' | 'none' }
+  /** Wild Shape: it changed into a beast (`into`, its name) or back (null). `cost`: what it spent of its turn. */
+  | { type: 'shape.changed'; creatureId: string; into: string | null; cost: 'action' | 'bonus' | 'none'; reason?: string }
   /** Song of the Dryad: the bonus action spent, and who came. */
   | { type: 'dryads.summoned'; creatureId: string; dryads: string[]; wolves: string[] }
   /** A dryad's action spent on a song. */

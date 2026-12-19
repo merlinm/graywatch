@@ -62,6 +62,8 @@ export function castStart(c: Creature, level: number, spellId?: string): { slot:
 
 /** Can a spell of this level be cast at all: a slot left, or Crimson Rite for it. */
 export function castable(c: Creature, level: number, spellId?: string): boolean {
+  /* In a beast's shape (Wild Shape), none. */
+  if (c.form) return false;
   const grant = spellId ? c.spellcasting?.grants?.[spellId] : undefined;
   /* A grant once between long rests, spent: only a slot cast of a spell known besides. */
   const spent = !!grant?.per && (c.usesSpent?.[grantKey(spellId!)] ?? 0) >= 1;

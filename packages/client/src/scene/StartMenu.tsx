@@ -101,8 +101,17 @@ export function StartMenu({
     const r = row.getBoundingClientRect();
     setSubAt(r.top < window.innerHeight / 2 ? { top: r.top - b.top } : { bottom: b.bottom - r.bottom });
   };
+  /* Or the special whose choices stand there (the beasts of a Wild Shape). */
+  const [branch, setBranch] = useState<string | null>(null);
+  const shut = () => {
+    setLevel(null);
+    setBranch(null);
+  };
   useEffect(() => {
-    if (!open) setLevel(null);
+    if (!open) {
+      setLevel(null);
+      setBranch(null);
+    }
   }, [open]);
   const box = useRef<HTMLDivElement>(null);
   /* The engine off: the next roll to hit's edge, as on the sheet; back to normal once rolled. */
@@ -263,22 +272,41 @@ export function StartMenu({
       cascade: true,
       on: level === l,
       /* No note on hover: its spells open beside it at once. */
-      go: () => setLevel(level === l ? null : l),
+      go: () => {
+        setBranch(null);
+        setLevel(level === l ? null : l);
+      },
     };
   });
-  const specialTile = (x: Special): Tile => ({
-    key: `special-${x.key}`,
-    name: x.name,
-    ...(x.cost === 'free' ? { tag: 'free' } : {}),
-    why: x.why,
-    on: !!x.lit || (!!x.pick && same(x.pick)),
-    go: () => (x.pick ? pick(x.pick) : x.intent && void submit(x.intent)),
-    title: x.title,
-  });
+  const specialTile = (x: Special): Tile =>
+    x.choices
+      ? {
+          key: `special-${x.key}`,
+          name: x.name,
+          why: x.why ?? (x.choices.length ? null : 'nothing to pick'),
+          cascade: true,
+          on: branch === x.key,
+          go: () => {
+            setLevel(null);
+            setBranch(branch === x.key ? null : x.key);
+          },
+          title: x.title,
+        }
+      : {
+          key: `special-${x.key}`,
+          name: x.name,
+          ...(x.cost === 'free' ? { tag: 'free' } : {}),
+          why: x.why,
+          on: !!x.lit || (!!x.pick && same(x.pick)),
+          go: () => (x.pick ? pick(x.pick) : x.intent && void submit(x.intent)),
+          title: x.title,
+        };
   const specialsBy = (cost: Special['cost']) => specials.filter((x) => x.cost === cost).map(specialTile);
   /* Unlike the sheet, which greys out what cannot be used now, the menu leaves it out. */
-  const sub =
-    level !== null && !offTurn
+  const branched = branch !== null && !offTurn ? specials.find((x) => x.key === branch && x.choices && !x.why) : undefined;
+  const sub: Tile[] = branched
+    ? branched.choices!.map((o) => ({ key: o.key, name: o.name, why: null, title: o.title, go: () => void submit(o.intent) }))
+    : level !== null && !offTurn
       ? spellsAt(level)
           .map(spellTile)
           .filter((x) => !x.why)
@@ -332,7 +360,7 @@ export function StartMenu({
       aria-label={`${x.name}: roll`}
       onMouseEnter={(e) => {
         tip_(x, false, e.currentTarget);
-        setLevel(null);
+        shut();
       }}
     >
       <span className="start-rolls">
@@ -364,7 +392,7 @@ export function StartMenu({
           if (x.cascade && !x.why) {
             place(e.currentTarget);
             if (!x.on) x.go();
-          } else if (!x.cascade) setLevel(null);
+          } else if (!x.cascade) shut();
         }}
         onClick={(e) => {
           if (x.why) return;
@@ -405,7 +433,12 @@ export function StartMenu({
         </div>
       )}
       {open && sub.length > 0 && (
-        <div className="start-sub start-group spell" style={subAt} role="menu" aria-label={`${level === 0 ? 'Cantrips' : `${ORDINAL[level!]} level spells`}`}>
+        <div
+          className={`start-sub start-group ${branched ? 'action' : 'spell'}`}
+          style={subAt}
+          role="menu"
+          aria-label={branched ? branched.name : `${level === 0 ? 'Cantrips' : `${ORDINAL[level!]} level spells`}`}
+        >
           <div className="start-tiles">{sub.map((x) => tile(x, true))}</div>
         </div>
       )}

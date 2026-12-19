@@ -729,17 +729,38 @@ export function Sheet({
         <section>
           <h3>Actions</h3>
           <div className="buttons">
-            {specials.map((x) => (
-              <button
-                key={x.key}
-                className={x.lit || (x.pick && on(x.pick)) ? 'on' : ''}
-                disabled={!!x.why}
-                title={`${x.title}${x.cost === 'free' ? '' : ` (${x.cost === 'bonus' ? 'a bonus action' : 'an action'} in a fight)`}${x.why ? ` — ${x.why}` : ''}`}
-                onClick={() => (x.pick ? pick(x.pick) : x.intent && submit(x.intent))}
-              >
-                {x.name}
-              </button>
-            ))}
+            {specials.map((x) =>
+              x.choices ? (
+                /* A pick of many (the beasts of a Wild Shape): a list, sent as one is chosen. */
+                <select
+                  key={x.key}
+                  value=""
+                  disabled={!!x.why}
+                  title={`${x.title} (an action in a fight)${x.why ? ` — ${x.why}` : ''}`}
+                  onChange={(e) => {
+                    const o = x.choices!.find((y) => y.key === e.target.value);
+                    if (o) void submit(o.intent);
+                  }}
+                >
+                  <option value="">{x.name}…</option>
+                  {x.choices.map((o) => (
+                    <option key={o.key} value={o.key} title={o.title}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <button
+                  key={x.key}
+                  className={x.lit || (x.pick && on(x.pick)) ? 'on' : ''}
+                  disabled={!!x.why}
+                  title={`${x.title}${x.cost === 'free' ? '' : ` (${x.cost === 'bonus' ? 'a bonus action' : 'an action'} in a fight)`}${x.why ? ` — ${x.why}` : ''}`}
+                  onClick={() => (x.pick ? pick(x.pick) : x.intent && submit(x.intent))}
+                >
+                  {x.name}
+                </button>
+              ),
+            )}
           </div>
         </section>
       )}

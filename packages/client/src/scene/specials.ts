@@ -14,6 +14,7 @@ import {
   SIGILS,
   spell,
   TECHNIQUES,
+  wildShapeBeasts,
   weaveCharge,
   withinFt,
   type Creature,
@@ -40,6 +41,8 @@ export interface Special {
   intent?: object;
   /** It is on (a stance taken, a song sung). */
   lit?: boolean;
+  /** Or one of these is picked, each sent at once (the beasts of a Wild Shape): a submenu in the start menu, a list on the sheet. */
+  choices?: { key: string; name: string; title: string; intent: object }[];
 }
 
 /** A Fletchwarden's marked shots: what each does, at its DC. */
@@ -154,6 +157,35 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       title: `Spend a spell slot${lowest > 0 ? ` (level ${lowest})` : ''}: sense whether aberrations, celestials, dragons, elementals, fey, fiends or undead are near, not where or how many`,
       why: action ?? (lowest < 1 ? 'no spell slot left' : null),
       intent: { type: 'primeval.awareness', creatureId: c.id },
+    });
+  }
+  /* The druid's Wild Shape: a beast to become, as an action; or, in one, its own shape again, as a bonus action. */
+  const ws = c.traits?.wildShape;
+  if (ws && c.form)
+    out.push({
+      key: 'wild-shape-end',
+      name: `Leave ${c.form.name.toLowerCase()} shape`,
+      cost: 'bonus',
+      title: 'Your own shape again, with the hit points you had when you changed',
+      why: bonus,
+      intent: { type: 'wild.shape', creatureId: c.id, monsterId: null },
+    });
+  else if (ws) {
+    const left = ws.uses - (c.usesSpent?.['wild-shape'] ?? 0);
+    out.push({
+      key: 'wild-shape',
+      name: 'Wild Shape',
+      cost: 'action',
+      title: `Become a beast for up to ${ws.hours} hour${ws.hours === 1 ? '' : 's'}: its body, hit points and attacks, your own mind; no spells. ${left} of ${ws.uses} left`,
+      why: action ?? (left <= 0 ? 'none left until a rest' : null),
+      choices: wildShapeBeasts(ws)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((m) => ({
+          key: m.id,
+          name: m.name,
+          title: `Challenge ${m.cr} · AC ${m.ac} · ${m.hp} HP · speed ${m.speedFt} ft${m.speedNote ? `, ${m.speedNote}` : ''} · ${m.attacks.map((a) => a.name).join(', ') || 'no attacks'}`,
+          intent: { type: 'wild.shape', creatureId: c.id, monsterId: m.id },
+        })),
     });
   }
   /* The cleric's call: percentile dice, answered at or under the cleric's level (the GM says how). */
