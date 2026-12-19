@@ -292,6 +292,35 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'divine.sense', creatureId: c.id },
     });
   }
+  /* The Tide Domain: Riptide takes every foe within 30 ft, pulled in or pushed out; Storm Surge everyone within 10 ft. */
+  const tide = c.traits?.tide;
+  if (tide?.riptide) {
+    const foes = Object.values(o.creatures ?? {}).filter((x) => x.id !== c.id && isHostile(c, x) && isAlive(x) && !x.death.dead && withinFt(c, x, 30));
+    const why = action ?? (divinityLeft < 1 ? 'none left until a rest' : !foes.length ? 'no foe within 30 ft' : null);
+    const send = (pull: boolean) => ({ type: 'riptide', creatureId: c.id, targetIds: foes.map((x) => x.id), pull });
+    out.push({
+      key: 'riptide',
+      name: 'Riptide',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): every foe within 30 ft makes a DC ${tide.dc} Strength save or takes ${tide.riptide} cold and is dragged 15 ft (half and stays on a success)`,
+      why,
+      choices: [
+        { key: 'pull', name: 'Pull them in', title: '15 ft toward you', intent: send(true) },
+        { key: 'push', name: 'Push them out', title: '15 ft away from you', intent: send(false) },
+      ],
+    });
+  }
+  if (tide?.surge) {
+    const used = (c.usesSpent?.['storm-surge'] ?? 0) >= 1;
+    out.push({
+      key: 'storm-surge',
+      name: 'Storm Surge',
+      cost: 'action',
+      title: `Every other creature within 10 ft, friend or foe, makes a DC ${tide.dc} Strength save or takes 3d6 bludgeoning and is thrown 10 ft back (half and stays on a success); once a short rest`,
+      why: action ?? (used ? 'used: back after a short or long rest' : null),
+      intent: { type: 'storm.surge', creatureId: c.id },
+    });
+  }
   const preserve = c.traits?.preserveLife;
   if (preserve)
     out.push({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SRD_CONTENT } from '../src';
-import { CLERIC, ev, player, Table } from './helpers';
+import { monster, monsterInit, SRD_CONTENT } from '../src';
+import { CLERIC, ev, player, sq, Table } from './helpers';
 
 /* The cleric's own (SRD): Divine Intervention. */
 
@@ -76,5 +76,63 @@ describe('Life Domain', () => {
     /* On itself alone: nothing more. */
     t.do({ type: 'cast', casterId: 'cl', spellId: 'cure-wounds', targets: ['cl'] }, [4], cl);
     expect(t.c('cl').hp).toBe(12);
+  });
+});
+
+/* Tide Domain: Riptide, Storm Surge, Crashing Wave. */
+
+describe('Tide Domain', () => {
+  const tide = (more: object) => ({ sheet: { traits: { tide: { dc: 13, ...more } }, features: [DIVINITY] } as never });
+  const gob = (id: string) => monsterInit(monster('goblin')!, { id, hp: 40 });
+
+  it('Riptide: the creatures picked save or take cold and are dragged 15 ft; half and stay on a success', () => {
+    const t = new Table({ rows: ['##############', '#............#', '#............#', '##############'] });
+    t.hero('cl', 1, 1, tide({ riptide: '2d8' }));
+    t.monster(gob('g'), 4, 1);
+    t.monster(gob('g2'), 5, 2);
+    t.monster(gob('far'), 12, 1);
+    expect(t.refuse({ type: 'riptide', creatureId: 'cl', targetIds: ['far'] }, cl)).toBe('out_of_range');
+    /* 2d8 = 8; g fails (2), g2 succeeds (19). */
+    t.do({ type: 'riptide', creatureId: 'cl', targetIds: ['g', 'g2'], pull: false }, [4, 4, 2, 19], cl);
+    expect(t.c('g').hp).toBe(32);
+    expect(t.c('g').pos).toEqual(sq(7, 1));
+    expect(t.c('g2').hp).toBe(36);
+    expect(t.c('g2').pos).toEqual(sq(5, 2));
+    expect(t.c('cl').usesSpent?.['channel-divinity']).toBe(1);
+  });
+
+  it('Storm Surge: everyone within 10 ft, friend or foe, saves or is hurt and thrown back; once a short rest', () => {
+    const t = new Table({ rows: ['##############', '#............#', '#............#', '##############'] });
+    t.hero('cl', 3, 1, tide({ surge: true }));
+    t.monster(gob('g'), 4, 1);
+    t.monster(gob('far'), 9, 1);
+    /* 3d6 = 9; the goblin fails. */
+    t.do({ type: 'storm.surge', creatureId: 'cl' }, [3, 3, 3, 2], cl);
+    expect(t.c('g').hp).toBe(31);
+    expect(t.c('g').pos).toEqual(sq(6, 1));
+    expect(t.c('far').hp).toBe(40);
+    expect(t.refuse({ type: 'storm.surge', creatureId: 'cl' }, cl)).toBe('invalid');
+  });
+
+  it('Crashing Wave: once a turn the cold hit drives the target 5 ft; against a wall it falls prone', () => {
+    const wave = { id: 'crashing-wave', name: 'Crashing Wave', dice: '1d8', type: 'cold' as const, oncePerTurn: true };
+    const t = new Table({ rows: ['######', '#....#', '######'] });
+    t.hero('cl', 2, 1);
+    t.w.characters.cl!.sheet!.attacks = t.w.characters.cl!.sheet!.attacks.map((a) => ({ ...a, conditional: [wave] }));
+    t.monster(gob('g'), 3, 1);
+    t.start([15, 10]);
+    const sword = t.c('cl').attacks.find((a) => a.kind === 'melee')!.id;
+    t.do({ type: 'attack', attackerId: 'cl', targetId: 'g', attackId: sword }, [15, 4, 5], cl);
+    expect(t.c('g').pos).toEqual(sq(4, 1));
+    expect(t.c('g').conditions).not.toContain('prone');
+
+    const w = new Table({ rows: ['######', '#....#', '######'] });
+    w.hero('cl', 3, 1);
+    w.w.characters.cl!.sheet!.attacks = w.w.characters.cl!.sheet!.attacks.map((a) => ({ ...a, conditional: [wave] }));
+    w.monster(gob('g'), 4, 1);
+    w.start([15, 10]);
+    w.do({ type: 'attack', attackerId: 'cl', targetId: 'g', attackId: sword }, [15, 4, 5], cl);
+    expect(w.c('g').pos.x).toBeLessThan(25);
+    expect(w.c('g').conditions).toContain('prone');
   });
 });

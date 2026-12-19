@@ -217,13 +217,15 @@ sub('bard', 'starlight', 'College of Dance', 'Blade-dancers for whom a duel is a
 
 sub('cleric', 'tide', 'Tide Domain', 'Priests of the sea, who keep the harbour lights and call the waves to heel.', {
     '1': G(spells=sp('undertow', 'cure-wounds'), resist=['cold'], weaponProf=['martial'], features=[
-        feat('sea-blessed', 'Sea-Blessed', 'You resist cold, can use martial weapons (the trident is sacred to you), and always have Undertow and Cure Wounds prepared.')]),
-    '2': G(features=[feat('cd-riptide', 'Channel Divinity: Riptide', 'As an action, creatures of your choice within 30 ft make a Strength save or are pulled 15 ft toward you or pushed 15 ft away.', auto=False)]),
+        feat('sea-blessed', 'Sea-Blessed', 'You resist cold, can use martial weapons (the trident is sacred to you), and always have Undertow and Cure Wounds prepared.'),
+        feat('tidal-flats', 'Tidal Flats', 'Once per short rest, you can cast Create or Destroy Water without a spell slot.',
+             data={'castSpell': {'spell': 'srd51:spell:create-or-destroy-water', 'free': True, 'per': 'short'}})]),
+    '2': G(features=[feat('cd-riptide', 'Channel Divinity: Riptide', 'As an action, creatures of your choice within 30 ft make a Strength save against your spell save DC. On a failure, one takes 2d8 cold damage (3d8 from 8th level) and, if Large or smaller, is pulled 15 ft toward you or pushed 15 ft away (your choice, the same for all); on a success, half the damage and it stays put.', data={'tide': 'riptide'})]),
     '3': G(spells=sp('hold-person', 'shatter')),
     '5': G(spells=sp('maelstrom', 'sleet-storm')),
-    '6': G(features=[feat('tidal-poise', 'Tidal Poise', 'You move like water: +1 AC in any armor.', data={'acBonus': {'value': 1, 'when': 'armored'}})]),
+    '6': G(features=[feat('storm-surge', 'Storm Surge', 'As an action, once per short rest, the sea bursts out around you: every other creature within 10 ft, friend or foe, makes a Strength save against your spell save DC. On a failure, it takes 3d6 bludgeoning damage and, if Large or smaller, is thrown 10 ft back; on a success, half the damage and it stays put.', uses={'max': 1, 'per': 'short'}, data={'tide': 'surge'})]),
     '7': G(spells=sp('ice-storm', 'control-water')),
-    '8': G(features=[feat('crashing-wave', 'Crashing Wave', 'Your weapon attacks carry the weight of the sea: 1d8 extra cold damage.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'cold'}))]),
+    '8': G(features=[feat('crashing-wave', 'Crashing Wave', 'Once on each of your turns, a weapon hit carries the weight of the sea: 1d8 extra cold damage, and a Large or smaller target is driven 5 ft away. If a wall or a creature stops it, it falls prone, and a creature it is driven into takes 1d8 bludgeoning damage.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'cold', 'oncePerTurn': True}))]),
     '9': G(spells=sp('cone-of-cold', 'pearl-tide')),
 })
 sub('cleric', 'hearth', 'Hearth Domain', 'Keepers of the hearth-flame, the guest-right and the home that holds against the night.', {

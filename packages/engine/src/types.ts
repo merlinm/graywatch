@@ -330,6 +330,8 @@ export interface CreatureTraits {
   holdBreach?: boolean;
   /** Earthshaker (Siegebreaker): raging, an action, `uses` a long rest; a Strength save against `dc` for every other creature within 10 ft. */
   earthshaker?: { uses: number; dc: number };
+  /** Tide Domain: Riptide (Channel Divinity, its cold dice) and Storm Surge, at the cleric's spell DC. */
+  tide?: { dc: number; riptide?: string; surge?: boolean };
   /** Noon Heat (Sunforged): raging, it resists fire, sheds light like a torch, and enemies starting their turn within 5 ft take its rage bonus in fire. */
   noonHeat?: boolean;
   /** Sunstrike (Sunforged): once a turn, raging, a melee weapon hit sets the target glowing (no hiding unseen, the next attack on it with advantage). */
@@ -2148,6 +2150,10 @@ export type SceneIntent =
   | { type: 'storm.ride'; creatureId: string; point: Cell }
   | { type: 'storm.bolt'; creatureId: string; targetId: string }
   | { type: 'earth.shake'; creatureId: string }
+  /** Riptide (Tide Domain): Channel Divinity, the creatures picked within 30 ft; `pull` toward the cleric, else away. */
+  | { type: 'riptide'; creatureId: string; targetIds: string[]; pull?: boolean }
+  /** Storm Surge (Tide Domain): every creature within 10 ft, once a short rest. */
+  | { type: 'storm.surge'; creatureId: string }
   | { type: 'shield.bash'; creatureId: string; targetId: string }
   | { type: 'sigil.kindle'; creatureId: string; sigil: Sigil }
   | { type: 'sun.flare'; creatureId: string }
@@ -2600,6 +2606,7 @@ export type SceneEvent =
   | { type: 'storm.called'; creatureId: string; targetId: string }
   | { type: 'ram.struck'; creatureId: string; targetId: string }
   | { type: 'earth.shaken'; creatureId: string; cost: 'action' | 'none' }
+  | { type: 'storm.surged'; creatureId: string; cost: 'action' | 'none' }
   | { type: 'sun.struck'; creatureId: string; targetId: string }
   /** Executioner: the free strike after a crit or a kill (once a turn), a kill's momentum, and the reaping blow (once a turn). */
   | { type: 'cleave.struck'; creatureId: string; fromId: string; targetId: string }

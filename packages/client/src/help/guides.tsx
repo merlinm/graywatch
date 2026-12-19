@@ -894,6 +894,11 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
+            <b>The Tide Domain</b> (cleric). <i>Riptide</i> is in the start menu: pick <i>Pull them in</i> or <i>Push them out</i>, and every foe within 30 ft
+            makes the Strength save. <i>Storm Surge</i> takes everyone within 10 ft, your friends too, so step clear of them first. <i>Crashing Wave</i> works
+            by itself on your first weapon hit of each turn. <i>Tidal Flats</i> is Create or Destroy Water with no slot, once a short rest, played with the GM.
+          </li>
+          <li>
             <b>The Life Domain</b> (cleric). <i>Preserve Life</i> is in the start menu: one click shares the pool among your side within 30 ft, the most hurt
             (as a share of their maximum) first, a hit point at a time, none past half its maximum, never undead or constructs. <i>Blessed Healer</i> works by
             itself: a healing spell with a slot that heals someone else heals you 2 + the slot level, once a spell.

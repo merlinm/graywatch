@@ -639,6 +639,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       }
       break;
     }
+    case 'storm.surged':
     case 'earth.shaken': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;

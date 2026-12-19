@@ -252,6 +252,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'waymark.link',
   'pin.pull',
   'earth.shake',
+  'riptide',
+  'storm.surge',
   'sun.flare',
   'stun.ready',
   'stillness',
@@ -322,6 +324,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'waymark.link',
   'pin.pull',
   'earth.shake',
+  'riptide',
+  'storm.surge',
   'sun.flare',
   'smite.ready',
   'stun.ready',
@@ -2105,6 +2109,19 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     const from = c.castFrom?.id === attackerId ? c.castFrom.pos : attacker.pos;
     const p = pushTo(board(c), shoved, from, repel.ft);
     if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...shoved.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+  }
+  /* Crashing Wave (Tide Domain): the once-a-turn cold hit drives a Large or smaller target 5 ft; stopped by something hard, it falls prone, and a creature it hits takes 1d8 bludgeoning. */
+  const washed = !spellId && carry.extras.includes('crashing-wave') ? creatureOf(c.w, targetId) : null;
+  if (washed && washed.sizeFt <= 10 && isAlive(washed) && !washed.death.dead) {
+    const p = pushTo(board(c), washed, attacker.pos, 5);
+    if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...washed.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+    if (p.hard) {
+      const down = creatureOf(c.w, targetId);
+      if (down && isAlive(down) && !down.death.dead) addCondition(c, down, 'prone', attackerId);
+      const into = p.into ? creatureOf(c.w, p.into) : null;
+      if (into && isAlive(into) && !into.death.dead)
+        dealDamage(c, attackerId, into.id, rollDamage(c, into, [{ dice: '1d8', bonus: 0, type: 'bludgeoning' }], false), false);
+    }
   }
   /* Fire Shield: a melee hit from within 5 ft burns (or chills) the attacker back. */
   const shield = t.effects.find((fx) => fx.mods.retaliate && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
@@ -8022,6 +8039,60 @@ const HANDLERS: Handlers = {
     const r = rollDice('2d8', c.rng);
     const damage: RolledDamage[] = [{ type: 'thunder', dice: '2d8', rolls: keptRolls(r), bonus: 0, raw: r.total }];
     for (const x of shaken) requestSave(c, x, 'str', quake.dc, 'Earthshaker', who.id, { op: 'spell', damage, half: true, effect: null, prone: true });
+  },
+
+  /* Riptide (Tide Domain): Channel Divinity, an action; the creatures picked within 30 ft make a Strength save: cold, and dragged 15 ft (Large or smaller), or half and stay. */
+  riptide(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const tide = who.traits?.tide;
+    const dice = tide?.riptide ?? fail('invalid', `${who.name} cannot call a riptide`);
+    const ids = [...new Set((Array.isArray(i.targetIds) ? i.targetIds : []).map(String))].filter((id) => id !== who.id);
+    if (!ids.length) fail('invalid', 'pick the creatures the riptide takes');
+    const caught = ids.map((id) => {
+      const x = view(c, id);
+      if (!isAlive(x) || x.death.dead) fail('target_dead', `${x.name} is down`);
+      if (!withinFt(who, x, 30)) fail('out_of_range', `${x.name} is more than 30 ft away`);
+      return x;
+    });
+    const spent = divinitySpent(who);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Riptide' });
+    scene(c, { type: 'divinity.channeled', creatureId: who.id, name: 'Riptide' });
+    const r = rollDice(dice, c.rng);
+    const damage: RolledDamage[] = [{ type: 'cold', dice, rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of caught)
+      requestSave(c, x, 'str', tide!.dc, 'Riptide', who.id, {
+        op: 'spell',
+        damage,
+        half: true,
+        effect: null,
+        ...(x.sizeFt <= 10 ? { push: { from: { ...who.pos }, ft: 15, ...(i.pull ? { pull: true } : {}) } } : {}),
+      });
+  },
+
+  /* Storm Surge (Tide Domain): an action, once a short rest; every creature within 10 ft makes a Strength save: 3d6 bludgeoning and thrown 10 ft back, or half and stays. */
+  'storm.surge'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    if (!who.traits?.tide?.surge) fail('invalid', `${who.name} cannot call a storm surge`);
+    const spent = who.usesSpent?.['storm-surge'] ?? 0;
+    if (spent >= 1) fail('invalid', `${who.name} has used Storm Surge: it comes back after a short or long rest`);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'storm-surge', used: spent + 1, reason: 'Storm Surge' });
+    scene(c, { type: 'storm.surged', creatureId: who.id, cost: inFight ? 'action' : 'none' });
+    const b = board(c);
+    const caught = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isAlive(x) && !x.death.dead && withinFt(who, x, 10));
+    if (!caught.length) return;
+    const r = rollDice('3d6', c.rng);
+    const damage: RolledDamage[] = [{ type: 'bludgeoning', dice: '3d6', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of caught)
+      requestSave(c, x, 'str', who.traits!.tide!.dc, 'Storm Surge', who.id, {
+        op: 'spell',
+        damage,
+        half: true,
+        effect: null,
+        ...(x.sizeFt <= 10 ? { push: { from: { ...who.pos }, ft: 10 } } : {}),
+      });
   },
 
   /* Solar Flare: raging, a bonus action once a rage; enemies within 15 ft make a Con save: 2d8 radiant and blinded until the end of their next turn, or half. */

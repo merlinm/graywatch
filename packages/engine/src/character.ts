@@ -207,6 +207,8 @@ export interface FeatureData {
   batteringRam?: boolean;
   holdBreach?: boolean;
   earthshaker?: boolean;
+  /** Tide Domain: CreatureTraits.tide (Riptide, Storm Surge). */
+  tide?: 'riptide' | 'surge';
   /** Executioner: CreatureTraits.executioner (Grim Tally with Heavy Hand, Cleave, Finishing Blow, Reap). */
   grimTally?: boolean;
   cleave?: boolean;
@@ -2402,6 +2404,11 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.eyeOfStorm) traits.eyeOfStorm = { dc: 8 + prof + mods.con };
     if (f.data?.batteringRam) traits.batteringRam = { dc: 8 + prof + mods.str };
     if (f.data?.holdBreach) traits.holdBreach = true;
+    if (f.data?.tide) {
+      const tide = (traits.tide ??= { dc: 8 + prof + mods.wis });
+      if (f.data.tide === 'riptide') tide.riptide = levelFor(f.id) >= 8 ? '3d8' : '2d8';
+      if (f.data.tide === 'surge') tide.surge = true;
+    }
     if (f.data?.earthshaker) traits.earthshaker = { uses: Math.max(1, mods.con), dc: 8 + prof + mods.str };
     if (f.data?.grimTally || f.data?.cleave || f.data?.finishingBlow || f.data?.reap) {
       const x = (traits.executioner ??= { tallyMax: prof, heavyHand: prof, cleave: false, finishing: false, reap: null });

@@ -61,13 +61,13 @@ _Blade-dancers for whom a duel is a performance, and every step is a strike._
 
 _Priests of the sea, who keep the harbour lights and call the waves to heel._
 
-- **Level 1.** **Sea-Blessed** (auto): You resist cold, can use martial weapons (the trident is sacred to you), and always have Undertow and Cure Wounds prepared. Spells always ready: Undertow, Cure Wounds. Also: resist cold; weapons: martial.
-- **Level 2.** **Channel Divinity: Riptide** (*with the GM*): As an action, creatures of your choice within 30 ft make a Strength save or are pulled 15 ft toward you or pushed 15 ft away.
+- **Level 1.** **Sea-Blessed** (auto): You resist cold, can use martial weapons (the trident is sacred to you), and always have Undertow and Cure Wounds prepared. Spells always ready: Undertow, Cure Wounds. Also: resist cold; weapons: martial. **Tidal Flats** (auto): Once per short rest, you can cast Create or Destroy Water without a spell slot.
+- **Level 2.** **Channel Divinity: Riptide** (auto): As an action, creatures of your choice within 30 ft make a Strength save against your spell save DC. On a failure, one takes 2d8 cold damage (3d8 from 8th level) and, if Large or smaller, is pulled 15 ft toward you or pushed 15 ft away (your choice, the same for all); on a success, half the damage and it stays put.
 - **Level 3.** Spells always ready: Hold Person, Shatter.
 - **Level 5.** Spells always ready: Maelstrom, Sleet Storm.
-- **Level 6.** **Tidal Poise** (auto): You move like water: +1 AC in any armor.
+- **Level 6.** **Storm Surge** (auto, once per short rest): As an action, once per short rest, the sea bursts out around you: every other creature within 10 ft, friend or foe, makes a Strength save against your spell save DC. On a failure, it takes 3d6 bludgeoning damage and, if Large or smaller, is thrown 10 ft back; on a success, half the damage and it stays put.
 - **Level 7.** Spells always ready: Ice Storm, Control Water.
-- **Level 8.** **Crashing Wave** (auto): Your weapon attacks carry the weight of the sea: 1d8 extra cold damage.
+- **Level 8.** **Crashing Wave** (auto): Once on each of your turns, a weapon hit carries the weight of the sea: 1d8 extra cold damage, and a Large or smaller target is driven 5 ft away. If a wall or a creature stops it, it falls prone, and a creature it is driven into takes 1d8 bludgeoning damage.
 - **Level 9.** Spells always ready: Cone of Cold, Pearl Tide.
 
 ### Hearth Domain

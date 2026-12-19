@@ -407,6 +407,13 @@
                 "name": "Sea-Blessed",
                 "summary": "You resist cold, can use martial weapons (the trident is sacred to you), and always have Undertow and Cure Wounds prepared.",
                 "automated": true
+              },
+              {
+                "id": "tidal-flats",
+                "name": "Tidal Flats",
+                "summary": "Once per short rest, you can cast Create or Destroy Water without a spell slot.",
+                "automated": true,
+                "data": { "castSpell": { "spell": "srd51:spell:create-or-destroy-water", "free": true, "per": "short" } }
               }
             ]
           }
@@ -417,8 +424,9 @@
               {
                 "id": "cd-riptide",
                 "name": "Channel Divinity: Riptide",
-                "summary": "As an action, creatures of your choice within 30 ft make a Strength save or are pulled 15 ft toward you or pushed 15 ft away.",
-                "automated": false
+                "summary": "As an action, creatures of your choice within 30 ft make a Strength save against your spell save DC. On a failure, one takes 2d8 cold damage (3d8 from 8th level) and, if Large or smaller, is pulled 15 ft toward you or pushed 15 ft away (your choice, the same for all); on a success, half the damage and it stays put.",
+                "automated": true,
+                "data": { "tide": "riptide" }
               }
             ]
           }
@@ -437,16 +445,12 @@
           "grants": {
             "features": [
               {
-                "id": "tidal-poise",
-                "name": "Tidal Poise",
-                "summary": "You move like water: +1 AC in any armor.",
+                "id": "storm-surge",
+                "name": "Storm Surge",
+                "summary": "As an action, once per short rest, the sea bursts out around you: every other creature within 10 ft, friend or foe, makes a Strength save against your spell save DC. On a failure, it takes 3d6 bludgeoning damage and, if Large or smaller, is thrown 10 ft back; on a success, half the damage and it stays put.",
                 "automated": true,
-                "data": {
-                  "acBonus": {
-                    "value": 1,
-                    "when": "armored"
-                  }
-                }
+                "uses": { "max": 1, "per": "short" },
+                "data": { "tide": "surge" }
               }
             ]
           }
@@ -462,14 +466,15 @@
               {
                 "id": "crashing-wave",
                 "name": "Crashing Wave",
-                "summary": "Your weapon attacks carry the weight of the sea: 1d8 extra cold damage.",
+                "summary": "Once on each of your turns, a weapon hit carries the weight of the sea: 1d8 extra cold damage, and a Large or smaller target is driven 5 ft away. If a wall or a creature stops it, it falls prone, and a creature it is driven into takes 1d8 bludgeoning damage.",
                 "automated": true,
                 "data": {
                   "weapon": {
                     "needs": ["simple", "martial"],
                     "extra": {
                       "dice": "1d8",
-                      "type": "cold"
+                      "type": "cold",
+                      "oncePerTurn": true
                     }
                   }
                 }
