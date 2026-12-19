@@ -355,3 +355,79 @@ describe('the Path of the Siegebreaker', () => {
     replays(t);
   });
 });
+
+describe('the Path of the Sunforged', () => {
+  it('Noon Heat: raging, it resists fire and shines, and an enemy starting its turn beside it burns for its rage bonus', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ noonHeat: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.monster(mob('goblin', 'far', 80), 8, 1);
+    t.start([20, 2, 1]);
+    expect(t.c('bar').light).toBeNull();
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').resist).toContain('fire');
+    expect(t.c('bar').light).toBe('torch');
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    expect(t.c('g').hp).toBe(78);
+    t.do({ type: 'turn.end', creatureId: 'g' }, [], GM);
+    expect(t.c('far').hp).toBe(80);
+    replays(t);
+  });
+
+  it('Sunstrike: once a turn, raging, a melee hit sets the target glowing; the next attack on it has advantage and uses it up', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ sunstrike: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    const r = t.do({ type: 'attack', attackerId: 'bar', targetId: 'g', attackId: 'longsword' }, [15, 4], bar);
+    expect(ev(r, 'sun.struck')).toMatchObject({ targetId: 'g' });
+    expect(t.c('g')).toMatchObject({ glowing: true, guided: true });
+    expect(t.c('bar').turn.usedOnce).toContain('sunstrike');
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    t.do({ type: 'turn.end', creatureId: 'g' }, [], GM);
+    /* The glow lasts until the barbarian's turn starts again. */
+    expect(t.c('g').glowing).toBe(false);
+    replays(t);
+  });
+
+  it('Dawnbreak: starting a rage, it and its allies within 10 ft gain temporary hit points equal to its level', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ dawnbreak: { amount: 6 } }));
+    t.hero('near', 3, 2, {});
+    t.hero('away', 12, 2, {});
+    t.monster(mob('goblin', 'g', 80), 4, 1);
+    t.start([20, 3, 2, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').tempHp).toBe(6);
+    expect(t.c('near').tempHp).toBe(6);
+    expect(t.c('away').tempHp).toBe(0);
+    expect(t.c('g').tempHp).toBe(0);
+    replays(t);
+  });
+
+  it('Solar Flare: raging, a bonus action once a rage; enemies within 15 ft save or take 2d8 radiant and go blind', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ solarFlare: { dc: 13 } }));
+    t.monster(mob('goblin', 'g1', 80), 3, 1);
+    t.monster(mob('goblin', 'g2', 80), 4, 2);
+    t.monster(mob('goblin', 'far', 80), 12, 1);
+    t.start([20, 3, 2, 1]);
+    expect(t.refuse({ type: 'sun.flare', creatureId: 'bar' }, bar)).toBe('invalid');
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.refuse({ type: 'sun.flare', creatureId: 'bar' }, bar)).toBe('no_action');
+    roundTo(t, 'bar');
+    /* 2d8 of 3 and 5; g1 saves 4 (fails), g2 18 (half). */
+    t.do({ type: 'sun.flare', creatureId: 'bar' }, [3, 5, 4, 18], bar);
+    expect(t.c('g1').hp).toBe(72);
+    expect(t.c('g1').conditions).toContain('blinded');
+    expect(t.c('g2').hp).toBe(76);
+    expect(t.c('g2').conditions).not.toContain('blinded');
+    expect(t.c('far').hp).toBe(80);
+    expect(t.c('bar').turn.bonusUsed).toBe(true);
+    roundTo(t, 'bar');
+    expect(t.c('g1').conditions).not.toContain('blinded');
+    expect(t.refuse({ type: 'sun.flare', creatureId: 'bar' }, bar)).toBe('invalid');
+    replays(t);
+  });
+});

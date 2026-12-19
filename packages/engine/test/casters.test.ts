@@ -422,6 +422,11 @@ describe("Graywatch's own subclasses", () => {
       holdBreach: true,
       earthshaker: { uses: Math.max(1, siege.sheet.mods.con), dc: 8 + 4 + siege.sheet.mods.str },
     });
+    /* A Sunforged at 10th: all its sun in its traits, no weapon rider. */
+    const sun = autoBuild(C('barbarian'), 10, 'sunforged');
+    expect(sun.sheet.traits).toMatchObject({ noonHeat: true, sunstrike: true, dawnbreak: { amount: 10 }, solarFlare: { dc: 8 + 4 + sun.sheet.mods.con } });
+    expect(atk(sun, 'Greataxe').damage).toHaveLength(1);
+    expect(sun.sheet.resist).not.toContain('fire');
     /* A Kengo Disciple: +2 AC holding a monk weapon (no armor, no shield); Whirlwind from 6th level. */
     const kengo3 = autoBuild(C('monk'), 3, 'kengo').sheet;
     expect(kengo3.attacks.some((a) => a.monk && a.name !== 'Unarmed strike')).toBe(true);

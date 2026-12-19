@@ -212,6 +212,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'storm.ride',
   'storm.bolt',
   'earth.shake',
+  'sun.flare',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -261,6 +262,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'storm.ride',
   'storm.bolt',
   'earth.shake',
+  'sun.flare',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -1782,6 +1784,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   if (!spellId && ctx.attack.kind === 'melee') arcStrike(c, attackerId, targetId);
   /* Battering Ram: once a turn, a raging Siegebreaker's heavy melee weapon hit may drive the target back. */
   if (!spellId && ctx.attack.kind === 'melee' && ctx.attack.heavy) batteringRam(c, attackerId, targetId);
+  /* Sunstrike: once a turn, a raging Sunforged's melee weapon hit sets the target glowing. */
+  if (!spellId && ctx.attack.kind === 'melee') sunstrike(c, attackerId, targetId);
   const rider = ctx.attack.onHit;
   /* A hit that destroyed a summoned or bonded creature took it off the map: no rider to follow. */
   if (!creatureOf(c.w, targetId)) return;
@@ -1885,6 +1889,18 @@ function startRage(c: Ctx, who: Creature, cost: 'bonus' | 'none', frenzy: boolea
     endsAt: c.w.scene.clock + 60,
     tickOn: null,
   });
+  /* Solar Flare: once a rage, so a new rage has it again. */
+  if (who.traits?.solarFlare && (who.usesSpent?.['solar-flare'] ?? 0) > 0)
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'solar-flare', used: 0, reason: 'a new rage' });
+  /* Dawnbreak: it and its allies within 10 ft are lifted. */
+  const dawn = who.traits?.dawnbreak;
+  if (dawn) {
+    const b = board(c);
+    for (const x of c.w.scene.tokenOrder.map((id) => b.creatures[id])) {
+      if (!x || x.ethereal || !isAlive(x) || x.death.dead || (x.id !== who.id && (x.side !== who.side || isHostile(who, x) || !withinFt(who, x, 10)))) continue;
+      if (dawn.amount > x.tempHp) live(c, x.id, { type: 'tempHp.gained', targetId: x.id, before: x.tempHp, after: dawn.amount, source: 'Dawnbreak' });
+    }
+  }
 }
 
 /** Feral Instinct: a surprised barbarian with a rage left rages as its turn starts, and plays the turn. */
@@ -1963,6 +1979,45 @@ function arcStrike(c: Ctx, attackerId: string, fromId: string) {
   if (!next) return;
   scene(c, { type: 'arc.leapt', creatureId: a.id, fromId, toId: next.id });
   dealDamage(c, a.id, next.id, rollDamage(c, next, [{ dice: arc.dice, bonus: 0, type: 'lightning' }], false), false);
+}
+
+/* ---------------- the Sunforged (barbarian) ---------------- */
+
+/** Sunstrike: the creature hit glows until the start of the striker's next turn, or until an attack roll against it uses the glow up. */
+function sunstrike(c: Ctx, attackerId: string, targetId: string) {
+  const a = creatureOf(c.w, attackerId);
+  if (!a?.traits?.sunstrike || a.raging === undefined) return;
+  const turn = c.w.scene.combat?.turns[attackerId];
+  if (!turn || (turn.usedOnce ?? []).includes('sunstrike')) return;
+  const t = creatureOf(c.w, targetId);
+  if (!t || t.id === a.id || !isAlive(t) || t.death.dead) return;
+  scene(c, { type: 'sun.struck', creatureId: a.id, targetId: t.id });
+  for (const fx of t.effects) if (fx.spellId === 'sunstrike') loseEffect(c, t.id, fx.id, 'struck anew', true);
+  gainEffect(c, t.id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-sunstrike`,
+    spellId: 'sunstrike',
+    name: 'Sunstrike',
+    caster: refOf(c, a.id),
+    concentration: false,
+    conditions: [],
+    mods: { glowing: true, guided: true },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 6,
+    tickOn: a.id,
+    nextTurn: true,
+  });
+}
+
+/** Noon Heat: an enemy starting its turn within 5 ft of a raging Sunforged takes its rage bonus in fire. */
+function noonAtTurnStart(c: Ctx, id: string) {
+  const b = board(c);
+  for (const g of Object.values(b.creatures)) {
+    const now = creatureOf(c.w, id);
+    if (!now || !isAlive(now) || now.death.dead) return;
+    if (!g.traits?.noonHeat || g.raging === undefined || g.hp === 0 || g.death.dead || !isHostile(g, now) || !withinFt(g, now, 5)) continue;
+    dealDamage(c, g.id, id, rollDamage(c, now, [{ dice: '0', bonus: g.raging, type: 'fire' }], false), false);
+  }
 }
 
 /* ---------------- the Siegebreaker (barbarian) ---------------- */
@@ -2184,6 +2239,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     weaveAtTurnStart(c, id);
     vigilAtTurnStart(c, id);
     gravityAtTurnStart(c, id);
+    noonAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       /* Feral Instinct: surprised, a barbarian who can rage does so at once, and acts. */
@@ -5786,6 +5842,43 @@ const HANDLERS: Handlers = {
     const r = rollDice('2d8', c.rng);
     const damage: RolledDamage[] = [{ type: 'thunder', dice: '2d8', rolls: keptRolls(r), bonus: 0, raw: r.total }];
     for (const x of shaken) requestSave(c, x, 'str', quake.dc, 'Earthshaker', who.id, { op: 'spell', damage, half: true, effect: null, prone: true });
+  },
+
+  /* Solar Flare: raging, a bonus action once a rage; enemies within 15 ft make a Con save: 2d8 radiant and blinded until the end of their next turn, or half. */
+  'sun.flare'(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    const flare = who.traits?.solarFlare ?? fail('invalid', `${who.name} cannot flare`);
+    if (who.raging === undefined) fail('invalid', `${who.name} flares only while raging`);
+    if ((who.usesSpent?.['solar-flare'] ?? 0) > 0) fail('invalid', 'once a rage');
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'solar-flare', used: 1, reason: 'Solar Flare' });
+    scene(c, { type: 'sun.flared', creatureId: who.id, cost: inFight ? 'bonus' : 'none' });
+    const b = board(c);
+    const foes = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isHostile(who, x) && isAlive(x) && !x.death.dead && withinFt(who, x, 15));
+    if (!foes.length) return;
+    feedRage(c, who.id);
+    const r = rollDice('2d8', c.rng);
+    const damage: RolledDamage[] = [{ type: 'radiant', dice: '2d8', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of foes) {
+      const fight = !!c.w.scene.combat && x.inCombat;
+      const effect: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-flare-${x.id}`,
+        spellId: 'solar-flare',
+        name: 'Solar Flare',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: ['blinded'],
+        mods: {},
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: fight ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: fight ? turnMark(c) : null,
+      };
+      requestSave(c, x, 'con', flare.dc, 'Solar Flare', who.id, { op: 'spell', damage, half: true, effect });
+    }
   },
 
   /* Binding Chain: a bonus action and a Channel Divinity use; a Strength save or dragged 15 ft closer and restrained until the end of its next turn. */

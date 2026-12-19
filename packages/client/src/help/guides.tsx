@@ -911,6 +911,13 @@ const HOUSE_RULES: HelpGuide = {
             difficult terrain until your next turn.
           </li>
           <li>
+            <b>The Path of the Sunforged</b> (barbarian) is Graywatch's own: the rage as the noon sun. <i>Noon Heat</i>: raging, you resist fire, shine like a
+            torch, and an enemy that starts its turn beside you takes your Rage bonus in fire. <i>Sunstrike</i>: once a turn, a melee weapon hit sets the target
+            glowing until your next turn starts; invisibility does not hide it, and the next attack roll against it has advantage. At 6th, <i>Dawnbreak</i>: as
+            you start raging, you and your allies within 10 ft gain temporary hit points equal to your barbarian level. At 10th, <i>Solar Flare</i>: once a
+            rage, a bonus action; every enemy within 15 ft makes a Constitution save (2d8 radiant and blinded until the end of its next turn, or half).
+          </li>
+          <li>
             <b>The Oath of the Radiant Star</b> (paladin, which replaces the Oath of the Lighthouse) is Graywatch's own. <i>Illuminated Bulwark</i>: while
             conscious you can't be pushed, pulled or knocked prone against your will. Channel Divinity gives <i>Nova</i> (an action: each foe within 10 ft makes
             a Constitution save, 2d8 + your paladin level radiant and blinded until the end of your next turn, half and not blinded on a success) and{' '}

@@ -24,11 +24,11 @@ _You fight with the long, heavy weapons that broke castle gates: you drive foes 
 
 ### Path of the Sunforged
 
-_Sworn at a dawn shrine, you rage with the heat of noon and stand in fire unburnt._
+_Sworn at a dawn shrine, you rage like the noon sun: blazing with light, burning those who crowd you, and lifting your allies as the dawn does._
 
-- **Level 3.** **Noonday Blows** (auto): Your melee weapon attacks burn with sunlight: 1d4 extra radiant damage. **Sunhide** (auto): You have resistance to fire damage. Also: resist fire.
-- **Level 6.** **Dawn Vigil** (auto): You are first awake and first to act: add your Wisdom modifier to initiative. You also resist radiant damage. Also: resist radiant.
-- **Level 10.** **Noonday Blows** (auto): Your melee weapon attacks burn with sunlight: 1d8 extra radiant damage.
+- **Level 3.** **Noon Heat** (auto): While you rage you have resistance to fire damage and shed bright light for 20 ft and dim light for 20 ft more, and an enemy that starts its turn within 5 ft of you takes fire damage equal to your Rage damage bonus. **Sunstrike** (auto): Once on each of your turns while raging, when you hit a creature with a melee weapon attack, it glows with sunlight until the start of your next turn: being invisible does not hide it, and the next attack roll against it has advantage (which ends the glow).
+- **Level 6.** **Dawnbreak** (auto): When you start raging, you and each ally within 10 ft of you gain temporary hit points equal to your barbarian level.
+- **Level 10.** **Solar Flare** (auto): Once per rage, as a bonus action, you flare like the sun. Each enemy within 15 ft of you makes a Constitution save (DC 8 + your proficiency bonus + your Constitution modifier): on a failure it takes 2d8 radiant damage and is blinded until the end of its next turn; on a success it takes half and is not blinded.
 
 ## Bard
 

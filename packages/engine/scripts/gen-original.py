@@ -183,14 +183,12 @@ sub('barbarian', 'siegebreaker', 'Path of the Siegebreaker', 'You fight with the
         feat('hold-the-breach', 'Hold the Breach', 'While you rage, nothing can push, pull or knock you prone, and enemies within 10 ft of you move at half speed.', data={'holdBreach': True})]),
     '10': G(features=[feat('earthshaker', 'Earthshaker', 'As an action while raging, you slam your weapon into the ground. Each other creature within 10 ft of you makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier): 2d8 thunder damage and knocked prone on a failure, half the damage on a success. The broken ground is difficult terrain until the start of your next turn. Uses: your Constitution modifier (at least 1) per long rest.', data={'earthshaker': True}, uses={'max': 0, 'per': 'long', 'plusMod': 'con'})]),
 })
-sub('barbarian', 'sunforged', 'Path of the Sunforged', 'Sworn at a dawn shrine, you rage with the heat of noon and stand in fire unburnt.', {
-    '3': G(resist=['fire'], features=[
-        feat('noonday-blows', 'Noonday Blows', 'Your melee weapon attacks burn with sunlight: 1d4 extra radiant damage.', data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d4', 'type': 'radiant'})),
-        feat('sunhide', 'Sunhide', 'You have resistance to fire damage.')]),
-    '6': G(resist=['radiant'], features=[
-        feat('dawn-vigil', 'Dawn Vigil', 'You are first awake and first to act: add your Wisdom modifier to initiative. You also resist radiant damage.', data={'initiative': 'wis'})]),
-    '10': G(features=[
-        feat('noonday-blows', 'Noonday Blows', 'Your melee weapon attacks burn with sunlight: 1d8 extra radiant damage.', data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d8', 'type': 'radiant'}))]),
+sub('barbarian', 'sunforged', 'Path of the Sunforged', 'Sworn at a dawn shrine, you rage like the noon sun: blazing with light, burning those who crowd you, and lifting your allies as the dawn does.', {
+    '3': G(features=[
+        feat('noon-heat', 'Noon Heat', 'While you rage you have resistance to fire damage and shed bright light for 20 ft and dim light for 20 ft more, and an enemy that starts its turn within 5 ft of you takes fire damage equal to your Rage damage bonus.', data={'noonHeat': True}),
+        feat('sunstrike', 'Sunstrike', 'Once on each of your turns while raging, when you hit a creature with a melee weapon attack, it glows with sunlight until the start of your next turn: being invisible does not hide it, and the next attack roll against it has advantage (which ends the glow).', data={'sunstrike': True})]),
+    '6': G(features=[feat('dawnbreak', 'Dawnbreak', 'When you start raging, you and each ally within 10 ft of you gain temporary hit points equal to your barbarian level.', data={'dawnbreak': True})]),
+    '10': G(features=[feat('solar-flare', 'Solar Flare', 'Once per rage, as a bonus action, you flare like the sun. Each enemy within 15 ft of you makes a Constitution save (DC 8 + your proficiency bonus + your Constitution modifier): on a failure it takes 2d8 radiant damage and is blinded until the end of its next turn; on a success it takes half and is not blinded.', data={'solarFlare': True})]),
 })
 
 # ---------------------------------------------------------------- bard (3, 6) known: granted spells are always known

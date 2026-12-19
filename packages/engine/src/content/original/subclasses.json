@@ -167,48 +167,42 @@
     {
       "id": "sunforged",
       "label": "Path of the Sunforged",
-      "summary": "Sworn at a dawn shrine, you rage with the heat of noon and stand in fire unburnt.",
+      "summary": "Sworn at a dawn shrine, you rage like the noon sun: blazing with light, burning those who crowd you, and lifting your allies as the dawn does.",
       "levels": {
         "3": {
           "grants": {
-            "resist": ["fire"],
             "features": [
               {
-                "id": "noonday-blows",
-                "name": "Noonday Blows",
-                "summary": "Your melee weapon attacks burn with sunlight: 1d4 extra radiant damage.",
+                "id": "noon-heat",
+                "name": "Noon Heat",
+                "summary": "While you rage you have resistance to fire damage and shed bright light for 20 ft and dim light for 20 ft more, and an enemy that starts its turn within 5 ft of you takes fire damage equal to your Rage damage bonus.",
                 "automated": true,
                 "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d4",
-                      "type": "radiant"
-                    }
-                  }
+                  "noonHeat": true
                 }
               },
               {
-                "id": "sunhide",
-                "name": "Sunhide",
-                "summary": "You have resistance to fire damage.",
-                "automated": true
+                "id": "sunstrike",
+                "name": "Sunstrike",
+                "summary": "Once on each of your turns while raging, when you hit a creature with a melee weapon attack, it glows with sunlight until the start of your next turn: being invisible does not hide it, and the next attack roll against it has advantage (which ends the glow).",
+                "automated": true,
+                "data": {
+                  "sunstrike": true
+                }
               }
             ]
           }
         },
         "6": {
           "grants": {
-            "resist": ["radiant"],
             "features": [
               {
-                "id": "dawn-vigil",
-                "name": "Dawn Vigil",
-                "summary": "You are first awake and first to act: add your Wisdom modifier to initiative. You also resist radiant damage.",
+                "id": "dawnbreak",
+                "name": "Dawnbreak",
+                "summary": "When you start raging, you and each ally within 10 ft of you gain temporary hit points equal to your barbarian level.",
                 "automated": true,
                 "data": {
-                  "initiative": "wis"
+                  "dawnbreak": true
                 }
               }
             ]
@@ -218,19 +212,12 @@
           "grants": {
             "features": [
               {
-                "id": "noonday-blows",
-                "name": "Noonday Blows",
-                "summary": "Your melee weapon attacks burn with sunlight: 1d8 extra radiant damage.",
+                "id": "solar-flare",
+                "name": "Solar Flare",
+                "summary": "Once per rage, as a bonus action, you flare like the sun. Each enemy within 15 ft of you makes a Constitution save (DC 8 + your proficiency bonus + your Constitution modifier): on a failure it takes 2d8 radiant damage and is blinded until the end of its next turn; on a success it takes half and is not blinded.",
                 "automated": true,
                 "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d8",
-                      "type": "radiant"
-                    }
-                  }
+                  "solarFlare": true
                 }
               }
             ]

@@ -122,7 +122,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (has(t, 'prone')) (near ? adv : dis).push(near ? 'target prone, within 5 ft' : 'target prone, at range');
   if (has(t, 'invisible') && !t.outlined && !t.glowing) dis.push('target unseen');
   if (t.outlined) adv.push('target outlined');
-  if (t.guided) adv.push('target lit by Guiding Bolt');
+  if (t.guided) adv.push(`target lit by ${t.effects.find((fx) => fx.mods.guided)?.name ?? 'Guiding Bolt'}`);
   if (a.edge) adv.push('Shimmery Barbs');
   /* Reckless Attack: its own Strength melee attacks this turn; attacks on it until its next turn. */
   if (a.reckless && attack.kind === 'melee' && (attack.ability ?? 'str') === 'str') adv.push('reckless attack');

@@ -287,6 +287,17 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: offTurn ?? (c.raging === undefined ? 'only while raging' : (t.usedOnce ?? []).includes('eye-of-the-storm') ? 'once a turn' : null),
       pick: { kind: 'target', intent: 'storm.bolt', name: 'Eye of the Storm', send: { type: 'storm.bolt', creatureId: c.id } },
     });
+  /* The Sunforged: the noon sun let loose, once a rage. */
+  const flare = c.traits?.solarFlare;
+  if (flare && inCombat)
+    out.push({
+      key: 'solar-flare',
+      name: 'Solar Flare',
+      cost: 'bonus',
+      title: `Once a rage: every enemy within 15 ft makes a DC ${flare.dc} Constitution save, 2d8 radiant and blinded until the end of its next turn, or half and not blinded`,
+      why: bonus ?? (c.raging === undefined ? 'only while raging' : (c.usesSpent?.['solar-flare'] ?? 0) > 0 ? 'once a rage' : null),
+      intent: { type: 'sun.flare', creatureId: c.id },
+    });
   /* The Siegebreaker: the ground broken under everyone near, while raging. */
   const quake = c.traits?.earthshaker;
   if (quake) {

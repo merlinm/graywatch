@@ -538,6 +538,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'battering-ram'];
       break;
     }
+    case 'sun.struck': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'sunstrike'];
+      break;
+    }
+    case 'sun.flared': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'earth.shaken': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
@@ -924,6 +934,8 @@ export function creatureOf(w: World, id: string): Creature | null {
   if (aura.shackled && !resist.includes('necrotic')) resist = [...resist, 'necrotic'];
   /* Living Conductor: raging, the storm runs through it. */
   if (rage !== undefined && body.traits?.livingConductor) resist = [...new Set([...resist, 'lightning' as const, 'thunder' as const])];
+  /* Noon Heat: raging, fire does not burn it. */
+  if (rage !== undefined && body.traits?.noonHeat && !resist.includes('fire')) resist = [...resist, 'fire'];
   const traits =
     advSaves.length || resolve || advChecks.length
       ? {
@@ -989,7 +1001,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     hidden: t.hidden,
     /* A character's token shows the character's own picture, whatever map it is on. */
     art: (t.kind === 'character' ? w.characters[id]?.portrait : t.art) ?? null,
-    light: t.light ?? null,
+    /* Noon Heat: raging, it blazes like a torch. */
+    light: t.light ?? (rage !== undefined && body.traits?.noonHeat ? 'torch' : null),
     inCombat,
     initiative: c?.initiative[id] ?? null,
     surprised: c?.surprised.includes(id) ?? false,

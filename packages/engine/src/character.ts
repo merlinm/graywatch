@@ -181,6 +181,11 @@ export interface FeatureData {
   batteringRam?: boolean;
   holdBreach?: boolean;
   earthshaker?: boolean;
+  /** Sunforged: CreatureTraits.noonHeat, sunstrike, dawnbreak and solarFlare. */
+  noonHeat?: boolean;
+  sunstrike?: boolean;
+  dawnbreak?: boolean;
+  solarFlare?: boolean;
   /** Paladin auras (CreatureTraits.auras). */
   auraProtection?: boolean;
   auraCourage?: boolean;
@@ -2079,6 +2084,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.batteringRam) traits.batteringRam = { dc: 8 + prof + mods.str };
     if (f.data?.holdBreach) traits.holdBreach = true;
     if (f.data?.earthshaker) traits.earthshaker = { uses: Math.max(1, mods.con), dc: 8 + prof + mods.str };
+    if (f.data?.noonHeat) traits.noonHeat = true;
+    if (f.data?.sunstrike) traits.sunstrike = true;
+    if (f.data?.dawnbreak) traits.dawnbreak = { amount: levelFor(f.id) };
+    if (f.data?.solarFlare) traits.solarFlare = { dc: 8 + prof + mods.con };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

@@ -233,6 +233,14 @@ export interface CreatureTraits {
   holdBreach?: boolean;
   /** Earthshaker (Siegebreaker): raging, an action, `uses` a long rest; a Strength save against `dc` for every other creature within 10 ft. */
   earthshaker?: { uses: number; dc: number };
+  /** Noon Heat (Sunforged): raging, it resists fire, sheds light like a torch, and enemies starting their turn within 5 ft take its rage bonus in fire. */
+  noonHeat?: boolean;
+  /** Sunstrike (Sunforged): once a turn, raging, a melee weapon hit sets the target glowing (no hiding unseen, the next attack on it with advantage). */
+  sunstrike?: boolean;
+  /** Dawnbreak (Sunforged): starting a rage, it and its allies within 10 ft gain `amount` temporary hit points. */
+  dawnbreak?: { amount: number };
+  /** Solar Flare (Sunforged): once a rage, a bonus action; enemies within 15 ft make a Con save against `dc` (2d8 radiant and blinded, or half). */
+  solarFlare?: { dc: number };
   /** Intimidating Presence (Berserker): an action, a Wisdom save against `dc` or frightened until the end of its next turn. */
   intimidating?: { dc: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
@@ -1683,6 +1691,7 @@ export type SceneIntent =
   | { type: 'storm.ride'; creatureId: string; point: Cell }
   | { type: 'storm.bolt'; creatureId: string; targetId: string }
   | { type: 'earth.shake'; creatureId: string }
+  | { type: 'sun.flare'; creatureId: string }
   | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
   | { type: 'smite.ready'; creatureId: string; level: number | null }
@@ -2062,6 +2071,8 @@ export type SceneEvent =
   | { type: 'storm.called'; creatureId: string; targetId: string }
   | { type: 'ram.struck'; creatureId: string; targetId: string }
   | { type: 'earth.shaken'; creatureId: string; cost: 'action' | 'none' }
+  | { type: 'sun.struck'; creatureId: string; targetId: string }
+  | { type: 'sun.flared'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
   | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }
