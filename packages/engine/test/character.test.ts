@@ -759,6 +759,20 @@ describe('character stream', () => {
     expect(slotRecoveryOf(c.s)).not.toBeNull();
   });
 
+  it('Natural Recovery (Circle of the Land): the same short-rest pick, on half the druid level', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const sh = c.s.sheet!;
+    sh.classes = [{ classId: 'srd51:class:druid', level: 3, subclass: 'land-forest' }];
+    const druid = SRD_CONTENT.classes.find((k) => k.id === 'srd51:class:druid')!;
+    const land = druid.levels['2']!.choices!.find((x) => x.id === 'circle')!.options!.find((o) => o.id === 'land-forest')!;
+    const feature = land.grants!.features!.find((f) => f.id === 'natural-recovery')!;
+    sh.features.push({ ...feature, source: 'srd51:class:druid' });
+    expect(slotRecoveryOf(c.s)).toEqual({ featureId: 'natural-recovery', name: 'Natural Recovery', budget: 2, maxLevel: 5 });
+  });
+
   it('prepares spells after finalizing: only what the class allows, no more than its limit', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Mira' });

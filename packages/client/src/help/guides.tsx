@@ -925,12 +925,13 @@ const HOUSE_RULES: HelpGuide = {
           <li>
             <b>Rogue, wizard, cleric and ranger.</b> <i>Reliable Talent</i> works by itself: on a skill you are proficient in, a d20 of 9 or lower counts as 10
             (the log says so). <i>Arcane Recovery</i> is picked in the rest window: on a short rest, choose spent slots whose levels add up to half your wizard
-            level, once a day. <i>Divine Intervention</i> is in the start menu and on the sheet: an action that rolls percentile dice, answered at or under your
-            cleric level, and the GM says how; answered, it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i>{' '}
-            (start menu) spends the lowest slot left and tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are
-            on the map, not where or how many. With <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and
-            spell-grown plants still do. <i>Hide in Plain Sight</i> is in the start menu out of a fight: camouflaged, your Stealth checks get +10 until you
-            move. <i>Favored Enemy</i> and <i>Natural Explorer</i> stay with the GM: they are about tracking, lore and travel, not the map.
+            level, once a day. A Circle of the Land druid&apos;s <i>Natural Recovery</i> works the same way, on half the druid level. <i>Divine Intervention</i>{' '}
+            is in the start menu and on the sheet: an action that rolls percentile dice, answered at or under your cleric level, and the GM says how; answered,
+            it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i> (start menu) spends the lowest slot left and
+            tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are on the map, not where or how many. With{' '}
+            <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and spell-grown plants still do.{' '}
+            <i>Hide in Plain Sight</i> is in the start menu out of a fight: camouflaged, your Stealth checks get +10 until you move. <i>Favored Enemy</i> and{' '}
+            <i>Natural Explorer</i> stay with the GM: they are about tracking, lore and travel, not the map.
           </li>
           <li>
             <b>Ritual Casting</b> (bard, cleric, druid, wizard). Out of a fight, a spell with the ritual tag that you know or have prepared (a wizard: any in

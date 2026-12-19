@@ -511,9 +511,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
@@ -527,9 +528,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
@@ -543,9 +545,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
@@ -559,9 +562,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
@@ -575,9 +579,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
@@ -591,9 +596,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
@@ -607,9 +613,10 @@
                   {
                     "id": "natural-recovery",
                     "name": "Natural Recovery",
-                    "summary": "Once a day, during a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Tick the slots back on by hand.",
-                    "automated": false,
-                    "uses": { "max": 1, "per": "long" }
+                    "summary": "Once a day, after a short rest, recover spent spell slots whose levels add up to half your druid level (rounded up), none of 6th level or higher. Pick them when you take the short rest.",
+                    "automated": true,
+                    "uses": { "max": 1, "per": "long" },
+                    "data": { "slotRecovery": { "classId": "srd51:class:druid", "maxLevel": 5 } }
                   }
                 ]
               },
