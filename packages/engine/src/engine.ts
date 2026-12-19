@@ -1366,7 +1366,7 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome): SaveThreat[] {
 }
 
 function requestSave(c: Ctx, target: Creature, ability: Ability, dc: number, label: string, sourceId: string | null, then: SaveOutcome) {
-  const mode = rollBy(c.w.scene.settings, target.controller, 'saves');
+  const mode = rollBy(c.w.scene.settings, target.controller, 'saves', !engineOn(c));
   const threats = threatsOf(c, target.id, then);
   if (
     mode === 'engine' ||
@@ -1596,7 +1596,7 @@ function waitForAttack(
   ruled: RollMode | null,
   next?: AttackWait['next'],
 ): boolean {
-  if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks') === 'engine') return false;
+  if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks', !engineOn(c)) === 'engine') return false;
   const { ctx } = prepareAttack(c, a.id, targetId, attack, false, undefined, ruled);
   scene(c, {
     type: 'attack.waiting',
@@ -1650,7 +1650,7 @@ function attackWaiting(c: Ctx, stage: AttackWait['stage'], typed: unknown): Atta
   const a = view(c, w.attackerId);
   control(c, a);
   /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-  const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, a.controller, 'attacks');
+  const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, a.controller, 'attacks', !engineOn(c));
   if (typed !== undefined && by !== 'manual') fail('invalid', 'this attack is rolled on the server');
   if (typed === undefined && by === 'manual') fail('invalid', stage === 'hit' ? 'enter the d20 you rolled' : 'enter the damage dice you rolled');
   return w;
@@ -3104,7 +3104,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     const now = creatureOf(c.w, id)!;
     if (now.kind === 'character' && now.hp === 0 && !now.death.stable) {
       /* Where the player rolls their own, the turn waits for it. */
-      if (engineOn(c) && rollBy(c.w.scene.settings, now.controller, 'checks') !== 'engine') {
+      if (engineOn(c) && rollBy(c.w.scene.settings, now.controller, 'checks', !engineOn(c)) !== 'engine') {
         const t = c.w.scene.settings.reactionTimeoutSec;
         scene(c, { type: 'death.prompted', creatureId: id, deadline: t == null ? null : c.now + t * 1000 });
       } else deathSave(c, now);
@@ -4497,7 +4497,7 @@ function waitForSpellDamage(c: Ctx, plan: CastPlan, intent: Extract<SceneIntent,
   const { sp, caster, slot } = plan;
   /* Discharge: its dice and type are the staff's, rolled by the server. */
   if (sp.id === WEAVE_DISCHARGE) return false;
-  if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, caster.controller, 'spellDamage') === 'engine') return false;
+  if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, caster.controller, 'spellDamage', !engineOn(c)) === 'engine') return false;
   const live = (id: string) => {
     const x = creatureOf(c.w, id);
     return !!x && isAlive(x) && !x.death.dead;
@@ -5813,7 +5813,7 @@ const HANDLERS: Handlers = {
   'rolls.as'(c, i) {
     if (c.actor.role === 'gm') fail('forbidden', 'the GM rolls on the server');
     if (i.by !== null && i.by !== 'engine' && i.by !== 'player' && i.by !== 'manual') fail('invalid', 'by is engine, player, manual or null');
-    const why = i.by === null ? null : rollChoices(c.w.scene.settings)[i.by];
+    const why = i.by === null ? null : rollChoices(c.w.scene.settings, !engineOn(c))[i.by];
     if (why) fail('invalid', why);
     if ((c.w.scene.settings.rollAs?.[c.actor.userId] ?? null) === i.by) fail('invalid', 'nothing changes');
     scene(c, { type: 'rolls.chosen', userId: c.actor.userId, by: i.by });
@@ -6256,7 +6256,7 @@ const HANDLERS: Handlers = {
     const surprised = i.surprised ?? [];
     if (!Array.isArray(surprised) || surprised.some((id) => !ids.includes(id))) fail('invalid', 'only participants can be surprised');
     /* Players who roll their own initiative are waited for; the server rolls everyone else's now. */
-    const theirs = (x: Creature) => engineOn(c) && rollBy(c.w.scene.settings, x.controller, 'initiative') !== 'engine';
+    const theirs = (x: Creature) => engineOn(c) && rollBy(c.w.scene.settings, x.controller, 'initiative', !engineOn(c)) !== 'engine';
     const rolls = who.filter((x) => !theirs(x)).map((x) => rollInitiative(c, x));
     const waiting = who.filter(theirs).map((x) => x.id);
     const wait = { participants: ids, surprised: sortIds(new Set(surprised)), encounterId: enc?.id ?? null, rolls, waiting };
@@ -6271,7 +6271,7 @@ const HANDLERS: Handlers = {
     const who = view(c, i.creatureId);
     control(c, who);
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'initiative');
+    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'initiative', !engineOn(c));
     if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this initiative is rolled on the server');
     if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
     const r = rollInitiative(c, who, i.natural);
@@ -6290,7 +6290,7 @@ const HANDLERS: Handlers = {
     const who = view(c, i.creatureId);
     control(c, who);
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'checks');
+    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'checks', !engineOn(c));
     if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this death save is rolled on the server');
     if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
     if (i.natural !== undefined) typedD20s(i.natural, vigilOver(board(c), who) ? 2 : 1);
@@ -8513,7 +8513,7 @@ const HANDLERS: Handlers = {
     const caster = view(c, w.casterId);
     control(c, caster);
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, caster.controller, 'spellDamage');
+    const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, caster.controller, 'spellDamage', !engineOn(c));
     if (i.dice !== undefined && by !== 'manual') fail('invalid', 'this damage is rolled on the server');
     if (i.dice === undefined && by === 'manual') fail('invalid', 'enter the damage dice you rolled');
     let rng: Rng | undefined;
@@ -8554,7 +8554,7 @@ const HANDLERS: Handlers = {
     const p = c.w.scene.prompts.find((x) => x.id === i.promptId) ?? fail('invalid', 'that save is not waiting');
     control(c, view(c, p.creatureId));
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, view(c, p.creatureId).controller, 'saves');
+    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, view(c, p.creatureId).controller, 'saves', !engineOn(c));
     if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this save is rolled on the server');
     if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
     answerPrompt(
@@ -8819,7 +8819,7 @@ const HANDLERS: Handlers = {
     if (
       i.check &&
       c.actor.role !== 'gm' &&
-      rollBy(c.w.scene.settings, view(c, i.check.creatureId).controller, i.check.kind === 'save' ? 'saves' : 'checks') === 'manual' &&
+      rollBy(c.w.scene.settings, view(c, i.check.creatureId).controller, i.check.kind === 'save' ? 'saves' : 'checks', !engineOn(c)) === 'manual' &&
       engineOn(c)
     ) {
       const dice = typedD20s(i.natural, d20Count(mode));

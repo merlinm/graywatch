@@ -2826,7 +2826,7 @@ export function ScenePage({
           <>
             {!engineOff && (
               <span className="scene-controls" role="toolbar" aria-label="Your dice">
-                <PlayerRollPick settings={scene.settings} userId={String(me.accountId)} submit={submit} />
+                <PlayerRollPick settings={scene.settings} userId={String(me.accountId)} submit={submit} engineOff={engineOff} />
               </span>
             )}
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>

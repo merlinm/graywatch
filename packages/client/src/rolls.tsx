@@ -55,12 +55,15 @@ export function Seg<T extends string>({
   names,
   onPick,
   disabled,
+  off,
 }: {
   value: T;
   options: T[];
   names: Record<T, [string, string]>;
   onPick: (v: T) => void;
   disabled?: boolean;
+  /** Choices shown greyed, each with why it is not there to pick. */
+  off?: Partial<Record<T, string | null>>;
 }) {
   return (
     <span className="roll-seg" role="radiogroup">
@@ -71,8 +74,8 @@ export function Seg<T extends string>({
           role="radio"
           aria-checked={value === o}
           className={value === o ? 'on' : ''}
-          title={names[o][1]}
-          disabled={disabled}
+          title={off?.[o] ? `${names[o][1]}: ${off[o]}` : names[o][1]}
+          disabled={disabled || !!off?.[o]}
           onClick={() => value !== o && onPick(o)}
         >
           {names[o][0]}
@@ -136,7 +139,7 @@ const AS: Record<RollAs, [string, string]> = {
 const AS_TEXT: Record<RollAs, string> = {
   account: 'Each kind of roll as your account page says.',
   player: 'You press Roll for every roll.',
-  engine: 'The server rolls for you (where the campaign has you roll, you press Roll).',
+  engine: 'The server rolls for you.',
   manual: 'You type in your own dice for every roll.',
 };
 const yn = (b: boolean): 'yes' | 'no' => (b ? 'yes' : 'no');
@@ -157,14 +160,31 @@ type Submit = (intent: SceneIntent) => unknown;
  * account's choices as they are. A choice the GM or the campaign has taken
  * away is not offered, and a line says why.
  */
-export function PlayerRollPick({ settings, userId, submit }: { settings: SceneSettings; userId: string; submit: Submit }) {
+export function PlayerRollPick({
+  settings,
+  userId,
+  submit,
+  engineOff = false,
+}: {
+  settings: SceneSettings;
+  userId: string;
+  submit: Submit;
+  engineOff?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   if (!playersRoll(settings)) return null;
-  const why = rollChoices(settings);
+  const why = rollChoices(settings, engineOff);
   const offered = AS_ORDER.filter((b) => b === 'account' || !why[b]);
   const picked = settings.rollAs?.[userId];
-  const shown: RollAs = picked && offered.includes(picked) ? picked : 'account';
-  const manual = ROLL_KINDS.some((k) => rollBy(settings, userId, k) === 'manual');
+  /* Engine picked while the rules engine is off: Prompt, for now. */
+  const shown: RollAs = settings.playerRollsOff
+    ? 'engine'
+    : picked && offered.includes(picked)
+      ? picked
+      : picked === 'engine' && engineOff && !why.player
+        ? 'player'
+        : 'account';
+  const manual = ROLL_KINDS.some((k) => rollBy(settings, userId, k, engineOff) === 'manual');
   return (
     <span className="time-menu rolls-menu">
       <button
@@ -183,7 +203,14 @@ export function PlayerRollPick({ settings, userId, submit }: { settings: SceneSe
           <span className="menu-backdrop" onClick={() => setOpen(false)} />
           <span className="menu rolls-pop" role="dialog" aria-label="Your dice">
             <b>Your dice</b>
-            <Seg value={shown} options={offered} names={AS} onPick={(v) => void submit({ type: 'rolls.as', by: v === 'account' ? null : v })} />
+            <Seg
+              value={shown}
+              options={AS_ORDER}
+              off={why}
+              disabled={!!settings.playerRollsOff}
+              names={AS}
+              onPick={(v) => void submit({ type: 'rolls.as', by: v === 'account' ? null : v })}
+            />
             <span className="small">{AS_TEXT[shown]}</span>
             {[...new Set(LEVELS.filter((b) => why[b]).map((b) => why[b]!))].map((w) => (
               <span key={w} className="muted small">

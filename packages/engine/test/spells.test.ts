@@ -473,6 +473,16 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: true });
     t.do({ type: 'rolls.as', by: 'engine' }, [], ana);
     expect(t.w.scene.settings.rollAs).toEqual({ [ana.userId]: 'engine' });
+    /* With the rules engine off, Engine is Prompt for now, and not to be picked; back on, it stands again. */
+    t.do({ type: 'scene.engine', on: false });
+    expect(rollBy(t.w.scene.settings, ana.userId, 'saves', t.w.scene.engine === false)).toBe('player');
+    t.do({ type: 'rolls.as', by: null }, [], ana);
+    expect(t.refuse({ type: 'rolls.as', by: 'engine' }, ana)).toBe('invalid');
+    t.do({ type: 'rolls.as', by: 'player' }, [], ana);
+    t.do({ type: 'rolls.as', by: null }, [], ana);
+    t.do({ type: 'scene.engine', on: true });
+    t.do({ type: 'rolls.as', by: 'engine' }, [], ana);
+    expect(rollBy(t.w.scene.settings, ana.userId, 'saves')).toBe('engine');
     t.do({ type: 'rolls.as', by: null }, [], ana);
     t.do({ type: 'scene.rollsOff', player: true, manual: false });
     expect(t.refuse({ type: 'rolls.as', by: 'player' }, ana)).toBe('invalid'); /* the GM has the server rolling */

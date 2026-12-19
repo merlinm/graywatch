@@ -1446,7 +1446,7 @@ export function campaignRoll(settings: SceneSettings, kind: RollKind): CampaignR
  * decides, or leaves it to the player. Creatures the GM runs (no
  * controller) always roll on the server.
  */
-export function rollBy(settings: SceneSettings, controller: string | null, kind: RollKind): RollBy {
+export function rollBy(settings: SceneSettings, controller: string | null, kind: RollKind, engineOff = false): RollBy {
   if (controller === null) return 'engine';
   const say = campaignRoll(settings, kind);
   if (say === 'engine') return 'engine';
@@ -1460,7 +1460,8 @@ export function rollBy(settings: SceneSettings, controller: string | null, kind:
   const picked = settings.rollAs?.[controller];
   /* Manual dice the GM or the campaign has since taken away: back to the account's choices. */
   const as = picked === 'manual' && !manualAllowed(settings) ? undefined : picked;
-  if (as) by = as === 'engine' && say === 'player' ? 'player' : as;
+  /* With the rules engine off the server rolls nothing for a player: Engine stands as Prompt until it is back on. */
+  if (as) by = as === 'engine' && (say === 'player' || engineOff) ? 'player' : as;
   else {
     const sw = settings.manualIn?.[controller];
     if (sw === true && by === 'player') by = 'manual';
@@ -1470,11 +1471,11 @@ export function rollBy(settings: SceneSettings, controller: string | null, kind:
 }
 
 /** What a player may pick in play, and why not where they may not: the GM's switches, or the campaign's say. */
-export function rollChoices(settings: SceneSettings): Record<RollBy, string | null> {
+export function rollChoices(settings: SceneSettings, engineOff = false): Record<RollBy, string | null> {
   const any = (say: CampaignRoll) => ROLL_KINDS.some((k) => campaignRoll(settings, k) === say);
   const off = settings.playerRollsOff ? 'The GM has the server rolling everything for now' : null;
   return {
-    engine: any('choice') ? null : 'The campaign has you roll these yourself',
+    engine: engineOff ? 'The rules engine is off: Prompt until it is back on' : any('choice') ? null : 'The campaign has you roll these yourself',
     player: off,
     manual:
       off ?? (settings.manualRolls === false ? 'The campaign does not allow manual dice' : settings.manualOff ? 'The GM has manual dice off for now' : null),
