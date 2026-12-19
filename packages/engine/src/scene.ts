@@ -1,4 +1,4 @@
-import { addRuns } from './sight';
+import { applyFogPatch, applyFogRuns } from './fog';
 import type { CharacterSheet } from './character';
 import { applyCharacterInPlace, type CharacterEvent, type CharacterState } from './charstream';
 import {
@@ -196,11 +196,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.fog = { ...(s.fog ?? { on: false, revealed: null }), paused: e.paused };
       break;
     case 'fog.reset':
-      if (s.fog) s.fog = { ...s.fog, revealed: null };
+      if (s.fog) s.fog = { ...s.fog, revealed: null, epoch: (s.fog.epoch ?? 0) + 1 };
       break;
     case 'fog.revealed': {
       const f = s.fog ?? { on: true, paused: false, revealed: null };
-      s.fog = { ...f, revealed: addRuns(f.revealed, s.map.width * s.map.height, e.runs) };
+      const revealed = e.z ? applyFogPatch(f.revealed, s.map, e.z) : applyFogRuns(f.revealed, s.map, e.runs ?? []);
+      s.fog = { ...f, revealed };
       break;
     }
     case 'scene.lit':

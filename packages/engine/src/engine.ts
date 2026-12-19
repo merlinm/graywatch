@@ -158,7 +158,8 @@ import {
   type ScaleBase,
   type Spellcasting,
 } from './types';
-import { lightCells, newlyRevealed, partyEyes, partySight } from './sight';
+import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
+import { lightCells, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
 /* ================================================================== */
@@ -431,8 +432,9 @@ function revealFog(c: Ctx, events: Routed[]) {
     }
   }
   /* Where the walk ends, the walker looks all the way: it stands there (with the party's other eyes). */
-  const runs = newlyRevealed(partySight(b, light, along, undefined, undefined, f.revealed), f.revealed);
-  if (runs.length) scene(c, { type: 'fog.revealed', runs });
+  const known = { bits: fogBits(f.revealed, b.map), layout: fogLayout(b.map) };
+  const added = revealSeen(partySight(b, light, along, undefined, undefined, known), f.revealed, b.map);
+  if (added) scene(c, { type: 'fog.revealed', z: fogPatch(added.bits, added.blocks) });
 }
 
 /* ---------------- emitting ---------------- */

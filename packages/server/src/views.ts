@@ -3,7 +3,7 @@
  * as the client draws it. Plain queries; nothing here writes.
  */
 
-import { unpackScene } from './packScene';
+import { fogBlocksOf, unpackScene, type FogBlockRow } from './packScene';
 import {
   DEFAULT_ROLL_PREFS,
   rollPrefsOf,
@@ -220,6 +220,8 @@ export interface SceneView {
   members: { accountId: number; displayName: string; role: 'gm' | 'player' }[];
   /** The table's chat goes to the campaign's Discord channel (the log leaves it out unless asked). */
   discordChat?: boolean;
+  /** The fog's blocks as stored ([block, version, base64]); the scene's fog then holds no cells (the page puts them together). */
+  fogBlocks?: FogBlockRow[];
 }
 
 export async function sceneView(db: Db, campaignId: number, sceneId: number): Promise<SceneView | null> {
@@ -276,6 +278,9 @@ export async function sceneRead(
   if (!r) return null;
   const access = { role: r.role, is_open: r.is_open, current: r.current };
   if (!r.state) return { access, view: null };
+  /* The page gets the fog's blocks as they are (only those it lacks): no need to put them together here. */
+  const fogBlocks = fogBlocksOf(r.state);
+  if (r.state.fog) (r.state.fog as { blocks?: unknown }).blocks = [];
   r.state = unpackScene(r.state);
   const characters = r.characters;
   for (;;) {
@@ -291,7 +296,7 @@ export async function sceneRead(
     for (const x of rows) characters[String(x.character_id)] = x.state;
   }
   const map = r.state.map.id ? await loadMap(db, r.state.map.id) : null;
-  return { access, view: { scene: r.state, characters, map, members: r.members, discordChat: r.discord_chat } };
+  return { access, view: { scene: r.state, characters, map, members: r.members, discordChat: r.discord_chat, fogBlocks } };
 }
 
 export async function sessionActive(db: Db, accountId: number, sessionId: number): Promise<boolean> {

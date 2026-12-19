@@ -9,6 +9,7 @@
  * seen from another, that one can be seen from it.
  */
 
+import { fogAtIndex, type FogLayout } from './fog';
 import { coveredCells, TERRAIN } from './grid';
 import { LIGHTS, type Board, type Cell, type Creature, type GridMap, type LightKind, type LightLevel } from './types';
 
@@ -129,7 +130,7 @@ export const DARK_SIGHT_FT = 0;
 /**
  * Every cell the party sees now, from where each of them stands (and any extra points: a path walked, carrying its light; in bright light an
  * extra point may look only so far, `rangeFt`). `lit`: lightCells, if
- * already worked out. `whose`: only these of the party look (a player's own tokens). `known`: cells already revealed ('1' each), whose
+ * already worked out. `whose`: only these of the party look (a player's own tokens). `known`: the fog's revealed bits, cells whose
  * being seen by a light's grace needn't be found out again (the fog's reveal asks only what is new).
  */
 export function partySight(
@@ -138,7 +139,7 @@ export function partySight(
   extra: { creature: Creature; at: Cell; rangeFt?: number }[] = [],
   lit?: Uint8Array,
   whose?: (c: Creature) => boolean,
-  known?: string | null,
+  known?: { bits: Uint32Array; layout: FogLayout } | null,
 ): Uint8Array {
   const out = new Uint8Array(board.map.width * board.map.height);
   const eyes = partyEyes(board).filter((c) => !whose || whose(c));
@@ -167,7 +168,7 @@ export function partySight(
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (let i = 0; i < shining.length; i++) {
-    if (!shining[i] || known?.charCodeAt(i) === 49) continue;
+    if (!shining[i] || (known && fogAtIndex(known.bits, known.layout, i))) continue;
     litAt.push(i);
     const x = i % w;
     const y = (i - x) / w;
@@ -191,28 +192,6 @@ export function partySight(
   return out;
 }
 
-/** Runs of cells newly seen (start, length, start, length, …): set in `seen`, not yet in `revealed` ('1' per revealed cell; null: none). */
-export function newlyRevealed(seen: Uint8Array, revealed: string | null | undefined): number[] {
-  const runs: number[] = [];
-  let start = -1;
-  for (let i = 0; i <= seen.length; i++) {
-    const fresh = i < seen.length && seen[i] === 1 && revealed?.charCodeAt(i) !== 49;
-    if (fresh && start < 0) start = i;
-    else if (!fresh && start >= 0) {
-      runs.push(start, i - start);
-      start = -1;
-    }
-  }
-  return runs;
-}
-
-/** The revealed string with runs added. */
-export function addRuns(revealed: string | null | undefined, size: number, runs: number[]): string {
-  const a = revealed && revealed.length === size ? revealed.split('') : Array<string>(size).fill('0');
-  for (let k = 0; k < runs.length; k += 2) for (let i = runs[k]!; i < runs[k]! + runs[k + 1]!; i++) a[i] = '1';
-  return a.join('');
-}
-
 /** Is any part of the creature's base in sight? */
 export function inSight(sight: Uint8Array, map: GridMap, c: Pick<Creature, 'pos' | 'sizeFt'>): boolean {
   return coveredCells(c.pos, c.sizeFt).some((p) => p.x >= 0 && p.y >= 0 && p.x < map.width && p.y < map.height && sight[p.y * map.width + p.x] === 1);
@@ -222,12 +201,13 @@ export function inSight(sight: Uint8Array, map: GridMap, c: Pick<Creature, 'pos'
  * What a viewer makes of each cell, for drawing: 0 never seen, 1 seen before
  * (remembered), 2 in sight in bright light, 3 in sight in dim light, 4 in
  * sight in the dark (darkvision only). `sight` null: no fog, all in sight.
+ * `revealed`: a byte per cell, set where revealed (fogCells), or null.
  */
-export function viewCells(sight: Uint8Array | null, revealed: string | null | undefined, lit: Uint8Array | null, light: LightLevel): Uint8Array {
+export function viewCells(sight: Uint8Array | null, revealed: Uint8Array | null | undefined, lit: Uint8Array | null, light: LightLevel): Uint8Array {
   const n = lit?.length ?? sight!.length;
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    if (sight && !sight[i]) out[i] = revealed?.charCodeAt(i) === 49 ? 1 : 0;
+    if (sight && !sight[i]) out[i] = revealed?.[i] ? 1 : 0;
     else if (light === 'bright') out[i] = 2;
     else {
       const l = lit?.[i] ?? 0;

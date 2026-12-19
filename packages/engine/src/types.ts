@@ -1493,13 +1493,16 @@ export type LightLevel = 'bright' | 'dim' | 'dark';
 /**
  * The fog of war on a map: while on, players see only what the party has
  * revealed. Party tokens reveal what they see as they move, unless the GM
- * has paused it. revealed: one character per 1 ft cell, '1' revealed;
- * null: nothing yet.
+ * has paused it. revealed: the revealed cells as bits in 40 ft blocks,
+ * base64 (see fog.ts; older scenes: one character per 1 ft cell, '1'
+ * revealed); null: nothing yet.
  */
 export interface FogState {
   on: boolean;
   paused: boolean;
   revealed: string | null;
+  /** Counts the GM's resets: what was revealed before one is gone (a browser holding older blocks starts again). */
+  epoch?: number;
 }
 
 /**
@@ -2488,7 +2491,8 @@ export type SceneEvent =
   | { type: 'fog.paused'; paused: boolean }
   | { type: 'fog.reset' }
   /** Cells the party has now seen: runs of (first cell, count), row-major. */
-  | { type: 'fog.revealed'; runs: number[] }
+  /** z: the blocks that gained a cell, each whole (see fogPatch); runs: older events' runs of cells. */
+  | { type: 'fog.revealed'; z?: string; runs?: number[] }
   | { type: 'scene.lit'; level: LightLevel }
   /** The GM's sweeping change over several creatures: said once in the log; each creature's own events follow. */
   | { type: 'gm.massed'; op: MassOp; creatureIds: string[]; amount: number; label: string | null }

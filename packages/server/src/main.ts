@@ -22,6 +22,7 @@ import { PICTURE_LIMITS } from './assets';
 import { createGateway } from './gateway';
 import { parseAllow, type GoogleOptions } from './google';
 import { migrate } from './migrate';
+import { convertOldFog } from './packScene';
 import { refreshSheets } from './refresh';
 import { seedDemo, topUpDemo } from './seed';
 
@@ -55,6 +56,8 @@ for (let attempt = 1; ; attempt++) {
 const applied = await migrate(pool);
 if (applied.length) console.log(`applied ${applied.join(', ')}`);
 /* Sheets stored before a change to the rules are derived afresh. */
+const moved = await convertOldFog(pool);
+if (moved) console.log(`moved ${moved} scene${moved === 1 ? "'s" : "s'"} fog into blocks`);
 const refreshed = await refreshSheets(pool);
 if (refreshed) console.log(`refreshed ${refreshed} character sheet${refreshed === 1 ? '' : 's'}`);
 if (env.GRAYWATCH_SEED === '1') {

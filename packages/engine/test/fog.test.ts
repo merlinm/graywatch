@@ -1,7 +1,23 @@
 /* The fog of war: what party tokens reveal, the GM's pause and reset, and sight in the dark. */
 
 import { describe, expect, it } from 'vitest';
-import { doorsOf, lightCells, partySight, monster, monsterInit, replayScene, viewshed, withDoors, type SceneLogEvent } from '../src';
+import {
+  applyFogPatch,
+  applyFogRuns,
+  doorsOf,
+  fogAt,
+  fogBits,
+  fogLayout,
+  fogPatchBlocks,
+  lightCells,
+  partySight,
+  monster,
+  monsterInit,
+  replayScene,
+  viewshed,
+  withDoors,
+  type SceneLogEvent,
+} from '../src';
 import { player, sq, Table } from './helpers';
 
 /* Two rooms, a door between (5 ft squares: 12 by 5, so 60 by 25 ft). */
@@ -9,6 +25,8 @@ const ROOMS = ['############', '#....#.....#', '#....+.....#', '#....#.....#', '
 const W = 60;
 const at = (p: { x: number; y: number }) => p.y * W + p.x;
 const ana = player('ana');
+/* Is the cell revealed on the table's fog? */
+const revealedAt = (t: Table, p: { x: number; y: number }) => fogAt(fogBits(t.w.scene.fog?.revealed, t.w.map!), fogLayout(t.w.map!), p.x, p.y);
 
 describe('fog from the start', () => {
   it('a scene made with fog is black until the party first sees it', () => {
@@ -74,7 +92,7 @@ describe('the fog of war', () => {
     const t = new Table({ rows: ROOMS });
     t.hero('ana', 2, 2);
     const revealed = () => t.w.scene.fog?.revealed ?? '';
-    const isRevealed = (p: { x: number; y: number }) => revealed()[at(p)] === '1';
+    const isRevealed = (p: { x: number; y: number }) => revealedAt(t, p);
     expect(t.refuse({ type: 'fog.set', on: true }, ana)).toBe('forbidden');
     t.do({ type: 'fog.set', on: true });
     expect(isRevealed(sq(1, 1))).toBe(true);
@@ -114,7 +132,7 @@ describe('the fog of war', () => {
     t.do({ type: 'scene.light', level: 'dark' });
     expect(t.refuse({ type: 'scene.light', level: 'murky' as never })).toBe('invalid');
     t.do({ type: 'fog.set', on: true });
-    const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
+    const isRevealed = (p: { x: number; y: number }) => revealedAt(t, p);
     expect(isRevealed(sq(1, 2))).toBe(true);
     expect(isRevealed(sq(4, 2))).toBe(true);
     expect(isRevealed(sq(8, 2))).toBe(false);
@@ -129,7 +147,7 @@ describe('the fog of war', () => {
     t.hero('ana', 1, 2);
     t.do({ type: 'scene.light', level: 'dark' });
     t.do({ type: 'fog.set', on: true });
-    const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
+    const isRevealed = (p: { x: number; y: number }) => revealedAt(t, p);
     /* No darkvision and no light: nothing but where she stands. */
     expect(isRevealed(sq(1, 2))).toBe(true);
     expect(isRevealed(sq(2, 2))).toBe(false);
@@ -167,7 +185,7 @@ describe('the fog of war', () => {
     const door = doorsOf(t.w.map!)[0]!;
     t.do({ type: 'scene.door', door: door.key, open: true });
     t.do({ type: 'fog.set', on: true });
-    const isRevealed = (p: { x: number; y: number }) => t.w.scene.fog?.revealed?.[at(p)] === '1';
+    const isRevealed = (p: { x: number; y: number }) => revealedAt(t, p);
     const brazier = { type: 'object.add', kind: 'light', pos: sq(9, 2), name: 'Brazier', brightFt: 15, dimFt: 15 } as const;
     expect(t.refuse(brazier, ana)).toBe('forbidden');
     expect(t.refuse({ ...brazier, pos: { x: 999, y: 0 } })).toBe('invalid');
@@ -194,5 +212,40 @@ describe('the fog of war', () => {
 
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
+});
+
+describe('the fog in blocks', () => {
+  /* A hall 120 ft long (three blocks across), two rooms deep. */
+  const HALL = ['########################', '#......................#', '#......................#', '########################'];
+  it('a reveal sends only the blocks that gained a cell, each whole; applying one twice changes nothing; a reset counts', () => {
+    const t = new Table({ rows: HALL, fog: true });
+    t.hero('ana', 1, 1);
+    const L = fogLayout(t.w.map!);
+    expect(L.blocks).toBe(3);
+    const reveals = () => t.log.filter((r) => r.event.type === 'fog.revealed').map((r) => r.event as { z: string });
+    /* The hall is open: all three blocks at once. */
+    expect(fogPatchBlocks(reveals()[0]!.z).map((b) => b.block)).toEqual([0, 1, 2]);
+    const before = t.w.scene.fog!.revealed;
+    expect(applyFogPatch(before, t.w.map!, reveals()[0]!.z)).toBe(before);
+    /* Walking on reveals nothing new: no event. */
+    const n = reveals().length;
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(3, 1)] }, [], ana);
+    expect(reveals().length).toBe(n);
+    /* A reset (the party at once sees again what it sees from where it stands) counts. */
+    t.do({ type: 'fog.reset' });
+    expect(t.w.scene.fog?.epoch).toBe(1);
+  });
+
+  it('older scenes and events (a character per cell, runs of cells) still read', () => {
+    const t = new Table({ rows: HALL });
+    const L = fogLayout(t.w.map!);
+    const cells = '0'.repeat(L.w * L.h).split('');
+    cells[5 * L.w + 7] = '1';
+    cells[10 * L.w + 100] = '1';
+    const bits = fogBits(cells.join(''), t.w.map!);
+    expect([fogAt(bits, L, 7, 5), fogAt(bits, L, 100, 10), fogAt(bits, L, 8, 5)]).toEqual([true, true, false]);
+    const ran = fogBits(applyFogRuns(null, t.w.map!, [5 * L.w + 7, 3]), t.w.map!);
+    expect([fogAt(ran, L, 7, 5), fogAt(ran, L, 9, 5), fogAt(ran, L, 10, 5)]).toEqual([true, true, false]);
   });
 });

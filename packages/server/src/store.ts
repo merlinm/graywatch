@@ -523,7 +523,7 @@ async function submitHeld(pool: pg.Pool, input: SceneInput): Promise<SubmitResul
         ...base,
         events: routedRows(result.events),
         engine_version: ENGINE_VERSION,
-        state: packScene(result.world.scene),
+        state: packScene(result.world.scene, result.events),
         tokens: tokenRows(result.world),
         characters: [...touched].map((id) => {
           const state = result.world.characters[id]!;
@@ -724,7 +724,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
       JSON.stringify(x.intent),
       JSON.stringify(routedRows(result.events)),
       ENGINE_VERSION,
-      JSON.stringify(packScene(result.world.scene)),
+      JSON.stringify(packScene(result.world.scene, result.events)),
       JSON.stringify(tokenRows(result.world)),
       JSON.stringify(characters),
     ])
@@ -1227,7 +1227,10 @@ export async function readSceneLog(db: Db, campaignId: number, sceneId: number, 
 }
 
 export async function loadScene(db: Db, campaignId: number, sceneId: number): Promise<SceneState | null> {
-  const r = await db.query<{ state: SceneState | null }>('SELECT state FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2', [campaignId, sceneId]);
+  const r = await db.query<{ state: SceneState | null }>(
+    'SELECT gw.scene_with_fog(state, campaign_id, scene_id) AS state FROM gw.scene WHERE campaign_id = $1 AND scene_id = $2',
+    [campaignId, sceneId],
+  );
   for (const row of r.rows) row.state = unpackScene(row.state);
   return r.rows[0]?.state ?? null;
 }

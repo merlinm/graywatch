@@ -123,6 +123,7 @@ import {
   sessionActive,
   visibleEvents,
   type SceneAccess,
+  type SceneView,
 } from './views';
 
 export interface GatewayOptions {
@@ -332,6 +333,20 @@ async function sendMapPicture(
   if (thumb) img = await thumbOf(img);
   res.writeHead(200, { 'content-type': img.mime, ...headers });
   res.end(img.bytes);
+}
+
+/**
+ * The fog's blocks a page lacks: those written since the version it holds
+ * (?fogSince=<version>&fogEpoch=<epoch>), or all of them when it holds
+ * none or the GM has reset the fog since (full).
+ */
+function fogSince(view: SceneView, url: URL): { epoch: number; full: boolean; blocks: [number, string][] } | null {
+  if (!view.scene.fog) return null;
+  const epoch = view.scene.fog.epoch ?? 0;
+  const since = Number(url.searchParams.get('fogSince'));
+  const full = !url.searchParams.has('fogSince') || !Number.isSafeInteger(since) || Number(url.searchParams.get('fogEpoch')) !== epoch;
+  const blocks = (view.fogBlocks ?? []).filter(([, v]) => full || v > since).map(([b, , bits]) => [b, bits] as [number, string]);
+  return { epoch, full, blocks };
 }
 
 /* Responses whose browser takes gzip. */
@@ -1016,7 +1031,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (r.ok && !r.replayed) discord.relay(campaignId, sceneId, r.events);
       /* The scene as it now stands, as its page would read it (players: redacted), so the page needn't ask. */
       if (r.ok && r.view) {
-        const { scene, characters, role } = r.view;
+        const { scene: held, characters, role } = r.view;
+        /* The fog's cells stay out: the page puts this intent's fog events into the blocks it holds. */
+        const scene = held.fog ? { ...held, fog: { ...held.fog, revealed: null } } : held;
         return send(res, 200, { ...r, view: { scene: role === 'gm' ? scene : redactScene(scene), characters } });
       }
       return send(res, 200, r);
@@ -1405,14 +1422,18 @@ export function createGateway(opts: GatewayOptions): Gateway {
       /* The map the page already holds (?map=<id>): a map id names one version for good, so it needn't come again. */
       if (path.length === 3) {
         const kept = view.map !== null && url.searchParams.get('map') === view.scene.map.id;
-        return send(res, 200, { ...view, map: kept ? undefined : view.map, scene: gm ? view.scene : redactScene(view.scene), role });
+        const { fogBlocks, ...rest } = view;
+        return send(res, 200, { ...rest, map: kept ? undefined : view.map, scene: gm ? view.scene : redactScene(view.scene), role, fog: fogSince(view, url) });
       }
       const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : Math.max(0, view.scene.version - 200);
       if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, 'invalid', 'after must be a whole number');
       const characterIds = sceneCharacterIds(view.scene)
         .filter((id) => /^\d+$/.test(id))
         .map(Number);
-      const events = await readSceneLog(pool, campaignId, sceneId, after, characterIds);
+      /* The log shows that the fog was revealed, not what: the page has its blocks. */
+      const events = (await readSceneLog(pool, campaignId, sceneId, after, characterIds)).map((e) =>
+        e.type === 'fog.revealed' ? { ...e, payload: { type: 'fog.revealed' } } : e,
+      );
       return send(res, 200, gm ? events : visibleEvents(events, hiddenIds(view.scene)));
     }
 

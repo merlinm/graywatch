@@ -1,14 +1,21 @@
 /*
- * A scene's per-cell strings, its heights and what the fog has revealed,
- * hold one character per 1 ft cell: on a big map, 80,000 each, every one
- * written with each intent. They are long runs, so they are stored deflated
- * ({z: base64}) and come back as they were: a move writes a few kB, not
- * 160, which matters when the database is a network away. Snapshots stored
- * before this, plain, read as they are.
+ * A scene as stored, and back.
+ *
+ * Its heights hold one character per 1 ft cell: on a big map, a long string
+ * written with each intent. It is long runs, so it is stored deflated
+ * ({z: base64}) and comes back as it was.
+ *
+ * The fog's revealed cells live in their own table, a row per 40 ft block
+ * (gw.scene_fog): the snapshot is stored without them, and with the blocks
+ * this intent changed (fog.write, taken out and written by gw.scene_save).
+ * Read back, the snapshot comes with every block (fog.blocks), put together
+ * into the bits the engine holds. Older snapshots held the fog as one
+ * character per cell (maybe deflated): see convertOldFog.
  */
 
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import type { SceneState } from '@graywatch/engine';
+import { fogBits, fogBlockBytes, fogFromBlocks, fogLayout, fogPatchBlocks, fogText, type SceneEvent, type SceneState } from '@graywatch/engine';
+import type pg from 'pg';
 
 type Packed = { z: string };
 /* Shorter than this, a string is stored as it is. */
@@ -18,16 +25,84 @@ const isPacked = (v: unknown): v is Packed => typeof v === 'object' && v !== nul
 const pack = (s: string): string | Packed => (s.length < PACK_FROM ? s : { z: deflateRawSync(Buffer.from(s, 'utf8'), { level: 6 }).toString('base64') });
 const unpack = (v: unknown): unknown => (isPacked(v) ? inflateRawSync(Buffer.from(v.z, 'base64')).toString('utf8') : v);
 
-/** The scene as stored: its per-cell strings deflated. */
-export function packScene(s: SceneState): unknown {
-  const heights = typeof s.heights === 'string' ? pack(s.heights) : s.heights;
-  const revealed = typeof s.fog?.revealed === 'string' ? pack(s.fog.revealed) : s.fog?.revealed;
-  return { ...s, heights, ...(s.fog ? { fog: { ...s.fog, revealed } } : {}) };
+/** A stored block, as read: [block, version, base64 of its bits]. */
+export type FogBlockRow = [number, number, string];
+
+/** What an intent's events did to the fog: whether it was reset, and the blocks to write (each as it ends up). */
+export function fogWrites(events: { event: SceneEvent | { type: string } }[]): { reset: boolean; blocks: [number, string][] } | null {
+  let reset = false;
+  const blocks = new Map<number, string>();
+  for (const r of events) {
+    const e = r.event as SceneEvent;
+    if (e.type === 'fog.reset') {
+      reset = true;
+      blocks.clear();
+    } else if (e.type === 'fog.revealed' && e.z) for (const b of fogPatchBlocks(e.z)) blocks.set(b.block, Buffer.from(fogBlockBytes(b.words)).toString('base64'));
+  }
+  return reset || blocks.size ? { reset, blocks: [...blocks] } : null;
 }
 
-/** The scene as stored, as the engine has it. */
+/** The scene as stored: its heights deflated, its fog without its cells, and the blocks these events changed. */
+export function packScene(s: SceneState, events: { event: SceneEvent | { type: string } }[] = []): unknown {
+  const heights = typeof s.heights === 'string' ? { heights: pack(s.heights) } : {};
+  if (!s.fog) return { ...s, ...heights };
+  const write = fogWrites(events);
+  return { ...s, ...heights, fog: { ...s.fog, revealed: null, ...(write ? { write } : {}) } };
+}
+
+/** The fog's blocks as read with a snapshot (none: an empty list). */
+export function fogBlocksOf(stored: unknown): FogBlockRow[] {
+  const b = (stored as { fog?: { blocks?: unknown } } | null)?.fog?.blocks;
+  return Array.isArray(b) ? (b as FogBlockRow[]) : [];
+}
+
+/** The scene as stored, as the engine has it: heights unpacked, the fog's blocks put together. */
 export function unpackScene<T extends SceneState | null | undefined>(s: T): T {
-  if (!s || (!isPacked(s.heights) && !isPacked(s.fog?.revealed))) return s;
-  const heights = unpack(s.heights) as SceneState['heights'];
-  return { ...s, heights, ...(s.fog ? { fog: { ...s.fog, revealed: unpack(s.fog.revealed) as string | null } } : {}) };
+  if (!s) return s;
+  const heights = { ...('heights' in s ? { heights: unpack(s.heights) as SceneState['heights'] } : {}) };
+  if (!s.fog) return { ...s, ...heights };
+  const { blocks: _, ...fog } = s.fog as SceneState['fog'] & { blocks?: unknown };
+  const rows = fogBlocksOf(s);
+  /* An older snapshot's cells (a character each, maybe deflated) stand until convertOldFog moves them to blocks. */
+  const old = fog.revealed !== null && fog.revealed !== undefined ? (unpack(fog.revealed) as string) : null;
+  const revealed = rows.length ? fogText(fogFromBlocks(rows.map(([block, , b]) => ({ block, bytes: Buffer.from(b, 'base64') })), s.map)) : old;
+  return { ...s, ...heights, fog: { ...fog, revealed } };
+}
+
+/**
+ * Moves older snapshots' fog (a character per cell, maybe deflated) into
+ * blocks, once, at start: each such scene's revealed blocks written, its
+ * snapshot's cells taken out. The scenes moved.
+ */
+export async function convertOldFog(pool: pg.Pool): Promise<number> {
+  const rows = (
+    await pool.query<{ campaign_id: string; scene_id: number; state: SceneState }>(
+      `SELECT s.campaign_id, s.scene_id, s.state
+         FROM gw.scene s
+        WHERE jsonb_typeof(s.state->'fog'->'revealed') IN ('string', 'object')`,
+    )
+  ).rows;
+  for (const row of rows) {
+    const cells = unpack(row.state.fog!.revealed) as string;
+    const bits = fogBits(cells, row.state.map);
+    const L = fogLayout(row.state.map);
+    const blocks: { block: number; bits: string }[] = [];
+    for (let b = 0; b < L.blocks; b++) {
+      const words = bits.subarray(b * L.words, (b + 1) * L.words);
+      if (words.some((w) => w !== 0)) blocks.push({ block: b, bits: Buffer.from(fogBlockBytes(words)).toString('base64') });
+    }
+    /* One statement: the blocks in, the cells out (only if the snapshot still holds the same cells). */
+    await pool.query(
+      `WITH b AS (
+         INSERT INTO gw.scene_fog (campaign_id, scene_id, block, version, bits)
+         SELECT s.campaign_id, s.scene_id, x.block, s.last_seq, decode(x.bits, 'base64')
+           FROM gw.scene s, jsonb_to_recordset($3) AS x (block INT, bits TEXT)
+          WHERE s.campaign_id = $1 AND s.scene_id = $2
+         ON CONFLICT (campaign_id, scene_id, block) DO UPDATE SET bits = excluded.bits, version = excluded.version)
+       UPDATE gw.scene SET state = jsonb_set(state, '{fog,revealed}', 'null')
+        WHERE campaign_id = $1 AND scene_id = $2 AND state->'fog'->'revealed' = $4::jsonb`,
+      [row.campaign_id, row.scene_id, JSON.stringify(blocks), JSON.stringify(row.state.fog!.revealed)],
+    );
+  }
+  return rows.length;
 }
