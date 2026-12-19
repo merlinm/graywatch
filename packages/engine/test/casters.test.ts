@@ -406,16 +406,12 @@ describe("Graywatch's own subclasses", () => {
 
   it('automates what it can: extra damage, reach, critical range, armor class, initiative', () => {
     const atk = (r: ReturnType<typeof deriveSheet>, name: string) => r.sheet.attacks.find((a) => a.name === name)!;
-    /* A Stormborn barbarian's greataxe booms; at 10th level the die grows. */
+    /* A Stormborn barbarian's lightning comes from Arc Strike, not a weapon rider. */
     const storm3 = autoBuild(C('barbarian'), 3, 'stormborn');
-    expect(atk(storm3, 'Greataxe').damage.map((d) => [d.dice, d.type])).toEqual([
-      ['1d12', 'slashing'],
-      ['1d4', 'thunder'],
-    ]);
+    expect(atk(storm3, 'Greataxe').damage.map((d) => [d.dice, d.type])).toEqual([['1d12', 'slashing']]);
     /* House rule: with a weapon at hand there is no unarmed strike. */
     expect(atk(storm3, 'Unarmed strike')).toBeUndefined();
-    expect(storm3.sheet.resist).toEqual(expect.arrayContaining(['lightning', 'thunder']));
-    expect(atk(autoBuild(C('barbarian'), 10, 'stormborn'), 'Greataxe').damage[1]!.dice).toBe('1d8');
+    expect(storm3.sheet.resist).not.toContain('lightning');
     /* A Siegebreaker reaches 10 ft with a greataxe, hits harder with it, and crits on 19 at 10th. */
     const siege = autoBuild(C('barbarian'), 10, 'siegebreaker');
     expect(atk(siege, 'Greataxe')).toMatchObject({ reachFt: 10, critOn: 19 });
@@ -565,6 +561,16 @@ describe("Graywatch's own subclasses", () => {
       mindlessRage: true,
     });
     expect(zerk.traits?.intimidating?.dc).toBe(8 + 4 + zerk.mods.cha);
+    /* The Stormborn: the arc grows at 10th, and so do the rides. */
+    const stormy3 = autoBuild(C('barbarian'), 3, 'stormborn').sheet;
+    expect(stormy3.traits).toMatchObject({ livingConductor: true, arcStrike: { dice: '1d6' } });
+    expect(stormy3.resist).not.toContain('lightning');
+    const storm10 = autoBuild(C('barbarian'), 10, 'stormborn').sheet;
+    expect(storm10.traits).toMatchObject({
+      arcStrike: { dice: '1d8' },
+      rideLightning: { uses: 4, dc: 8 + 4 + storm10.mods.con },
+      eyeOfStorm: { dc: 8 + 4 + storm10.mods.con },
+    });
     /* A Bone Orchard warlock may learn Inflict Wounds, which no other warlock can. */
     const orchard = autoBuild(C('warlock'), 5, 'bone-orchard');
     expect(orchard.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('srd51:spell:inflict-wounds');

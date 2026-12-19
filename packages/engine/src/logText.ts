@@ -319,6 +319,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.type === 'reckless.struck' ? `${name(p.creatureId)} attacks recklessly` : null;
     case 'rage.stopped':
       return `${name(p.creatureId)} lets the rage go`;
+    case 'arc.leapt':
+      return `Lightning leaps from ${name(p.fromId)} to ${name(p.toId)} (Arc Strike)`;
+    case 'storm.ridden':
+      return `${name(p.creatureId)} rides the lightning`;
+    case 'storm.called':
+      return `${name(p.creatureId)} calls a bolt down on ${name(p.targetId)} (Eye of the Storm)`;
     case 'intimidated':
       return `${name(p.creatureId)} glares down ${name(p.targetId)} (Intimidating Presence)`;
     case 'chain.bound':

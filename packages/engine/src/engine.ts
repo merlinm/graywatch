@@ -209,6 +209,8 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'reckless',
   'frenzy.strike',
   'intimidate',
+  'storm.ride',
+  'storm.bolt',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -255,6 +257,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'reckless',
   'frenzy.strike',
   'intimidate',
+  'storm.ride',
+  'storm.bolt',
   'smite.ready',
   'lay.hands',
   'divine.sense',
@@ -1737,6 +1741,22 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   const scorched = view(c, attackerId);
   if (scales && ctx.attack.kind === 'melee' && withinFt(scorched, t, 5) && isAlive(scorched) && !scorched.death.dead)
     dealDamage(c, targetId, attackerId, rollDamage(c, scorched, [{ dice: '0', bonus: scales.amount, type: scales.type }], false), false);
+  /* Living Conductor: a raging Stormborn struck in melee from within 5 ft shocks the attacker for its rage bonus. */
+  const conductor = creatureOf(c.w, targetId);
+  const shocked = creatureOf(c.w, attackerId);
+  if (
+    conductor?.traits?.livingConductor &&
+    conductor.raging &&
+    shocked &&
+    ctx.attack.kind === 'melee' &&
+    attackerId !== targetId &&
+    withinFt(shocked, conductor, 5) &&
+    isAlive(shocked) &&
+    !shocked.death.dead
+  )
+    dealDamage(c, targetId, attackerId, rollDamage(c, shocked, [{ dice: '0', bonus: conductor.raging, type: 'lightning' }], false), false);
+  /* Arc Strike: once a turn, a raging Stormborn's melee weapon hit leaps on to the nearest other foe within 10 ft of the target. */
+  if (!spellId && ctx.attack.kind === 'melee') arcStrike(c, attackerId, targetId);
   const rider = ctx.attack.onHit;
   /* A hit that destroyed a summoned or bonded creature took it off the map: no rider to follow. */
   if (!creatureOf(c.w, targetId)) return;
@@ -1896,6 +1916,28 @@ function frenzyToll(c: Ctx, holderId: string, fx: CreatureEffect) {
     endsAt: c.w.scene.clock + 8 * 3600,
     tickOn: null,
   });
+}
+
+/* ---------------- the Stormborn (barbarian) ---------------- */
+
+/** Arc Strike: the lightning leaps from the creature hit to the nearest other foe of the striker's within 10 ft of it (once a turn). */
+function arcStrike(c: Ctx, attackerId: string, fromId: string) {
+  const a = creatureOf(c.w, attackerId);
+  const arc = a?.traits?.arcStrike;
+  if (!a || !arc || a.raging === undefined) return;
+  if ((c.w.scene.combat?.turns[attackerId]?.usedOnce ?? []).includes('arc-strike')) return;
+  const b = board(c);
+  const from = b.creatures[fromId];
+  if (!from) return;
+  const next = c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .filter(
+      (x): x is Creature => !!x && x.id !== fromId && x.id !== a.id && !x.ethereal && isHostile(a, x) && isAlive(x) && !x.death.dead && withinFt(from, x, 10),
+    )
+    .sort((p, q) => Math.hypot(p.pos.x - from.pos.x, p.pos.y - from.pos.y) - Math.hypot(q.pos.x - from.pos.x, q.pos.y - from.pos.y))[0];
+  if (!next) return;
+  scene(c, { type: 'arc.leapt', creatureId: a.id, fromId, toId: next.id });
+  dealDamage(c, a.id, next.id, rollDamage(c, next, [{ dice: arc.dice, bonus: 0, type: 'lightning' }], false), false);
 }
 
 /** Weight of the Vow: 10 ft less speed until the end of the creature's next turn (a new weight replaces the old). */
@@ -5600,6 +5642,63 @@ const HANDLERS: Handlers = {
     };
     for (const fx of t.effects) if (fx.spellId === 'intimidating-presence' && fx.caster.id === who.id) loseEffect(c, t.id, fx.id, 'frightened anew');
     requestSave(c, t, 'wis', scare.dc, 'Intimidating Presence', who.id, { op: 'spell', damage: [], half: false, effect });
+  },
+
+  /* Ride the Lightning: raging, a bonus action flash of up to 15 ft (no opportunity attacks); foes beside the landing make a Dex save. */
+  'storm.ride'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const ride = who.traits?.rideLightning ?? fail('invalid', `${who.name} cannot ride the lightning`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (who.raging === undefined) fail('invalid', `${who.name} rides the lightning only while raging`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const spent = who.usesSpent?.['ride-the-lightning'] ?? 0;
+    if (spent >= ride.uses) fail('invalid', `${who.name} has no rides left until a long rest`);
+    const to = i.point;
+    if (!to || !Number.isFinite(to.x) || !Number.isFinite(to.y)) fail('invalid', 'give a point');
+    if (!withinFt(who, { pos: to, sizeFt: who.sizeFt }, 15)) fail('out_of_range', 'up to 15 ft away');
+    const b = board(c);
+    if (!fits(b.map, to, who.sizeFt)) fail('blocked', `${who.name} cannot stand there`);
+    if (occupantsAt(b, to, who.sizeFt, who.id).length) fail('occupied', 'that space is taken');
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'ride-the-lightning', used: spent + 1, reason: 'Ride the Lightning' });
+    scene(c, { type: 'storm.ridden', creatureId: who.id, cost: inFight ? 'bonus' : 'none' });
+    scene(c, { type: 'teleported', creatureId: who.id, from: { ...who.pos }, to: { ...to } });
+    const landed = view(c, who.id);
+    const after = board(c);
+    const foes = c.w.scene.tokenOrder
+      .map((id) => after.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isHostile(landed, x) && isAlive(x) && !x.death.dead && withinFt(landed, x, 5));
+    if (!foes.length) return;
+    const r = rollDice('1d6', c.rng);
+    const damage: RolledDamage[] = [{ type: 'lightning', dice: '1d6', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of foes) requestSave(c, x, 'dex', ride.dc, 'Ride the Lightning', who.id, { op: 'spell', damage, half: true, effect: null });
+  },
+
+  /* Eye of the Storm: raging, once on each of its turns, free: a bolt on a creature within 30 ft, a Dex save for half. */
+  'storm.bolt'(c, i) {
+    const who = acting(c, i.creatureId);
+    const eye = who.traits?.eyeOfStorm ?? fail('invalid', `${who.name} cannot call the storm`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (who.raging === undefined) fail('invalid', `${who.name} calls the storm only while raging`);
+    if ((who.turn.usedOnce ?? []).includes('eye-of-the-storm')) fail('invalid', 'once a turn');
+    const t = view(c, i.targetId);
+    if (t.id === who.id) fail('invalid', 'call it down on someone else');
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is down`);
+    if (!withinFt(who, t, 30)) fail('out_of_range', `${t.name} is more than 30 ft away`);
+    scene(c, { type: 'storm.called', creatureId: who.id, targetId: t.id });
+    if (isHostile(who, t)) feedRage(c, who.id);
+    const r = rollDice('2d8', c.rng);
+    requestSave(c, t, 'dex', eye.dc, 'Eye of the Storm', who.id, {
+      op: 'spell',
+      damage: [{ type: 'lightning', dice: '2d8', rolls: keptRolls(r), bonus: 0, raw: r.total }],
+      half: true,
+      effect: null,
+    });
   },
 
   /* Binding Chain: a bonus action and a Channel Divinity use; a Strength save or dragged 15 ft closer and restrained until the end of its next turn. */

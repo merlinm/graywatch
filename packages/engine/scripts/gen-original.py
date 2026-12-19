@@ -164,15 +164,15 @@ def G(**kw):
 # ---------------------------------------------------------------- barbarian (3, 6, 10)
 
 sub('barbarian', 'stormborn', 'Path of the Stormborn', 'Your fury is a thunderhead: blows that boom, a hide that shrugs off lightning.', {
-    '3': G(resist=['lightning', 'thunder'], features=[
-        feat('thunderhead', 'Thunderhead', 'Your melee weapon attacks crack like thunder: 1d4 extra thunder damage.', data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d4', 'type': 'thunder'})),
-        feat('storm-hide', 'Storm Hide', 'You have resistance to lightning and thunder damage.')]),
+    '3': G(features=[
+        feat('living-conductor', 'Living Conductor', 'While raging, the storm runs through you: you have resistance to lightning and thunder damage, and a creature within 5 ft of you that hits you with a melee attack takes lightning damage equal to your Rage damage bonus.', data={'livingConductor': True}),
+        feat('arc-strike', 'Arc Strike', 'Once on each turn while raging, when you hit with a melee weapon attack, lightning leaps from the target to the nearest other foe within 10 ft of it, dealing 1d6 lightning damage.', data={'arcStrike': '1d6'})]),
     '6': G(features=[
-        feat('gale-runner', 'Gale Runner', 'The wind is at your back: +10 ft speed while not in heavy armor.', data={'speedBonus': 10, 'speedWhen': 'not-heavy'}),
-        feat('thunderhead', 'Thunderhead', 'Your melee weapon attacks crack like thunder: 1d6 extra thunder damage.', data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d6', 'type': 'thunder'}))]),
+        feat('ride-the-lightning', 'Ride the Lightning', 'As a bonus action while raging, you flash up to 15 ft to an unoccupied space you can see, without provoking opportunity attacks. Each foe within 5 ft of where you land makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier) or takes 1d6 lightning damage, half on a success. 3 uses per long rest.', data={'rideLightning': True}, uses={'max': 3, 'per': 'long'})]),
     '10': G(features=[
-        feat('thunderhead', 'Thunderhead', 'Your melee weapon attacks crack like thunder: 1d8 extra thunder damage.', data=rider(kind='melee', needs=WEAPONS, extra={'dice': '1d8', 'type': 'thunder'})),
-        feat('lightning-rod', 'Lightning Rod', 'Once per short rest, when a creature within 5 ft hits you, your reaction calls down 2d8 lightning on it.', auto=False, uses={'max': 1, 'per': 'short'})]),
+        feat('arc-strike', 'Arc Strike', 'Once on each turn while raging, when you hit with a melee weapon attack, lightning leaps from the target to the nearest other foe within 10 ft of it, dealing 1d8 lightning damage.', data={'arcStrike': '1d8'}),
+        feat('ride-the-lightning', 'Ride the Lightning', 'As a bonus action while raging, you flash up to 15 ft to an unoccupied space you can see, without provoking opportunity attacks. Each foe within 5 ft of where you land makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier) or takes 1d6 lightning damage, half on a success. 4 uses per long rest.', data={'rideLightning': True}, uses={'max': 4, 'per': 'long'}),
+        feat('eye-of-the-storm', 'Eye of the Storm', 'Once on each of your turns while raging, you can call a bolt down on a creature you can see within 30 ft (no action needed). It makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier): 2d8 lightning damage on a failure, half on a success.', data={'eyeOfStorm': True})]),
 })
 sub('barbarian', 'siegebreaker', 'Path of the Siegebreaker', 'You fight with the long, heavy weapons that broke castle gates, and you do not fall easily.', {
     '3': G(features=[

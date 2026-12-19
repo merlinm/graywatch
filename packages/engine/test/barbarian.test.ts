@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { monster, monsterInit, type CharacterEvent, type CreatureTraits, type SceneLogEvent } from '../src';
 import { applyCharacter, replayScene } from '../src';
-import { ev, GM, player, Table, WIZARD } from './helpers';
+import { ev, GM, player, sq, Table, WIZARD } from './helpers';
 
 /* The barbarian's own (SRD): Rage, Reckless Attack, Relentless Rage, Feral Instinct, and the Berserker's Frenzy, Mindless Rage, Intimidating Presence. */
 
@@ -175,6 +175,75 @@ describe('the Berserker', () => {
     expect(t.c('g').conditions).not.toContain('frightened');
     t.do({ type: 'rage.end', creatureId: 'bar' }, [], bar);
     expect(t.c('bar').conditions).toContain('frightened');
+    replays(t);
+  });
+});
+
+describe('the Path of the Stormborn', () => {
+  it('Living Conductor: raging, it resists lightning and thunder, and a melee hit on it shocks the attacker for its rage bonus', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ livingConductor: true }));
+    t.monster(mob('goblin', 'g', 80), 3, 1);
+    t.start([20, 1]);
+    expect(t.c('bar').resist).not.toContain('lightning');
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.c('bar').resist).toEqual(expect.arrayContaining(['lightning', 'thunder']));
+    t.do({ type: 'turn.end', creatureId: 'bar' }, [], bar);
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'bar', attackId: t.c('g').attacks[0]!.id }, [18, 5]);
+    expect(t.c('g').hp).toBe(78);
+    replays(t);
+  });
+
+  it('Arc Strike: once a turn, a melee hit leaps on to the nearest other foe within 10 ft of the target', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ arcStrike: { dice: '1d6' } }));
+    t.monster(mob('goblin', 'g1', 80), 3, 1);
+    t.monster(mob('goblin', 'g2', 80), 5, 1);
+    t.monster(mob('goblin', 'g3', 80), 4, 1);
+    t.start([20, 3, 2, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    /* Longsword 4 + 3 + rage 2 on g1; the arc 5 on g3, the nearer. */
+    const r = t.do({ type: 'attack', attackerId: 'bar', targetId: 'g1', attackId: 'longsword' }, [15, 4, 5], bar);
+    expect(ev(r, 'arc.leapt')).toMatchObject({ fromId: 'g1', toId: 'g3' });
+    expect(t.c('g1').hp).toBe(71);
+    expect(t.c('g3').hp).toBe(75);
+    expect(t.c('g2').hp).toBe(80);
+    expect(t.c('bar').turn.usedOnce).toContain('arc-strike');
+    replays(t);
+  });
+
+  it('Ride the Lightning: raging, a bonus-action flash of 15 ft; foes beside the landing save or take 1d6 lightning', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ rideLightning: { uses: 3, dc: 12 } }));
+    t.monster(mob('goblin', 'g', 80), 6, 1);
+    t.start([20, 1]);
+    expect(t.refuse({ type: 'storm.ride', creatureId: 'bar', point: sq(5, 1) }, bar)).toBe('invalid');
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.refuse({ type: 'storm.ride', creatureId: 'bar', point: sq(5, 1) }, bar)).toBe('no_action');
+    roundTo(t, 'bar');
+    expect(t.refuse({ type: 'storm.ride', creatureId: 'bar', point: sq(9, 1) }, bar)).toBe('out_of_range');
+    /* The d6 4; the goblin's save 5 + 2 against DC 12. */
+    t.do({ type: 'storm.ride', creatureId: 'bar', point: sq(5, 1) }, [4, 5], bar);
+    expect(t.c('bar').pos).toEqual(sq(5, 1));
+    expect(t.c('g').hp).toBe(76);
+    expect(t.c('bar').usesSpent?.['ride-the-lightning']).toBe(1);
+    expect(t.c('bar').turn.bonusUsed).toBe(true);
+    replays(t);
+  });
+
+  it('Eye of the Storm: raging, once a turn and free, a bolt on a creature within 30 ft', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('bar', 2, 1, barbarian({ eyeOfStorm: { dc: 12 } }));
+    t.monster(mob('goblin', 'g', 80), 8, 1);
+    t.monster(mob('goblin', 'far', 80), 20, 1);
+    t.start([20, 2, 1]);
+    t.do({ type: 'rage', creatureId: 'bar' }, [], bar);
+    expect(t.refuse({ type: 'storm.bolt', creatureId: 'bar', targetId: 'far' }, bar)).toBe('out_of_range');
+    /* 2d8 of 3 and 4; the goblin's save 5 + 2 fails. */
+    t.do({ type: 'storm.bolt', creatureId: 'bar', targetId: 'g' }, [3, 4, 5], bar);
+    expect(t.c('g').hp).toBe(73);
+    expect(t.refuse({ type: 'storm.bolt', creatureId: 'bar', targetId: 'g' }, bar)).toBe('invalid');
+    expect(t.c('bar').turn).toMatchObject({ actionUsed: false });
     replays(t);
   });
 });

@@ -172,6 +172,11 @@ export interface FeatureData {
   bindingChain?: boolean;
   forswornStrength?: boolean;
   shackles?: boolean;
+  /** Stormborn: CreatureTraits.livingConductor, arcStrike (the dice), rideLightning and eyeOfStorm. */
+  livingConductor?: boolean;
+  arcStrike?: string;
+  rideLightning?: boolean;
+  eyeOfStorm?: boolean;
   /** Paladin auras (CreatureTraits.auras). */
   auraProtection?: boolean;
   auraCourage?: boolean;
@@ -2062,6 +2067,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'frenzy') traits.frenzy = true;
     if (f.id === 'mindless-rage') traits.mindlessRage = true;
     if (f.id === 'intimidating-presence') traits.intimidating = { dc: 8 + prof + mods.cha };
+    if (f.data?.livingConductor) traits.livingConductor = true;
+    if (f.data?.arcStrike) traits.arcStrike = { dice: f.data.arcStrike };
+    if (f.data?.rideLightning) traits.rideLightning = { uses: f.uses?.max ?? 3, dc: 8 + prof + mods.con };
+    if (f.data?.eyeOfStorm) traits.eyeOfStorm = { dc: 8 + prof + mods.con };
     /* The paladin's own: Divine Smite, Lay on Hands, Divine Sense, the auras, Devotion's Channel Divinity. */
     if (f.id === 'divine-smite') traits.divineSmite = true;
     if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };

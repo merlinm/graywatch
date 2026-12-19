@@ -217,6 +217,14 @@ export interface CreatureTraits {
   frenzy?: boolean;
   /** Mindless Rage (Berserker): raging, it can't be charmed or frightened, and such conditions on it wait out the rage. */
   mindlessRage?: boolean;
+  /** Living Conductor (Stormborn): raging, it resists lightning and thunder, and melee hits on it from within 5 ft cost the attacker its rage bonus in lightning. */
+  livingConductor?: boolean;
+  /** Arc Strike (Stormborn): once a turn, raging, a melee weapon hit leaps `dice` lightning to the nearest other foe within 10 ft of the target. */
+  arcStrike?: { dice: string };
+  /** Ride the Lightning (Stormborn): raging, a bonus action flash of 15 ft, `uses` a long rest; foes beside the landing make a Dex save against `dc`. */
+  rideLightning?: { uses: number; dc: number };
+  /** Eye of the Storm (Stormborn): raging, once on each of its turns, a bolt on a creature within 30 ft, a Dex save against `dc`. */
+  eyeOfStorm?: { dc: number };
   /** Intimidating Presence (Berserker): an action, a Wisdom save against `dc` or frightened until the end of its next turn. */
   intimidating?: { dc: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
@@ -1658,6 +1666,8 @@ export type SceneIntent =
   | { type: 'reckless'; creatureId: string }
   | { type: 'frenzy.strike'; attackerId: string; targetId: string; attackId: string }
   | { type: 'intimidate'; creatureId: string; targetId: string }
+  | { type: 'storm.ride'; creatureId: string; point: Cell }
+  | { type: 'storm.bolt'; creatureId: string; targetId: string }
   | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
   | { type: 'smite.ready'; creatureId: string; level: number | null }
@@ -2031,6 +2041,10 @@ export type SceneEvent =
   | { type: 'reckless.struck'; creatureId: string }
   | { type: 'frenzy.struck'; creatureId: string }
   | { type: 'intimidated'; creatureId: string; targetId: string }
+  /** Stormborn: lightning leaping on from a hit (once a turn), a flash across the field (a bonus action), a bolt called down (once a turn). */
+  | { type: 'arc.leapt'; creatureId: string; fromId: string; toId: string }
+  | { type: 'storm.ridden'; creatureId: string; cost: 'bonus' | 'none' }
+  | { type: 'storm.called'; creatureId: string; targetId: string }
   | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
   | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }

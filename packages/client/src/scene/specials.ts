@@ -264,6 +264,29 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: bonus,
       pick: { kind: 'target', intent: 'frenzy.strike', name: 'Frenzied strike', send: { type: 'frenzy.strike', attackerId: c.id, attackId: frenzyWith.id } },
     });
+  /* The Stormborn: a flash across the field, and a bolt called down, while raging. */
+  const ride = c.traits?.rideLightning;
+  if (ride) {
+    const left = ride.uses - (c.usesSpent?.['ride-the-lightning'] ?? 0);
+    out.push({
+      key: 'ride-lightning',
+      name: 'Ride the Lightning',
+      cost: 'bonus',
+      title: `Flash up to 15 ft to a space you can see, with no opportunity attacks (${left} left until a long rest); foes beside where you land make a DC ${ride.dc} Dexterity save or take 1d6 lightning, half on a success`,
+      why: bonus ?? (c.raging === undefined ? 'only while raging' : left < 1 ? 'none left until a long rest' : null),
+      pick: { kind: 'spot', name: 'Ride the Lightning', rangeFt: 15, send: { type: 'storm.ride', creatureId: c.id } },
+    });
+  }
+  const eye = c.traits?.eyeOfStorm;
+  if (eye && inCombat)
+    out.push({
+      key: 'eye-storm',
+      name: 'Eye of the Storm',
+      cost: 'free',
+      title: `Once a turn while raging: a bolt on a creature within 30 ft, a DC ${eye.dc} Dexterity save, 2d8 lightning or half on a success`,
+      why: offTurn ?? (c.raging === undefined ? 'only while raging' : (t.usedOnce ?? []).includes('eye-of-the-storm') ? 'once a turn' : null),
+      pick: { kind: 'target', intent: 'storm.bolt', name: 'Eye of the Storm', send: { type: 'storm.bolt', creatureId: c.id } },
+    });
   const dread = c.traits?.intimidating;
   if (dread && inCombat)
     out.push({

@@ -521,6 +521,18 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'reckless.struck':
     case 'frenzy.struck':
       break;
+    case 'arc.leapt':
+    case 'storm.called': {
+      const turn = s.combat?.turns[e.creatureId];
+      const key = e.type === 'arc.leapt' ? 'arc-strike' : 'eye-of-the-storm';
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), key];
+      break;
+    }
+    case 'storm.ridden': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
     case 'intimidated': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.actionUsed = true;
@@ -899,6 +911,8 @@ export function creatureOf(w: World, id: string): Creature | null {
   const rage = mods.find((m) => m.rage !== undefined)?.rage;
   const mindless = rage !== undefined && !!body.traits?.mindlessRage;
   if (aura.shackled && !resist.includes('necrotic')) resist = [...resist, 'necrotic'];
+  /* Living Conductor: raging, the storm runs through it. */
+  if (rage !== undefined && body.traits?.livingConductor) resist = [...new Set([...resist, 'lightning' as const, 'thunder' as const])];
   const traits =
     advSaves.length || resolve || advChecks.length
       ? {

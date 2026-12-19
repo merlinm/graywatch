@@ -29,6 +29,8 @@ export type Action =
     }
   /** A familiar or companion called: where it comes (`mode`: a companion's form). */
   | { kind: 'pet'; key: string; name: string; mode?: string }
+  /** A place to click within `rangeFt` (Ride the Lightning): `send` goes with the square clicked as its point. */
+  | { kind: 'spot'; name: string; rangeFt: number; send: object }
   /** A spell left on the map (Moonbeam, Call Lightning): where to move it, or where its bolt falls. */
   | { kind: 'zone'; zoneId: string }
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
@@ -41,7 +43,8 @@ export type Action =
    */
   | {
       kind: 'target';
-      intent: 'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike' | 'lay.hands' | 'chain.bind' | 'frenzy.strike' | 'intimidate';
+      intent:
+        'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike' | 'lay.hands' | 'chain.bind' | 'frenzy.strike' | 'intimidate' | 'storm.bolt';
       name: string;
       send?: object;
     };

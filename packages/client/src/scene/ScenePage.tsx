@@ -1260,7 +1260,9 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         ? { at: actor.pos, ft: 60 + actor.sizeFt / 2 }
         : action?.kind === 'pet' && actor
           ? { at: actor.pos, ft: 30 + actor.sizeFt / 2 }
-          : null;
+          : action?.kind === 'spot' && actor
+            ? { at: actor.pos, ft: action.rangeFt + actor.sizeFt / 2 }
+            : null;
 
   const preview = useMemo(() => {
     /* An area spell already clicked stays where it was put until clicked again. */
@@ -1520,6 +1522,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
       if (await submit({ type: 'zone.act', id: action.zoneId, point: p })) setAction(null);
     } else if (action.kind === 'summon') {
       if (await submit({ type: 'summon.act', summonId: action.summonId, point: snap(p, 5) })) setAction(null);
+    } else if (action.kind === 'spot') {
+      if (await submit({ ...action.send, point: snap(p, 5) } as SceneIntent)) setAction(null);
     } else if (action.kind === 'pet') {
       const intent = { type: 'pet.call' as const, creatureId: actor.id, key: action.key, point: snap(p, 5), ...(action.mode ? { mode: action.mode } : {}) };
       if (await submit(intent)) setAction(null);
@@ -2150,6 +2154,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (action.kind === 'dryad')
       return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
     if (action.kind === 'pet') return `${action.name}: click where it comes (within 30 ft).`;
+    if (action.kind === 'spot') return `${action.name}: click where you land (within ${action.rangeFt} ft).`;
     if (action.kind === 'target') return targetList.length ? `${action.name}: click a creature.` : `${action.name}: no creature to pick now.`;
     if (action.kind === 'summon') {
       const w = board.creatures[action.summonId];

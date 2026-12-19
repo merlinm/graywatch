@@ -7,29 +7,24 @@
       "levels": {
         "3": {
           "grants": {
-            "resist": ["lightning", "thunder"],
             "features": [
               {
-                "id": "thunderhead",
-                "name": "Thunderhead",
-                "summary": "Your melee weapon attacks crack like thunder: 1d4 extra thunder damage.",
+                "id": "living-conductor",
+                "name": "Living Conductor",
+                "summary": "While raging, the storm runs through you: you have resistance to lightning and thunder damage, and a creature within 5 ft of you that hits you with a melee attack takes lightning damage equal to your Rage damage bonus.",
                 "automated": true,
                 "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d4",
-                      "type": "thunder"
-                    }
-                  }
+                  "livingConductor": true
                 }
               },
               {
-                "id": "storm-hide",
-                "name": "Storm Hide",
-                "summary": "You have resistance to lightning and thunder damage.",
-                "automated": true
+                "id": "arc-strike",
+                "name": "Arc Strike",
+                "summary": "Once on each turn while raging, when you hit with a melee weapon attack, lightning leaps from the target to the nearest other foe within 10 ft of it, dealing 1d6 lightning damage.",
+                "automated": true,
+                "data": {
+                  "arcStrike": "1d6"
+                }
               }
             ]
           }
@@ -38,29 +33,16 @@
           "grants": {
             "features": [
               {
-                "id": "gale-runner",
-                "name": "Gale Runner",
-                "summary": "The wind is at your back: +10 ft speed while not in heavy armor.",
+                "id": "ride-the-lightning",
+                "name": "Ride the Lightning",
+                "summary": "As a bonus action while raging, you flash up to 15 ft to an unoccupied space you can see, without provoking opportunity attacks. Each foe within 5 ft of where you land makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier) or takes 1d6 lightning damage, half on a success. 3 uses per long rest.",
                 "automated": true,
+                "uses": {
+                  "max": 3,
+                  "per": "long"
+                },
                 "data": {
-                  "speedBonus": 10,
-                  "speedWhen": "not-heavy"
-                }
-              },
-              {
-                "id": "thunderhead",
-                "name": "Thunderhead",
-                "summary": "Your melee weapon attacks crack like thunder: 1d6 extra thunder damage.",
-                "automated": true,
-                "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d6",
-                      "type": "thunder"
-                    }
-                  }
+                  "rideLightning": true
                 }
               }
             ]
@@ -70,29 +52,34 @@
           "grants": {
             "features": [
               {
-                "id": "thunderhead",
-                "name": "Thunderhead",
-                "summary": "Your melee weapon attacks crack like thunder: 1d8 extra thunder damage.",
+                "id": "arc-strike",
+                "name": "Arc Strike",
+                "summary": "Once on each turn while raging, when you hit with a melee weapon attack, lightning leaps from the target to the nearest other foe within 10 ft of it, dealing 1d8 lightning damage.",
                 "automated": true,
                 "data": {
-                  "weapon": {
-                    "kind": "melee",
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d8",
-                      "type": "thunder"
-                    }
-                  }
+                  "arcStrike": "1d8"
                 }
               },
               {
-                "id": "lightning-rod",
-                "name": "Lightning Rod",
-                "summary": "Once per short rest, when a creature within 5 ft hits you, your reaction calls down 2d8 lightning on it.",
-                "automated": false,
+                "id": "ride-the-lightning",
+                "name": "Ride the Lightning",
+                "summary": "As a bonus action while raging, you flash up to 15 ft to an unoccupied space you can see, without provoking opportunity attacks. Each foe within 5 ft of where you land makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier) or takes 1d6 lightning damage, half on a success. 4 uses per long rest.",
+                "automated": true,
                 "uses": {
-                  "max": 1,
-                  "per": "short"
+                  "max": 4,
+                  "per": "long"
+                },
+                "data": {
+                  "rideLightning": true
+                }
+              },
+              {
+                "id": "eye-of-the-storm",
+                "name": "Eye of the Storm",
+                "summary": "Once on each of your turns while raging, you can call a bolt down on a creature you can see within 30 ft (no action needed). It makes a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier): 2d8 lightning damage on a failure, half on a success.",
+                "automated": true,
+                "data": {
+                  "eyeOfStorm": true
                 }
               }
             ]

@@ -895,6 +895,13 @@ const HOUSE_RULES: HelpGuide = {
             <i>Intimidating Presence</i> frightens until your next turn starts; use it again to keep it up.
           </li>
           <li>
+            <b>The Path of the Stormborn</b> (barbarian) is Graywatch's own, all lightning and all while raging. <i>Living Conductor</i>: you resist lightning
+            and thunder, and a creature within 5 ft that hits you in melee takes your Rage bonus in lightning. <i>Arc Strike</i>: once a turn, a melee weapon
+            hit leaps on to the nearest other foe within 10 ft of the target for 1d6 lightning (1d8 at 10th). At 6th, <i>Ride the Lightning</i>: a bonus action
+            flash of up to 15 ft with no opportunity attacks, and foes beside the landing make a Dexterity save or take 1d6 lightning. At 10th,{' '}
+            <i>Eye of the Storm</i>: once on each of your turns, free, a bolt on a creature within 30 ft (Dexterity save, 2d8 lightning, half on a success).
+          </li>
+          <li>
             <b>The Oath of the Radiant Star</b> (paladin, which replaces the Oath of the Lighthouse) is Graywatch's own. <i>Illuminated Bulwark</i>: while
             conscious you can't be pushed, pulled or knocked prone against your will. Channel Divinity gives <i>Nova</i> (an action: each foe within 10 ft makes
             a Constitution save, 2d8 + your paladin level radiant and blinded until the end of your next turn, half and not blinded on a success) and{' '}
