@@ -360,7 +360,7 @@
                 "id": "preserve-life",
                 "name": "Channel Divinity: Preserve Life",
                 "summary": "As an action, divide up to five times your cleric level in hit points among creatures within 30 ft, raising none above half its maximum. Not on undead or constructs.",
-                "automated": false
+                "automated": true
               }
             ]
           }
@@ -414,7 +414,7 @@
                 "id": "blessed-healer",
                 "name": "Blessed Healer",
                 "summary": "When a spell of 1st level or higher you cast restores hit points to another creature, you regain 2 + the spell's level.",
-                "automated": false
+                "automated": true
               }
             ]
           }

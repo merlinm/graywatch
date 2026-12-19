@@ -2475,6 +2475,8 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       if (f.id === 'aura-of-courage') a.courage = true;
       if (f.id === 'aura-of-devotion') a.devotion = true;
     }
+    if (f.id === 'preserve-life') traits.preserveLife = { pool: 5 * levelFor(f.id) };
+    if (f.id === 'blessed-healer') traits.blessedHealer = true;
     if (f.id === 'sacred-weapon') traits.sacredWeapon = { bonus: Math.max(1, mods.cha) };
     if (f.id === 'turn-the-unholy') traits.turning = { name: 'Turn the Unholy', types: ['fiend', 'undead'], destroyCr: null };
     if (f.id === 'channel-divinity' && !traits.turning) {

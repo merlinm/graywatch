@@ -894,6 +894,11 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
+            <b>The Life Domain</b> (cleric). <i>Preserve Life</i> is in the start menu: one click shares the pool among your side within 30 ft, the most hurt
+            (as a share of their maximum) first, a hit point at a time, none past half its maximum, never undead or constructs. <i>Blessed Healer</i> works by
+            itself: a healing spell with a slot that heals someone else heals you 2 + the slot level, once a spell.
+          </li>
+          <li>
             <b>The monk's ki</b> is a jade gem on the turn bar. After the Attack action the start menu offers a <i>Martial Arts strike</i> (one unarmed strike
             for the bonus action) and <i>Flurry of Blows</i> (1 ki and the bonus action, then two unarmed strikes, each picked in turn). <i>Patient Defense</i>{' '}
             (Dodge) and <i>Step of the Wind</i> (Dash or Disengage; no jumping) cost 1 ki and the bonus action. <i>Stunning Strike</i> is readied like Divine

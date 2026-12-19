@@ -292,6 +292,16 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'divine.sense', creatureId: c.id },
     });
   }
+  const preserve = c.traits?.preserveLife;
+  if (preserve)
+    out.push({
+      key: 'preserve-life',
+      name: 'Preserve Life',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): share ${preserve.pool} hit points among your side within 30 ft, the most hurt first, none past half its maximum (not undead or constructs)`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
+      intent: { type: 'preserve.life', creatureId: c.id },
+    });
   const sacred = c.traits?.sacredWeapon;
   if (sacred)
     out.push({

@@ -388,6 +388,10 @@ export interface CreatureTraits {
   divineSmite?: boolean;
   /** Lay on Hands: a pool of `pool` hit points a long rest (Vitals.usesSpent['lay-on-hands']). */
   layOnHands?: { pool: number };
+  /** Preserve Life (Life Domain): Channel Divinity, `pool` hit points shared among creatures within 30 ft, none above half its maximum. */
+  preserveLife?: { pool: number };
+  /** Blessed Healer (Life Domain): its healing spell of 1st level or higher on another heals it 2 + the spell's level. */
+  blessedHealer?: boolean;
   /** Divine Sense: `uses` a long rest (Vitals.usesSpent['divine-sense']). */
   divineSense?: { uses: number };
   /** A paladin's auras, while it is conscious, over friendly creatures within `rangeFt`: Protection (its Charisma modifier on saves), Courage, Devotion. */
@@ -2176,6 +2180,8 @@ export type SceneIntent =
   | { type: 'defend.shift'; creatureId: string; amount: number }
   /** A bonus-action weapon effect (Parry), made with this attack's weapon. */
   | { type: 'weapon.effect'; creatureId: string; attackId: string; effect: string }
+  /** Preserve Life: Channel Divinity, its pool shared among the wounded within 30 ft (`targetIds`: only these). */
+  | { type: 'preserve.life'; creatureId: string; targetIds?: string[] }
   /** Turn Undead / Turn the Unholy (CreatureTraits.turning). */
   | { type: 'turn.unholy'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }

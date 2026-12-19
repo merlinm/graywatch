@@ -267,6 +267,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
+  'preserve.life',
   'defend.shift',
   'turn.unholy',
   'familiar.strike',
@@ -337,6 +338,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
+  'preserve.life',
   'defend.shift',
   'turn.unholy',
   'pet.call',
@@ -5334,6 +5336,11 @@ function castSpell(c: Ctx, asked: CastPlan) {
           }
           for (const k of st.cures ?? []) if (view(c, id).conditions.includes(k)) live(c, id, { type: 'condition.removed', targetId: id, condition: k });
         }
+        /* Blessed Healer: healing another with a slot heals the caster too, once a spell. */
+        if (slot > 0 && caster.traits?.blessedHealer && unique.some((id) => id !== caster.id)) {
+          const me = view(c, caster.id);
+          if (isAlive(me) && !me.death.dead) heal(c, me, 2 + slot);
+        }
         break;
       case 'tempHp': {
         /* Temporary hit points do not add up: the caster keeps the larger. */
@@ -7699,6 +7706,39 @@ const HANDLERS: Handlers = {
         sensed[x.creatureType as keyof typeof sensed] += 1;
     live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'divine-sense', used: spent + 1, reason: 'Divine Sense' });
     scene(c, { type: 'divine.sensed', creatureId: who.id, sensed });
+  },
+
+  /* Preserve Life: the most hurt first, a hit point at a time, none past half its maximum; never undead or constructs. */
+  'preserve.life'(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const pl = who.traits?.preserveLife ?? fail('invalid', `${who.name} has no Preserve Life`);
+    const only = Array.isArray(i.targetIds) ? new Set(i.targetIds.map(String)) : null;
+    const b = board(c);
+    const hurt = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature =>
+          !!x &&
+          (only ? only.has(x.id) : !isHostile(who, x) && x.side !== 'neutral') &&
+          !x.death.dead &&
+          x.creatureType !== 'undead' &&
+          x.creatureType !== 'construct' &&
+          x.hp < Math.floor(x.maxHp / 2) &&
+          (x.id === who.id || withinFt(who, x, 30)),
+      );
+    if (!hurt.length) fail('invalid', 'no one within 30 ft is below half their hit points');
+    const spent = divinitySpent(who);
+    const got: Record<string, number> = {};
+    for (let left = pl.pool; left > 0; left--) {
+      const next = hurt
+        .filter((x) => x.hp + (got[x.id] ?? 0) < Math.floor(x.maxHp / 2))
+        .sort((a, z) => (a.hp + (got[a.id] ?? 0)) / a.maxHp - (z.hp + (got[z.id] ?? 0)) / z.maxHp)[0];
+      if (!next) break;
+      got[next.id] = (got[next.id] ?? 0) + 1;
+    }
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Preserve Life' });
+    scene(c, { type: 'divinity.channeled', creatureId: who.id, name: 'Preserve Life' });
+    for (const x of hurt) if (got[x.id]) heal(c, view(c, x.id), got[x.id]!);
   },
 
   'sacred.weapon'(c, i) {
