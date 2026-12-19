@@ -207,19 +207,12 @@ export function StartMenu({
     engineOff
       ? []
       : weaponEffectsOf(a.source)
-          .filter((fx) => fx.cost === cost)
+          .filter((fx) => fx.cost === cost && (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) < 1)
           .map((fx) => {
-            const spent = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
             const made = fxAttack(fx, a, c.abilities);
             const bonusWhy = !inCombat ? 'in a fight' : !isTurn ? 'on its turn' : t.bonusUsed ? 'Bonus action used' : null;
-            const why = spent
-              ? 'used: it comes back after a short rest'
-              : a.notProficient
-                ? `not proficient with a ${a.name}`
-                : fx.cost === 'bonus'
-                  ? bonusWhy
-                  : attackGone(a);
-            const use = spent ? 'used' : 'once a short rest';
+            const why = a.notProficient ? `not proficient with a ${a.name}` : fx.cost === 'bonus' ? bonusWhy : attackGone(a);
+            const use = 'once a short rest';
             if (fxInstant(fx))
               return {
                 key: `${a.id}:${fx.id}`,

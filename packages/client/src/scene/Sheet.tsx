@@ -816,7 +816,7 @@ export function Sheet({
              * the attack (picked, then its target clicked, or dragged to); with it off, rolls to the log of to hit, damage and a critical.
              */
             return (
-              <li key={a.id}>
+              <li key={a.id} className="atk-li">
                 <div className={`row atk-card ${picked ? 'on' : ''} ${gone ? 'spent' : ''}`}>
                   <span className="row-name">
                     {a.name}
@@ -872,14 +872,13 @@ export function Sheet({
                     )}
                   </span>
                 </div>
-                {/* Its weapon effects (Overdraw): each one attack of the Attack action, once between short rests. */}
+                {/* Its weapon effects (Overdraw), stacked under it: once between short rests, gone from the list once used. */}
                 {!engineOff &&
-                  weaponEffectsOf(a.source).map((fx) => {
-                    const used = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
-                    const bonus = fx.cost === 'bonus';
-                    const why = used
-                      ? 'used: it comes back after a short rest'
-                      : a.notProficient
+                  weaponEffectsOf(a.source)
+                    .filter((fx) => (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) < 1)
+                    .map((fx) => {
+                      const bonus = fx.cost === 'bonus';
+                      const why = a.notProficient
                         ? `not proficient with a ${a.name}`
                         : bonus
                           ? !inCombat
@@ -890,44 +889,41 @@ export function Sheet({
                                 ? 'Bonus action used'
                                 : null
                           : gone;
-                    const instant = fxInstant(fx);
-                    const fxOn = !instant && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
-                    const made = fxAttack(fx, a, c.abilities);
-                    return (
-                      <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
-                        <span className="row-name">
-                          {fx.name}
-                          <span className={`fx-use ${used ? 'used' : ''}`} aria-label={used ? 'used' : 'ready'} />
-                        </span>
-                        <span className="atk-acts" role="group" aria-label={`${fx.name} with ${a.name}`}>
-                          <button
-                            className={fxOn ? 'on' : ''}
-                            disabled={!canAct || !!why}
-                            aria-pressed={fxOn}
-                            aria-label={`${fx.name} with ${a.name}`}
-                            title={why ? `${fx.name}: ${why}` : instant ? fx.summary : `${fx.summary} Then click the target.`}
-                            onClick={() =>
-                              instant
-                                ? void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id })
-                                : pick({ kind: 'attack', attackId: a.id, effect: fx.id })
-                            }
-                          >
-                            {instant ? fx.ac ? `+${fx.ac}` : '✦' : <AtkIcon d={ATK_ICONS.hit} />}
-                          </button>
-                        </span>
-                        <span className="row-sub">
-                          {instant ? (
-                            <>{fxLine(fx)} · bonus action · once a short rest</>
-                          ) : (
-                            <>
-                              <b>{fmt(made.toHit)}</b> to hit · {damage(made)}
-                              {bonus ? ' · bonus action' : ''} · once a short rest
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      const instant = fxInstant(fx);
+                      const fxOn = !instant && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
+                      const made = fxAttack(fx, a, c.abilities);
+                      return (
+                        <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
+                          <span className="row-name">{fx.name}</span>
+                          <span className="atk-acts" role="group" aria-label={`${fx.name} with ${a.name}`}>
+                            <button
+                              className={fxOn ? 'on' : ''}
+                              disabled={!canAct || !!why}
+                              aria-pressed={fxOn}
+                              aria-label={`${fx.name} with ${a.name}`}
+                              title={why ? `${fx.name}: ${why}` : instant ? fx.summary : `${fx.summary} Then click the target.`}
+                              onClick={() =>
+                                instant
+                                  ? void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id })
+                                  : pick({ kind: 'attack', attackId: a.id, effect: fx.id })
+                              }
+                            >
+                              {instant ? fx.ac ? `+${fx.ac}` : '✦' : <AtkIcon d={ATK_ICONS.hit} />}
+                            </button>
+                          </span>
+                          <span className="row-sub">
+                            {instant ? (
+                              <>{fxLine(fx)} · bonus action · once a short rest</>
+                            ) : (
+                              <>
+                                <b>{fmt(made.toHit)}</b> to hit · {damage(made)}
+                                {bonus ? ' · bonus action' : ''} · once a short rest
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
               </li>
             );
           })}

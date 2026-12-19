@@ -6680,18 +6680,10 @@ textarea:focus {
 .atk-fx.spent {
   opacity: 0.6;
 }
-.fx-use {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: #c9a24a;
-  border: 1px solid #6b5326;
-  vertical-align: middle;
-}
-.fx-use.used {
-  background: transparent;
+/* A weapon with its effects: the effects stacked under the attack, not beside it. */
+.rows li.atk-li {
+  flex-direction: column;
+  align-items: stretch;
 }
 .atk-acts {
   grid-column: 2;

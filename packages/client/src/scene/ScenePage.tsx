@@ -1821,12 +1821,18 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const pickedRanged = action?.kind === 'attack' && actor?.id === a.id && a.attacks.some((x) => x.id === action.attackId && x.kind === 'ranged');
     if (shoot && (d || pickedRanged)) return shotAt(a, t);
     const base = d?.world ?? world;
-    const atk = d
-      ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed' && !x.bonusAction) ?? d.attacks.find((x) => x.kind === 'melee' && !x.bonusAction))
-      : meleeOf(a);
+    /* A melee attack picked on the sheet (with its weapon effect, Measured Strike): that one, not the weapon's plain swing. */
+    const pickedMelee =
+      !d && action?.kind === 'attack' && actor?.id === a.id ? a.attacks.find((x) => x.id === action.attackId && x.kind === 'melee') : undefined;
+    const effect = pickedMelee && action?.kind === 'attack' ? action.effect : undefined;
+    const atk =
+      pickedMelee ??
+      (d
+        ? (d.attacks.find((x) => x.kind === 'melee' && x.id !== 'unarmed' && !x.bonusAction) ?? d.attacks.find((x) => x.kind === 'melee' && !x.bonusAction))
+        : meleeOf(a));
     if (!atk) return null;
     const ctx = { actor: me_, rng: seededRng(1), now: Date.now() };
-    const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id };
+    const attack: SceneIntent = { type: 'attack', attackerId: a.id, targetId: t.id, attackId: atk.id, ...(effect ? { effect } : {}) };
     /* Not now at all (out of combat, not its turn, the engine off, something waiting): no strike offered. */
     const first = decideScene(base, attack, ctx);
     const NOW_NOT = [
@@ -1898,6 +1904,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           costFt,
           attackId: atk.id,
           attackName: atk.name,
+          ...(effect ? { effect } : {}),
           canAttack: true,
           reason: null,
           edge: edgeOf(after, attack),
@@ -1910,6 +1917,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
           costFt,
           attackId: atk.id,
           attackName: atk.name,
+          ...(effect ? { effect } : {}),
           canAttack: false,
           reason: tried.ok ? null : tried.error.message,
           ...(d ? { draw: d.draw } : {}),
