@@ -437,6 +437,15 @@ export function Sheet({
           },
         ]
       : []),
+    ...(c.traits?.guidingStar
+      ? [
+          {
+            kind: 'guiding-star' as const,
+            name: 'Guiding Star',
+            title: `When an ally within 30 ft misses an attack that +${c.traits.guidingStar.bonus} would turn into a hit, the attack hits and deals ${c.traits.guidingStar.dice} more radiant, for your reaction and a Channel Divinity use`,
+          },
+        ]
+      : []),
   ];
   const shown = (s: { id: string; name: string; level: number; castingTime: string }) =>
     castableLevel(s.level, s.id) && (!cantCast(s) || !!economyGone(s.castingTime)) && !reactionSpells.some((r) => r.id === s.id);

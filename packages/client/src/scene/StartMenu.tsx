@@ -230,6 +230,7 @@ export function StartMenu({
           ...(c.traits?.cuttingWords ? [{ kind: 'cutting-words', name: 'Cutting Words' }] : []),
           ...(c.traits?.dances ? [{ kind: 'riposte', name: 'Riposte' }] : []),
           ...(c.traits?.bearWounds ? [{ kind: 'bear-wounds', name: 'Bear Their Wounds' }] : []),
+          ...(c.traits?.guidingStar ? [{ kind: 'guiding-star', name: 'Guiding Star' }] : []),
         ]
   ).map((r): Tile => ({
     key: r.kind,
@@ -238,7 +239,7 @@ export function StartMenu({
     why: t.reactionUsed ? 'Reaction used' : null,
     go: () => {},
     /* What it does, as the sheet tells it. */
-    title: (character?.sheet?.features ?? []).find((f) => f.name === r.name)?.summary ?? r.name,
+    title: (character?.sheet?.features ?? []).find((f) => f.name === r.name || f.name.endsWith(`: ${r.name}`))?.summary ?? r.name,
   }));
 
   /* Spells by level: a tile a level (its slots left), its spells in a submenu. */

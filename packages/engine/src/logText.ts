@@ -188,7 +188,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
       const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
       const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.partnered ? ` + ${p.partnered.roll} (Pas de Deux)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.partnered ? ` + ${p.partnered.roll} (Pas de Deux)` : ''}${p.guided ? ` + ${p.guided.bonus} (${name(p.guided.creatureId)}'s Guiding Star)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map(titled).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.luck ? ` + ${p.luck.roll} (${p.luck.name})` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}`}`;
@@ -299,6 +299,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} discharges the staff: ${p.charge}d6 ${p.damageType}`;
     case 'offering.given':
       return `${name(p.creatureId)} opens their wounds as an offering (${p.amount} piercing)${p.healed.length ? `: ${p.healed.map(name).join(', ')} regain${p.healed.length === 1 ? 's' : ''} ${p.amount} hit points` : ''}`;
+    case 'nova.burst':
+      return `${name(p.creatureId)} flares into a nova${p.foes.length ? `: ${p.foes.map(name).join(', ')} must save` : ''}`;
     case 'wounds.borne':
       return `${name(p.creatureId)} bears ${name(p.forId)}'s wounds (Bear Their Wounds)`;
     case 'rewound':

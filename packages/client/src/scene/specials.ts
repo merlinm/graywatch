@@ -117,6 +117,17 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
       intent: { type: 'timeflux', creatureId: c.id },
     });
+  /* Oath of the Radiant Star: starlight bursts over the foes within 10 ft. */
+  const nova = c.traits?.nova;
+  if (nova && inCombat)
+    out.push({
+      key: 'nova',
+      name: 'Nova',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): each foe within 10 ft makes a Constitution save, 2d8 + ${nova.bonus} radiant and blinded until the end of your next turn, half and not blinded on a success`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : null),
+      intent: { type: 'nova', creatureId: c.id },
+    });
   /* Oath of Thorns: bleed your paladin level, capped to leave you standing, as healing for every ally within 30 ft. */
   const offering = c.traits?.offering;
   if (offering && inCombat) {

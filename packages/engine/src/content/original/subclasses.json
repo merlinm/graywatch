@@ -1496,55 +1496,53 @@
   ],
   "srd51:class:paladin": [
     {
-      "id": "lighthouse",
-      "label": "Oath of the Lighthouse",
-      "summary": "You swear to be the light that brings the lost home, on sea or in darkness.",
+      "id": "radiant-star",
+      "label": "Oath of the Radiant Star",
+      "summary": "You swear to burn so the lost can find their way: a fixed star that holds its place while anyone still needs its light.",
       "levels": {
         "3": {
           "grants": {
             "spells": ["srd51:spell:guiding-bolt", "original:spell:falling-star"],
             "features": [
               {
-                "id": "keepers-watch",
-                "name": "Keeper's Watch",
-                "summary": "Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Stars prepared.",
+                "id": "illuminated-bulwark",
+                "name": "Illuminated Bulwark",
+                "summary": "Starlight braces you like a wall. While you are conscious, nothing can push or pull you or knock you prone against your will. You always have Guiding Bolt and Falling Star prepared.",
                 "automated": true,
-                "data": {
-                  "initiative": "wis"
-                }
+                "data": { "illuminatedBulwark": true }
               },
               {
-                "id": "cd-beacon",
-                "name": "Channel Divinity: Beacon",
-                "summary": "As an action, shed bright light 30 ft for a minute; hostile creatures in it can't become hidden.",
-                "automated": false
+                "id": "cd-nova",
+                "name": "Channel Divinity: Nova",
+                "summary": "As an action, starlight bursts from you. Each foe within 10 ft makes a Constitution save against your spell save DC: on a failure it takes 2d8 + your paladin level radiant damage and is blinded until the end of your next turn; on a success, half damage and not blinded.",
+                "automated": true,
+                "data": { "nova": true }
+              },
+              {
+                "id": "cd-guiding-star",
+                "name": "Channel Divinity: Guiding Star",
+                "summary": "When an ally within 30 ft misses an attack and your Charisma modifier plus proficiency bonus would turn the miss into a hit, you may use your reaction to add it: the attack hits and deals an extra 1d8 radiant damage.",
+                "automated": true,
+                "data": { "guidingStar": true }
               }
             ]
           }
         },
-        "5": {
-          "grants": {
-            "spells": ["original:spell:beacon-flare", "srd51:spell:see-invisibility"]
-          }
-        },
+        "5": { "grants": { "spells": ["original:spell:starward-blessing", "srd51:spell:see-invisibility"] } },
         "7": {
           "grants": {
-            "resist": ["radiant", "necrotic"],
             "features": [
               {
-                "id": "unwavering-light",
-                "name": "Unwavering Light",
-                "summary": "You resist radiant and necrotic damage.",
-                "automated": true
+                "id": "aura-of-gravity",
+                "name": "Aura of Gravity",
+                "summary": "Everything is drawn toward you. While you are conscious, a foe that starts its turn within 10 ft of you has its speed halved until the end of that turn. At 18th level the aura reaches 30 ft.",
+                "automated": true,
+                "data": { "gravity": true }
               }
             ]
           }
         },
-        "9": {
-          "grants": {
-            "spells": ["srd51:spell:daylight", "original:spell:pearl-tide"]
-          }
-        }
+        "9": { "grants": { "spells": ["srd51:spell:daylight", "srd51:spell:dispel-magic"] } }
       }
     },
     {

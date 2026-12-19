@@ -201,6 +201,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'glass.step',
   'shadows.merge',
   'offering.give',
+  'nova',
   'familiar.strike',
   'mask.don',
   'verse.sing',
@@ -234,6 +235,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'glass.step',
   'shadows.merge',
   'offering.give',
+  'nova',
   'pet.call',
   'pet.dismiss',
   'familiar.strike',
@@ -498,6 +500,9 @@ const fighting = (c: Ctx, id: string) => c.w.scene.mode === 'combat' && view(c, 
 function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: string | null) {
   if (target.conditionImmune.includes(condition)) return;
   if (condition === 'prone' && !fighting(c, target.id)) return;
+  /* Illuminated Bulwark: no one else knocks a conscious Radiant Star paladin down. */
+  if (condition === 'prone' && target.traits?.illuminatedBulwark && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious'))
+    return;
   if (!view(c, target.id).conditions.includes(condition)) live(c, target.id, { type: 'condition.added', targetId: target.id, condition, sourceId });
   /* Incapacitated creatures can't concentrate. */
   if (INCAPACITATING.includes(condition) && view(c, target.id).concentratingOn) endConcentration(c, target.id, `${target.name} is ${condition}`, true);
@@ -987,6 +992,28 @@ function cuttingWords(c: Ctx, attacker: Creature, t: Creature, over: number): Cr
     );
 }
 
+/**
+ * A Radiant Star paladin whose Guiding Star could turn this miss (short by
+ * `short`) into a hit: an ally of the attacker within 30 ft of it, hostile to
+ * the target, its reaction ready and a Channel Divinity use left.
+ */
+function guidingStar(c: Ctx, attacker: Creature, t: Creature, short: number): Creature | undefined {
+  const b = board(c);
+  return c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .find(
+      (g): g is Creature =>
+        !!g?.traits?.guidingStar &&
+        g.id !== attacker.id &&
+        !isHostile(g, attacker) &&
+        isHostile(g, t) &&
+        withinFt(g, attacker, 30) &&
+        g.traits.guidingStar.bonus >= short &&
+        (g.usesSpent?.['channel-divinity'] ?? 0) < (g.divinityMax ?? 0) &&
+        autoReady(c, g, 'guiding-star'),
+    );
+}
+
 function rollBonusDice(c: Ctx, dice: { effectId: string; dice: string }[]): BonusDie[] {
   return dice.map((d) => {
     const r = rollDice(d.dice, c.rng);
@@ -1412,6 +1439,22 @@ function attackToHit(
     total += inspired.roll;
     if (total >= targetAc) outcome = 'hit';
   }
+  /* Guiding Star: a paladin's reaction and Channel Divinity add its bonus to an ally's miss (not a natural 1) that it turns into a hit. */
+  const star = outcome === 'miss' && roll.natural !== 1 && !ruled && !mirror?.struck ? guidingStar(c, attacker, t, targetAc - total) : undefined;
+  let guided: { creatureId: string; bonus: number } | undefined;
+  if (star) {
+    guided = { creatureId: star.id, bonus: star.traits!.guidingStar!.bonus };
+    scene(c, { type: 'reaction.used', creatureId: star.id, name: 'Guiding Star', forId: attacker.id });
+    live(c, star.id, {
+      type: 'uses.spent',
+      targetId: star.id,
+      featureId: 'channel-divinity',
+      used: (star.usesSpent?.['channel-divinity'] ?? 0) + 1,
+      reason: 'Guiding Star',
+    });
+    total += guided.bonus;
+    outcome = 'hit';
+  }
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
   /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
   const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
@@ -1443,6 +1486,7 @@ function attackToHit(
     ...(cut ? { cut } : {}),
     ...(inspired ? { inspired } : {}),
     ...(partnered ? { partnered } : {}),
+    ...(guided ? { guided } : {}),
   });
   if (muse) loseEffect(c, attackerId, muse.id, INSPIRATION_SPENT);
   if (partner) loseEffect(c, attackerId, partner.id, INSPIRATION_SPENT);
@@ -1481,6 +1525,7 @@ function attackToHit(
       crit: outcome === 'crit',
       ...(spellId ? { spellId } : {}),
       ...(partnered ? { bonusDamage: partnered.roll } : {}),
+      ...(star ? { extraDice: [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] } : {}),
     },
   };
 }
@@ -1519,6 +1564,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     /* Eldritch Curse: the caster's spell hits deal more force. */
     ...(spellId && curseOn(c, attackerId) ? [{ dice: '0', bonus: curseOn(c, attackerId), type: 'force' as const }] : []),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
+    /* Guiding Star's light on the hit it made. */
+    ...(carry.extraDice ?? []).map((d) => ({ dice: d.dice, bonus: 0, type: d.type })),
     /* Verse of Valor: 1d4 more thunder on a weapon hit. */
     ...(!spellId && attacker.verses?.includes('valor') ? [{ dice: '1d4', bonus: 0, type: 'thunder' as const }] : []),
     /* Enlarged: 1d4 more on a weapon hit. */
@@ -1685,6 +1732,37 @@ export function vigilOver(b: Board, who: Creature): boolean {
   return !!vigilKeeper(b, who, false);
 }
 
+/** Aura of Gravity: a foe starting its turn near a Radiant Star paladin is slowed to half speed for that turn. */
+function gravityAtTurnStart(c: Ctx, id: string) {
+  const who = creatureOf(c.w, id);
+  if (!who || !isAlive(who) || who.death.dead || who.effects.some((fx) => fx.spellId === 'aura-of-gravity')) return;
+  const b = board(c);
+  const star = Object.values(b.creatures).find(
+    (g) =>
+      !!g.traits?.gravity &&
+      g.hp > 0 &&
+      !g.death.dead &&
+      !g.conditions.includes('unconscious') &&
+      isHostile(g, who) &&
+      withinFt(g, who, g.traits.gravity.rangeFt),
+  );
+  if (!star) return;
+  gainEffect(c, id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-gravity`,
+    spellId: 'aura-of-gravity',
+    name: 'Aura of Gravity',
+    caster: refOf(c, star.id),
+    concentration: false,
+    conditions: [],
+    mods: { speedTimes: 0.5 },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: null,
+    tickOn: null,
+    untilTurnEnd: turnMark(c) - 1,
+  });
+}
+
 /** Aura of Vigil: a foe starting its turn beside a keeper of the vigil is pricked. */
 function vigilAtTurnStart(c: Ctx, id: string) {
   const who = creatureOf(c.w, id);
@@ -1776,6 +1854,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     songsAtTurnStart(c, id);
     weaveAtTurnStart(c, id);
     vigilAtTurnStart(c, id);
+    gravityAtTurnStart(c, id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       i += 1;
@@ -5031,6 +5110,47 @@ const HANDLERS: Handlers = {
   },
 
   /* Offering of Blood: an action and a Channel Divinity use; the paladin bleeds its level, its allies within 30 ft regain as much. */
+  nova(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const nova = who.traits?.nova ?? fail('invalid', `${who.name} has no Nova`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const spent = who.usesSpent?.['channel-divinity'] ?? 0;
+    if (spent >= (who.divinityMax ?? 0)) fail('invalid', `${who.name} has no Channel Divinity left until a rest`);
+    const b = board(c);
+    const foes = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && isHostile(x, who) && isAlive(x) && !x.death.dead && !x.ethereal && withinFt(who, x, 10));
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Nova' });
+    scene(c, { type: 'nova.burst', creatureId: who.id, foes: foes.map((x) => x.id) });
+    if (!foes.length) return;
+    const r = rollDice('2d8', c.rng);
+    const damage: RolledDamage[] = [{ type: 'radiant', dice: '2d8', rolls: keptRolls(r), bonus: nova.bonus, raw: r.total + nova.bonus }];
+    const dc = who.spellcasting?.saveDc ?? 8 + who.profBonus + abilityMod(who.abilities.cha);
+    for (const x of foes) {
+      const blind: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-nova-${x.id}`,
+        spellId: 'nova',
+        name: 'Nova',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: ['blinded'],
+        mods: {},
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: c.w.scene.clock + 6,
+        tickOn: who.id,
+      };
+      requestSave(c, x, 'con', dc, 'Nova', who.id, { op: 'spell', damage, half: true, effect: blind });
+    }
+  },
+
   'offering.give'(c, i) {
     const seen = view(c, i.creatureId);
     const inFight = c.w.scene.mode === 'combat' && seen.inCombat;

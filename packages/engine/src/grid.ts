@@ -708,7 +708,9 @@ export function pushTo(board: Board, c: Creature, from: Cell, ft: number): { to:
   const dx = c.pos.x - from.x;
   const dy = c.pos.y - from.y;
   const len = Math.hypot(dx, dy);
-  if (!len || ft <= 0) return { to: { ...c.pos }, ft: 0, stoppedBy: null };
+  /* Illuminated Bulwark: a conscious Radiant Star paladin holds its place. */
+  const fixed = !!c.traits?.illuminatedBulwark && c.hp > 0 && !c.conditions.includes('unconscious');
+  if (!len || ft <= 0 || fixed) return { to: { ...c.pos }, ft: 0, stoppedBy: null };
   let at = c.pos;
   let stoppedBy: string | null = null;
   for (let k = 1; k <= ft; k++) {

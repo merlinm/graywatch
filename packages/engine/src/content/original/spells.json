@@ -254,7 +254,7 @@
         "effect": { "conditions": ["blinded"] }
       }
     ],
-    "summary": "A lighthouse blaze bursts in a 10-ft-radius sphere: Constitution save, 3d8 radiant and blinded until the end of your next turn, half damage and not blinded on a success. 1d8 more per slot level.",
+    "summary": "A signal blaze bursts in a 10-ft-radius sphere: Constitution save, 3d8 radiant and blinded until the end of your next turn, half damage and not blinded on a success. 1d8 more per slot level.",
     "classes": []
   },
   {

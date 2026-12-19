@@ -532,6 +532,17 @@ describe("Graywatch's own subclasses", () => {
     const thorns7 = autoBuild(C('paladin'), 7, 'thorns').sheet;
     expect(thorns7.traits).toMatchObject({ scourgedZeal: '1d6', offering: { amount: 7 }, bearWounds: true, vigil: { amount: thorns7.mods.cha } });
     expect(autoBuild(C('paladin'), 6, 'thorns').sheet.traits?.vigil).toBeUndefined();
+    /* The Oath of the Radiant Star: Nova grows with the paladin's level, Guiding Star is Cha + proficiency. */
+    const star7 = autoBuild(C('paladin'), 7, 'radiant-star').sheet;
+    expect(star7.traits).toMatchObject({
+      illuminatedBulwark: true,
+      nova: { bonus: 7 },
+      guidingStar: { bonus: Math.max(1, star7.mods.cha) + 3, dice: '1d8' },
+      gravity: { rangeFt: 10 },
+    });
+    expect(autoBuild(C('paladin'), 9, 'radiant-star').sheet.casting!.always).toEqual(
+      expect.arrayContaining(['srd51:spell:daylight', 'srd51:spell:dispel-magic']),
+    );
     /* A Bone Orchard warlock may learn Inflict Wounds, which no other warlock can. */
     const orchard = autoBuild(C('warlock'), 5, 'bone-orchard');
     expect(orchard.choices.find((c) => c.id === 'class@5/spells')!.options.map((o) => o.id)).toContain('srd51:spell:inflict-wounds');

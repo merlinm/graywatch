@@ -163,6 +163,11 @@ export interface FeatureData {
   offering?: boolean;
   bearWounds?: boolean;
   vigil?: boolean;
+  /** Oath of the Radiant Star: CreatureTraits.illuminatedBulwark, nova, guidingStar and gravity. */
+  illuminatedBulwark?: boolean;
+  nova?: boolean;
+  guidingStar?: boolean;
+  gravity?: boolean;
   /** Borrowed Moment: an Action Surge whose debt halves its speed until the end of its next turn (CreatureTraits.actionSurge). */
   borrowedMoment?: boolean;
   /** CreatureTraits.rewind (its uses are the feature's). */
@@ -2031,6 +2036,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.offering) traits.offering = { amount: levelFor(f.id) };
     if (f.data?.bearWounds) traits.bearWounds = true;
     if (f.data?.vigil) traits.vigil = { amount: Math.max(1, mods.cha) };
+    if (f.data?.illuminatedBulwark) traits.illuminatedBulwark = true;
+    if (f.data?.nova) traits.nova = { bonus: levelFor(f.id) };
+    if (f.data?.guidingStar) traits.guidingStar = { bonus: Math.max(1, mods.cha) + prof, dice: '1d8' };
+    if (f.data?.gravity) traits.gravity = { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 };
     if (f.data?.fireHunger) traits.fireHunger = { amount: Math.max(1, mods.cha), source: f.name };
     if (f.data?.retaliate) traits.retaliate = { type: f.data.retaliate.type, amount: Math.max(1, mods[f.data.retaliate.ability]), source: f.name };
     if (f.id === 'second-wind') traits.secondWind = { uses: f.uses?.max ?? 1, level: levelFor(f.id) };

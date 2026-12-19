@@ -878,6 +878,14 @@ const HOUSE_RULES: HelpGuide = {
             scorch melee attackers.
           </li>
           <li>
+            <b>The Oath of the Radiant Star</b> (paladin, which replaces the Oath of the Lighthouse) is Graywatch's own. <i>Illuminated Bulwark</i>: while
+            conscious you can't be pushed, pulled or knocked prone against your will. Channel Divinity gives <i>Nova</i> (an action: each foe within 10 ft makes
+            a Constitution save, 2d8 + your paladin level radiant and blinded until the end of your next turn, half and not blinded on a success) and{' '}
+            <i>Guiding Star</i> (an automatic reaction, switchable under Reactions: when an ally within 30 ft misses an attack that your Charisma modifier plus
+            proficiency bonus would turn into a hit, it hits and deals 1d8 more radiant). At 7th level the <i>Aura of Gravity</i> halves the speed of foes that
+            start their turn within 10 ft of you (30 ft at 18th).
+          </li>
+          <li>
             <b>The Oath of Thorns</b> (paladin) is Graywatch's own. <i>Scourged Zeal</i>: once you're hurt, your melee weapon hits deal 1d6 more piercing until
             the end of your next turn. Channel Divinity gives <i>Offering of Blood</i> (an action: you take your paladin level in piercing damage, never below 1
             hit point, and every ally within 30 ft regains that much) and <i>Bear Their Wounds</i> (an automatic reaction, switchable under Reactions: when an

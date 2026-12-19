@@ -191,6 +191,14 @@ export interface CreatureTraits {
   bearWounds?: boolean;
   /** Aura of Vigil: foes starting their turn within 10 ft take `amount` piercing; it and its allies there have advantage on death saves. */
   vigil?: { amount: number };
+  /** Illuminated Bulwark: while conscious, it can't be pushed or knocked prone against its will. */
+  illuminatedBulwark?: boolean;
+  /** Nova: as an action and a Channel Divinity use, foes within 10 ft make a Con save: 2d8 + `bonus` (its paladin level) radiant and blinded, half and not blinded on a success. */
+  nova?: { bonus: number };
+  /** Guiding Star: its reaction and a Channel Divinity use add `bonus` to an ally's missed attack within 30 ft when that makes it hit; the hit deals `dice` more radiant. */
+  guidingStar?: { bonus: number; dice: string };
+  /** Aura of Gravity: a foe starting its turn within `rangeFt` has its speed halved for that turn. */
+  gravity?: { rangeFt: number };
   /** The feature that gives tempHpOnKill, for the log. */
   tempHpOnKillSource?: string;
   /** Rewind: damage that would drop it to 0 HP is undone, `uses` times between long rests (Vitals.usesSpent[featureId]). */
@@ -792,6 +800,8 @@ export interface HitCarry {
   spellId?: string;
   /** Pas de Deux: added to the first damage part. */
   bonusDamage?: number;
+  /** Guiding Star: more dice on the hit. */
+  extraDice?: { dice: string; type: DamageType }[];
 }
 
 /**
@@ -886,8 +896,17 @@ export interface BonusDie {
  * 'never' turns it off (missing: on). The master off leaves the others' own
  * settings as they are, and skips them all.
  */
-export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds';
-export const REACTION_KINDS: readonly ReactionKind[] = ['opportunity-attack', 'auto', 'uncanny-dodge', 'guard', 'cutting-words', 'riposte', 'bear-wounds'];
+export type ReactionKind = 'opportunity-attack' | 'auto' | 'uncanny-dodge' | 'guard' | 'cutting-words' | 'riposte' | 'bear-wounds' | 'guiding-star';
+export const REACTION_KINDS: readonly ReactionKind[] = [
+  'opportunity-attack',
+  'auto',
+  'uncanny-dodge',
+  'guard',
+  'cutting-words',
+  'riposte',
+  'bear-wounds',
+  'guiding-star',
+];
 export type StandingOrder = 'ask' | 'always' | 'never';
 
 export interface ReactionAnswer {
@@ -1569,6 +1588,7 @@ export type SceneIntent =
   /** One with Shadows: invisible, in dim light or darkness, until it moves, attacks or casts. */
   | { type: 'shadows.merge'; creatureId: string }
   | { type: 'offering.give'; creatureId: string }
+  | { type: 'nova'; creatureId: string }
   | { type: 'verse.sing'; creatureId: string; verse: Verse }
   /** `targetId`: the ally Pas de Deux swaps places with. */
   | { type: 'dance'; creatureId: string; dance: Dance; targetId?: string }
@@ -1923,6 +1943,8 @@ export type SceneEvent =
   | { type: 'offering.given'; creatureId: string; amount: number; healed: string[] }
   /** Bear Their Wounds: the paladin took the damage meant for `forId`. */
   | { type: 'wounds.borne'; creatureId: string; forId: string }
+  /** Nova: starlight bursts from the paladin over `foes`. */
+  | { type: 'nova.burst'; creatureId: string; foes: string[] }
   /** Rewind: damage that would have dropped it to 0 HP never landed. */
   | { type: 'rewound'; creatureId: string; amount: number; source: string }
   /** Shatterpoint: the reflection burst where it stood. */
@@ -2065,6 +2087,8 @@ export type SceneEvent =
       inspired?: { creatureId: string; die: string; roll: number };
       /** Pas de Deux: the partner's die, added to the roll (in total) and, on a hit, to the damage. */
       partnered?: { die: string; roll: number };
+      /** Guiding Star: the paladin's bonus, added to a miss (in total) that it turned into a hit. */
+      guided?: { creatureId: string; bonus: number };
       /** Ballet of the Warrior's strike, as the dancer passes: it costs no attack. */
       ballet?: boolean;
     }

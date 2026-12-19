@@ -188,14 +188,14 @@ _Monks of the jade temple whose long, coiling strikes land from beyond a sword's
 
 ## Paladin
 
-### Oath of the Lighthouse
+### Oath of the Radiant Star
 
-_You swear to be the light that brings the lost home, on sea or in darkness._
+_You swear to burn so the lost can find their way: a fixed star that holds its place while anyone still needs its light._
 
-- **Level 3.** **Keeper's Watch** (auto): Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Star prepared. **Channel Divinity: Beacon** (*with the GM*): As an action, shed bright light 30 ft for a minute; hostile creatures in it can't become hidden. Spells always ready: Guiding Bolt, Falling Star.
-- **Level 5.** Spells always ready: Beacon Flare, See Invisibility.
-- **Level 7.** **Unwavering Light** (auto): You resist radiant and necrotic damage. Also: resist radiant, necrotic.
-- **Level 9.** Spells always ready: Daylight, Pearl Tide.
+- **Level 3.** **Illuminated Bulwark** (auto): Starlight braces you like a wall. While you are conscious, nothing can push or pull you or knock you prone against your will. You always have Guiding Bolt and Falling Star prepared. **Channel Divinity: Nova** (auto): As an action, starlight bursts from you. Each foe within 10 ft makes a Constitution save against your spell save DC: on a failure it takes 2d8 + your paladin level radiant damage and is blinded until the end of your next turn; on a success, half damage and not blinded. **Channel Divinity: Guiding Star** (auto): When an ally within 30 ft misses an attack and your Charisma modifier plus proficiency bonus would turn the miss into a hit, you may use your reaction to add it: the attack hits and deals an extra 1d8 radiant damage. Spells always ready: Guiding Bolt, Falling Star.
+- **Level 5.** Spells always ready: Starward Blessing, See Invisibility.
+- **Level 7.** **Aura of Gravity** (auto): Everything is drawn toward you. While you are conscious, a foe that starts its turn within 10 ft of you has its speed halved until the end of that turn. At 18th level the aura reaches 30 ft.
+- **Level 9.** Spells always ready: Daylight, Dispel Magic.
 
 ### Oath of Thorns
 
@@ -418,7 +418,7 @@ On no class list: the subclasses above grant them. Every one is played on the ma
 - **Undertow** — level 1 conjuration, concentration. A churning current seizes one creature: Strength save or 2d8 bludgeoning and restrained (it repeats the save at the end of each of its turns). 1d8 more per slot level.
 - **Veil of Mist** — level 1 conjuration, concentration. A bank of silver mist rolls over a 10-ft-radius sphere: each creature in it makes a Constitution save or is blinded while you concentrate (repeating the save at the end of each of its turns).
 - **Wayfarer's Boon** — level 1 divination (bonus action), concentration. As a bonus action you point one traveller down the luckier road: it adds 1d4 to its attack rolls and saving throws while you concentrate. One more creature per slot level.
-- **Beacon Flare** — level 2 evocation. A lighthouse blaze bursts in a 10-ft-radius sphere: Constitution save, 3d8 radiant and blinded until the end of your next turn, half damage and not blinded on a success. 1d8 more per slot level.
+- **Beacon Flare** — level 2 evocation. A signal blaze bursts in a 10-ft-radius sphere: Constitution save, 3d8 radiant and blinded until the end of your next turn, half damage and not blinded on a success. 1d8 more per slot level.
 - **Cinder Bloom** — level 2 evocation. A flower of embers opens in a 10-ft-radius sphere: Dexterity save, 3d6 fire, half on a success. 1d6 more per slot level.
 - **Hourglass Curse** — level 2 transmutation, concentration. Sand runs slow around up to two creatures: Wisdom save or each takes 1d6 off its attack rolls and saving throws while you concentrate (repeating the save at the end of its turns). One more creature per slot level.
 - **Prism Ray** — level 2 evocation. A beam split through a crystal lens: ranged spell attack, 2d6 radiant and 2d6 fire. 1d6 more radiant per slot level.

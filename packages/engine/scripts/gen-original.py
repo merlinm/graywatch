@@ -92,7 +92,7 @@ spell('swarm-sting', 'Swarm Sting', 2, 'conjuration',
       sphere(10), [{'op': 'save', 'ability': 'con', 'half': True, 'damage': [dmg('2d8', 'poison', '1d8')], 'effect': {'conditions': ['poisoned'], 'repeatSave': True}}],
       range=60, conc=True, rounds=10)
 spell('beacon-flare', 'Beacon Flare', 2, 'evocation',
-      'A lighthouse blaze bursts in a 10-ft-radius sphere: Constitution save, 3d8 radiant and blinded until the end of your next turn, half damage and not blinded on a success. 1d8 more per slot level.',
+      'A signal blaze bursts in a 10-ft-radius sphere: Constitution save, 3d8 radiant and blinded until the end of your next turn, half damage and not blinded on a success. 1d8 more per slot level.',
       sphere(10), [{'op': 'save', 'ability': 'con', 'half': True, 'damage': [dmg('3d8', 'radiant', '1d8')], 'effect': {'conditions': ['blinded']}}], range=60, rounds=1)
 spell('hourglass-curse', 'Hourglass Curse', 2, 'transmutation',
       'Sand runs slow around up to two creatures: Wisdom save or each takes 1d6 off its attack rolls and saving throws while you concentrate (repeating the save at the end of its turns). One more creature per slot level.',
@@ -333,13 +333,18 @@ sub('monk', 'serpent', 'Way of the Serpent', 'Monks of the jade temple whose lon
 
 # ---------------------------------------------------------------- paladin (3, 7; oath spells 3, 5, 9)
 
-sub('paladin', 'lighthouse', 'Oath of the Lighthouse', 'You swear to be the light that brings the lost home, on sea or in darkness.', {
+sub('paladin', 'radiant-star', 'Oath of the Radiant Star', 'You swear to burn so the lost can find their way: a fixed star that holds its place while anyone still needs its light.', {
     '3': G(spells=sp('guiding-bolt', 'falling-star'), features=[
-        feat('keepers-watch', "Keeper's Watch", 'Add your Wisdom modifier to initiative. You always have Guiding Bolt and Falling Star prepared.', data={'initiative': 'wis'}),
-        feat('cd-beacon', 'Channel Divinity: Beacon', 'As an action, shed bright light 30 ft for a minute; hostile creatures in it can\'t become hidden.', auto=False)]),
-    '5': G(spells=sp('beacon-flare', 'see-invisibility')),
-    '7': G(resist=['radiant', 'necrotic'], features=[feat('unwavering-light', 'Unwavering Light', 'You resist radiant and necrotic damage.')]),
-    '9': G(spells=sp('daylight', 'pearl-tide')),
+        feat('illuminated-bulwark', 'Illuminated Bulwark', 'Starlight braces you like a wall. While you are conscious, nothing can push or pull you or knock you prone against your will. You always have Guiding Bolt and Falling Star prepared.',
+             data={'illuminatedBulwark': True}),
+        feat('cd-nova', 'Channel Divinity: Nova', 'As an action, starlight bursts from you. Each foe within 10 ft makes a Constitution save against your spell save DC: on a failure it takes 2d8 + your paladin level radiant damage and is blinded until the end of your next turn; on a success, half damage and not blinded.',
+             data={'nova': True}),
+        feat('cd-guiding-star', 'Channel Divinity: Guiding Star', 'When an ally within 30 ft misses an attack and your Charisma modifier plus proficiency bonus would turn the miss into a hit, you may use your reaction to add it: the attack hits and deals an extra 1d8 radiant damage.',
+             data={'guidingStar': True})]),
+    '5': G(spells=sp('starward-blessing', 'see-invisibility')),
+    '7': G(features=[feat('aura-of-gravity', 'Aura of Gravity', 'Everything is drawn toward you. While you are conscious, a foe that starts its turn within 10 ft of you has its speed halved until the end of that turn. At 18th level the aura reaches 30 ft.',
+        data={'gravity': True})]),
+    '9': G(spells=sp('daylight', 'dispel-magic')),
 })
 sub('paladin', 'thorns', 'Oath of Thorns', 'Penitents who wear the thorn as their vow. They keep vigil in pain, take the wounds of others as their own, and give back every hurt they endure as grace.', {
     '3': G(spells=sp('bane', 'briar-grasp'), features=[

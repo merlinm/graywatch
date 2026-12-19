@@ -486,6 +486,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'rewound':
     case 'wounds.borne':
       break;
+    case 'nova.burst':
     case 'offering.given': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.actionUsed = true;
