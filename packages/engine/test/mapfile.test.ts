@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heightRects, MapFileError, readMapFile, rleDecode, rleEncode } from '../src';
+import { heightRects, MAP_LIMITS, MapFileError, readMapFile, rleDecode, rleEncode } from '../src';
 
 describe('map files', () => {
   it('run-length encodes terrain and reads it back, refusing what is not one', () => {
@@ -67,7 +67,8 @@ describe('map files', () => {
     const base = { format: 'graywatch-map', version: 1 };
     expect(() => readMapFile({ ...base, rows: ['###', '##', '###'] })).toThrow('rows row 2 has 2 squares, expected 3 like row 1');
     expect(() => readMapFile({ ...base, rows: ['#X#'] })).toThrow(/row 1, square 2: "X"/);
-    expect(() => readMapFile({ ...base, rows: ['#'.repeat(81)] })).toThrow(/at most 80|1 to 80/);
+    const most = MAP_LIMITS.maxFt / 5;
+    expect(() => readMapFile({ ...base, rows: ['#'.repeat(most + 1)] })).toThrow(new RegExp(`at most ${most}|1 to ${most}`));
     expect(() => readMapFile({ ...base, rows: ['##'], heightRows: ['L'] })).toThrow(/must be 2 × 1/);
     expect(() => readMapFile({ ...base, rows: [] })).toThrow(/list of text rows/);
   });

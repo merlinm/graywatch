@@ -260,7 +260,7 @@ export function onLadder(board: Pick<Board, 'map' | 'heights'>, p: Cell): boolea
 }
 
 /** Map size limits, in feet per side. Adjustable: nothing else depends on the number. */
-export const MAP_LIMITS = { maxFt: 400 };
+export const MAP_LIMITS = { maxFt: 1000 };
 
 /** Base diameter in feet by size category. */
 export const SIZE_FT = { tiny: 5, small: 5, medium: 5, large: 10, huge: 15, gargantuan: 20 } as const;

@@ -153,15 +153,17 @@ difficult, water, door, obstacle, hazard). Movement on top of it is
 - Every check that decides an outcome (fits, overlap, reach, range) uses
   integer arithmetic on squared distances, so replays never depend on floating
   point. Costs use square roots, which IEEE 754 rounds the same everywhere.
-- Maps can be up to 400 × 400 ft (`MAP_LIMITS`, adjustable; the database has
-  no limit of its own). The terrain of a big map is 160,000 cells, so scenes
+- Maps can be up to 1000 × 1000 ft, 200 by 200 squares (`MAP_LIMITS`,
+  adjustable; the database has no limit of its own). The terrain of a big map
+  is a million 1 ft cells, so scenes
   don't carry it: they hold a `MapRef` (id, width, height) to an immutable
   map version, which the server loads (and caches) into `World.map` before
   calling the engine.
 - `findPath` (A* over whole-foot points, then straightened into as few
   waypoints as the walls allow) is for client previews and click-to-move. The
   server never trusts it: it re-checks every path with `checkPath`. Searching
-  across an empty 400 ft map takes about half a second; capping the search at
+  across an empty 400 ft map takes about half a second (more on the biggest
+  maps); capping the search at
   the creature's remaining movement keeps previews instant.
 
 ### Free movement and combat
@@ -699,11 +701,22 @@ minutes between requests; each API answer carries a `Server-Timing` header
 the map it holds (`?map=<id>`) and the map is left out when it is still the
 scene's: a map id names one version for good.
 
-A scene's snapshot keeps its per-cell strings (heights, the fog's revealed)
-deflated in the database (`{z: base64}`, packScene.ts): one character per
-1 ft cell is 80,000 on a big map, written with every intent, and the
-database may be a region away. Plain ones, from before, read as they are;
-SQL that reads those fields must expect either.
+A scene's snapshot keeps its heights (a character per 1 ft cell) deflated
+(`{z: base64}`, packScene.ts). Its state is stored as `json`, not `jsonb`: it
+is written and read whole and the database never looks inside it, so it is
+neither parsed going in nor rebuilt coming out, and it is stored smaller.
+What `gw.scene_save` needs from it (version, status, mode, clock, name) comes
+beside it in a small head (`sceneHead`).
+
+The fog's revealed cells are bits, in 40 ft blocks of 1600 bits (50 words),
+one row per block in `gw.scene_fog` with the scene version that last wrote
+it; the snapshot holds none of them. An intent's `fog.revealed` event
+carries only the blocks it changed, each whole (deflated, base64), so
+applying it twice is harmless; `gw.scene_save` upserts those rows (a reset
+deletes them all and bumps `fog.epoch`). A scene's page asks for the blocks
+newer than the version it has (`?fogSince=&fogEpoch=`) and keeps the rest.
+Older snapshots with fog as a string are moved into blocks at start
+(convertOldFog).
 
 One Node process (`packages/server/src/gateway.ts`) serves the HTTP API, the
 WebSocket feed and the built client.
@@ -1210,7 +1223,7 @@ Settled with the project owner (2026-12-11):
 | Write path | every write is a PL/pgSQL or SQL function in schema `gw`; the engine stays in TypeScript |
 | Code style | follow pg_lens: SQL formatted by `pglens format`; block comments everywhere; TypeScript with 2 spaces, formatted by Prettier |
 | Client layout | map between collapsible left and right panels; left: the condensed character sheet you act from (GM: tabs for the encounter, sheets, stat blocks); right: tabs for log/chat and dice; initiative strip over the map; only interruptions (reactions, saves) open as movable modals; GM rolls secret by default; the map's left click follows a mode (inspect by default, ping, ruler, pan); move by dragging or by clicking; right click for attacks, spells and moves, with greyed options giving the reason; no monster AC or hit chance for players; laptop and desktop first |
-| Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 400 × 400 ft for now, open to change |
+| Grid | 1 ft cells under the map; gridless movement; Euclidean distance; circular bases (5 ft box for Medium); walls as thick as the image shows (1 ft minimum); maps up to 1000 × 1000 ft (200 by 200 squares), open to change |
 
 Still open: the content policy (draft, below).
 

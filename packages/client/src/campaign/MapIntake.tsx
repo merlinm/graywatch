@@ -1,6 +1,6 @@
 /*
  * Intake for a map picture: set its scale against the grid drawn on it (or
- * by pixels per square, or squares across), crop it to at most 400 ft each
+ * by pixels per square, or squares across), crop it to at most MAP_LIMITS.maxFt each
  * way, name it. Only the squares kept are uploaded, cut on the server, so
  * the picture lines up with the map's grid exactly.
  */

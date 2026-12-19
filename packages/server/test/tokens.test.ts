@@ -2,6 +2,7 @@
 
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
+import { MAP_LIMITS } from '@graywatch/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PICTURE_LIMITS, tokenImage } from '../src/assets';
 import { createGateway } from '../src/gateway';
@@ -210,7 +211,7 @@ describe('maps added to a campaign', () => {
     const refused = await intent(alice, { campaignId: 1, newScene: true }, { ...open, name: 'Mine' });
     expect(refused.body).toMatchObject({ ok: false, code: 'forbidden' });
     expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, widthFt: 62 })).status).toBe(400);
-    expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, heightFt: 405 })).status).toBe(400);
+    expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, heightFt: MAP_LIMITS.maxFt + 5 })).status).toBe(400);
     expect((await intent(gm, { campaignId: 1, newScene: true }, { ...open, name: ' ' })).status).toBe(400);
   });
 
