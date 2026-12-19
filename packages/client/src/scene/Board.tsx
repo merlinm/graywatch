@@ -63,6 +63,8 @@ import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
+/** Zoomed out past this, the moving board is not made a layer of its own (see markMoving). */
+const FAR_ZOOM = 0.3;
 /** The 5 ft grid's lines. */
 const GRID_LINE = 'rgba(0,0,0,0.18)';
 
@@ -2680,6 +2682,15 @@ export function Board(props: BoardProps) {
   const layerZoom = useRef(1);
   const relayering = useRef(false);
   const markMoving = (el: HTMLElement, z: number, nz: number, zooming = false) => {
+    /*
+     * Far out, no layer at all: the whole map is about the window's size
+     * there, cheap to draw again at each frame, and a layer of it (held at
+     * a closer zoom) is what the graphics card could not keep.
+     */
+    if (nz < FAR_ZOOM) {
+      el.classList.remove('moving', 'zooming');
+      return;
+    }
     if (relayering.current) return;
     if (el.classList.contains('moving') && nz < layerZoom.current / 1.5) {
       relayering.current = true;
@@ -2689,7 +2700,7 @@ export function Board(props: BoardProps) {
           relayering.current = false;
           layerZoom.current = live.current.zoom;
           /* Unless it has stopped meanwhile (and was drawn sharp again). */
-          if (settle.current !== null) el.classList.add('moving');
+          if (settle.current !== null && live.current.zoom >= FAR_ZOOM) el.classList.add('moving');
         }),
       );
       return;
