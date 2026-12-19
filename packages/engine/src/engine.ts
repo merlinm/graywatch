@@ -8086,6 +8086,11 @@ const HANDLERS: Handlers = {
     const gmDamage = (n: number): DamageRecord[] => [{ type: 'force', dice: 'gm', rolls: [], bonus: n, raw: n, applied: n, modifier: 'none' }];
     for (const w0 of who) {
       const t = creatureOf(c.w, w0.id);
+      /* Set to 1 HP is the GM's hand: it raises a dead character too, at 1 hit point and awake. */
+      if (t && i.op === 'one' && t.kind === 'character' && t.death.dead) {
+        gmSet(c, t, { hp: 1, tempHp: 0, conditions: t.conditions.filter((k) => k !== 'unconscious') }, label ?? 'raised at 1 HP');
+        continue;
+      }
       if (!t || t.death.dead || (t.kind === 'monster' && t.hp === 0)) continue;
       if (i.op === 'heal') {
         if (t.hp < t.maxHp) heal(c, t, Math.min(amount!, t.maxHp - t.hp), undefined, true);

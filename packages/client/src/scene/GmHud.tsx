@@ -129,7 +129,7 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
   const combat = scene.combat;
   const fighting = (c: Creature) => (combat ? c.inCombat : !c.hidden);
   const enemies = creatures.filter((c) => c.side === 'foe' && !isDead(c) && fighting(c));
-  const players = creatures.filter((c) => c.kind === 'character' && !c.death.dead);
+  const players = creatures.filter((c) => c.kind === 'character');
   const encounters = scene.encounters ?? [];
   const [enc, setEnc] = useState<string>(combat?.encounterId ?? encounters.find((e) => !e.finished)?.id ?? 'map');
   const scaleIds = useMemo(() => {
@@ -177,17 +177,17 @@ function GodEffects({ creatures, scene, submit }: GmHudProps) {
       <FxCard
         mark="☠"
         title={`Players · ${players.length}`}
-        blurb="Every player character drops to 1 hit point, or to 0 and dying. You are asked first."
+        blurb="Every player character goes to 1 hit point (the dead and dying come back at 1), or drops to 0 and dying. You are asked first."
         tone="danger"
       >
         <button
           disabled={!players.length}
-          title="Every player's character drops to 1 hit point (one at 0 gets up at 1)"
+          title="Every player's character goes to 1 hit point (one at 0, or dead, gets up at 1)"
           onClick={async () => {
             if (
               await ask({
                 title: 'Every character to 1 HP?',
-                body: 'Every player character on this map drops to 1 hit point.',
+                body: 'Every player character on this map goes to 1 hit point; the dead and dying come back at 1.',
                 ok: 'Set to 1 HP',
                 danger: true,
               })

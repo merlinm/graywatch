@@ -57,6 +57,16 @@ describe('gm.mass', () => {
     expect(t.c('ana').hp).toBe(1);
     expect(t.c('ana').conditions).not.toContain('unconscious');
   });
+
+  it('raises a dead character at 1 hit point', () => {
+    const t = room();
+    t.do({ type: 'gm.mass', op: 'damage', creatureIds: ['ana'], amount: 500 });
+    expect(t.c('ana').death.dead).toBe(true);
+    t.do({ type: 'gm.mass', op: 'one', creatureIds: ['ana'] });
+    expect(t.c('ana').hp).toBe(1);
+    expect(t.c('ana').death.dead).toBe(false);
+    expect(t.c('ana').conditions).not.toContain('unconscious');
+  });
 });
 
 describe('gm.scale', () => {
