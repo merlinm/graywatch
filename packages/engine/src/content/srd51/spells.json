@@ -893,7 +893,9 @@
     "rangeFt": 30,
     "concentration": false,
     "durationRounds": 10,
-    "summary": "A creature that targets the warded creature with an attack or harmful spell must first make a Wisdom save or choose another target. Ends if the warded creature attacks.",
+    "target": { "kind": "creatures", "count": 1 },
+    "steps": [{ "op": "apply", "mods": { "sanctuary": 1 } }],
+    "summary": "For a minute, a foe that would attack the warded creature or cast a spell at it first makes a Wisdom save against your spell save DC; on a failure it turns aside and cannot target that creature this turn. It ends if the warded creature attacks or casts at a foe.",
     "classes": ["cleric"]
   },
   {

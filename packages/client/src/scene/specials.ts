@@ -11,12 +11,14 @@ import {
   SIGIL_NAME,
   SIGILS,
   spell,
+  TECHNIQUES,
   weaveCharge,
   type Creature,
   type SheetCompanion,
   type Shot,
   type Sigil,
   type Song,
+  type Technique,
   type SpellZone,
 } from '@graywatch/engine';
 import type { Action } from './actions';
@@ -43,6 +45,14 @@ const SHOT_GIFT: Record<Shot, (dc: number) => string> = {
   skewer: () => 'the arrow flies on as a 60-ft line, the same roll against every other creature along it',
   stake: (dc) => `a hit pins the target (speed 0 until it pulls free, DC ${dc} Strength); a miss makes its square difficult ground`,
   flare: (dc) => `the d8 is radiant; foes within 10 ft of the arrow make a DC ${dc} Constitution save or are blinded, and its light shows the unseen`,
+};
+
+/** Open Hand Technique: each, and what a flurry hit then does. */
+const TECHNIQUE_NAME: Record<Technique, string> = { topple: 'Topple', push: 'Push', stifle: 'Stifle' };
+const TECHNIQUE_GIFT: Record<Technique, (dc: number) => string> = {
+  topple: (dc) => `knocks the target prone unless it makes a DC ${dc} Dexterity save`,
+  push: (dc) => `shoves the target 15 ft away unless it makes a DC ${dc} Strength save`,
+  stifle: () => 'leaves the target unable to take reactions until the end of your next turn',
 };
 
 /** A dryad's songs: what each does for friends within 30 ft of it. */
@@ -607,16 +617,39 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       });
     if (monk.ki && fist && inCombat) {
       const going = (t.flurry ?? 0) > 0;
+      /* Open Hand Technique: a Flurry tile for each technique, which holds for the strikes after it. */
+      const ways: (Technique | null)[] = monk.openHand ? [...TECHNIQUES] : [null];
+      for (const way of ways) {
+        const named = way ? `Flurry of Blows: ${TECHNIQUE_NAME[way]}` : 'Flurry of Blows';
+        out.push({
+          key: way ? `flurry-${way}` : 'flurry',
+          name: going ? `${named} (${t.flurry} left)` : named,
+          cost: going ? 'free' : 'bonus',
+          title:
+            (going
+              ? `Your flurry's next unarmed strike (${t.flurry} left this turn)`
+              : `1 ki (${kiLeft} left), after the Attack action: two unarmed strikes as your bonus action`) +
+            (way ? `. A hit ${TECHNIQUE_GIFT[way](monk.dc)}` : ''),
+          why: going ? offTurn : (bonus ?? afterAttack ?? noKi),
+          lit: going && (!way || (t.technique ?? 'topple') === way),
+          pick: {
+            kind: 'target',
+            intent: 'attack',
+            name: named,
+            send: { type: 'attack', attackerId: c.id, attackId: 'unarmed', flurry: true, ...(way ? { technique: way } : {}) },
+          },
+        });
+      }
+    }
+    if (monk.wholeness) {
+      const used = (c.usesSpent?.['wholeness-of-body'] ?? 0) > 0;
       out.push({
-        key: 'flurry',
-        name: going ? `Flurry of Blows (${t.flurry} left)` : 'Flurry of Blows',
-        cost: going ? 'free' : 'bonus',
-        title: going
-          ? `Your flurry's next unarmed strike (${t.flurry} left this turn)`
-          : `1 ki (${kiLeft} left), after the Attack action: two unarmed strikes as your bonus action`,
-        why: going ? offTurn : (bonus ?? afterAttack ?? noKi),
-        lit: going,
-        pick: { kind: 'target', intent: 'attack', name: 'Flurry of Blows', send: { type: 'attack', attackerId: c.id, attackId: 'unarmed', flurry: true } },
+        key: 'wholeness',
+        name: 'Wholeness of Body',
+        cost: 'action',
+        title: `Your action: regain ${monk.wholeness.amount} hit points (once a long rest)`,
+        why: used ? 'used until a long rest' : inCombat ? action : null,
+        intent: { type: 'wholeness', creatureId: c.id },
       });
     }
     if (monk.ki && inCombat) {

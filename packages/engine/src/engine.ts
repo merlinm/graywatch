@@ -97,6 +97,8 @@ import {
   type ConditionalDamage,
   type Creature,
   type CreatureEffect,
+  type Technique,
+  TECHNIQUES,
   type EffectMods,
   type MonsterInit,
   type Song,
@@ -229,6 +231,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'smite.ready',
   'stun.ready',
   'stillness',
+  'wholeness',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -287,6 +290,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'smite.ready',
   'stun.ready',
   'stillness',
+  'wholeness',
   'lay.hands',
   'divine.sense',
   'sacred.weapon',
@@ -1581,6 +1585,8 @@ function attackToHit(
   fixed?: number,
 ): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
   const { ctx, t, attacker, braced, guard } = prepareAttack(c, attackerId, targetId, attackId, reaction, spellId, ruled);
+  /* Attacking a foe ends the attacker's own Sanctuary (and Tranquility). */
+  if (attacker.id !== t.id && isHostile(attacker, t) && wardDc(attacker) !== null) breakWard(c, attackerId);
   /* Chaos Channeler: the caster's own spell attacks are critical hits on 2 less. */
   const chaos = !!spellId && !!attacker.traits?.chaosChanneler;
   if (chaos) ctx.attack = { ...ctx.attack, critOn: (ctx.attack.critOn ?? 20) - 2 };
@@ -1762,6 +1768,7 @@ function attackToHit(
       ...(partnered ? { bonusDamage: partnered.roll } : {}),
       ...(star || shaftDice.length ? { extraDice: [...(star ? [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] : []), ...shaftDice] } : {}),
       ...(nocked ? { shaft: { shots: [...nocked.shots], natural: roll.natural, impact } } : {}),
+      ...(how === 'flurry' && attacker.traits?.monk?.openHand ? { technique: attacker.turn.technique ?? 'topple' } : {}),
     },
   };
 }
@@ -1890,6 +1897,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   /* Stunning Strike: a melee weapon hit spends the ki; the target saves or is stunned until the end of the monk's next turn. */
   const stun = !spellId && carry.attack.kind === 'melee' ? attacker.effects.find((fx) => fx.mods.stunningStrike) : undefined;
   if (stun) stunningStrike(c, view(c, attackerId), targetId, stun.id);
+  if (carry.technique) openHand(c, view(c, attackerId), targetId, carry.technique);
   /* Divine Smite: the hit spends the readied slot. */
   if (divine) {
     live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
@@ -3694,6 +3702,68 @@ function throwBack(c: Ctx, monkId: string, attackerId: string, missile: Attack) 
   resolveAttack(c, monkId, attackerId, back, true);
 }
 
+/** Open Hand Technique, on a Flurry of Blows hit: topple (Dex save or prone), push (Str save or 15 ft away), or stifle (no reactions until the end of the monk's next turn). */
+function openHand(c: Ctx, m: Creature, targetId: string, technique: Technique) {
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || !m.traits?.monk) return;
+  const dc = m.traits.monk.dc;
+  if (technique === 'topple') requestSave(c, t, 'dex', dc, 'Open Hand Technique', m.id, { op: 'spell', damage: [], half: false, effect: null, prone: true });
+  else if (technique === 'push')
+    requestSave(c, t, 'str', dc, 'Open Hand Technique', m.id, { op: 'spell', damage: [], half: false, effect: null, push: { from: m.pos, ft: 15 } });
+  else
+    gainEffect(c, t.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-stifle-${t.id}`,
+      spellId: 'open-hand-technique',
+      name: 'Open Hand Technique',
+      caster: refOf(c, m.id),
+      concentration: false,
+      conditions: [],
+      mods: { stifled: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 12,
+      tickOn: m.id,
+      ...(c.w.scene.combat ? { untilTurnEnd: turnMark(c), untilTurnEndOf: m.id } : {}),
+    });
+}
+
+/** The Sanctuary DC warding a creature now: a spell's, or a monk's Tranquility while unbroken since its last long rest. */
+function wardDc(who: Creature): number | null {
+  const fx = who.effects.find((x) => x.mods.sanctuary);
+  if (fx) return fx.mods.sanctuary!;
+  const monk = who.traits?.monk;
+  return monk?.tranquility && (who.usesSpent?.tranquility ?? 0) < 1 ? monk.dc : null;
+}
+
+/**
+ * Sanctuary: before attacking or casting at a warded foe, a Wisdom save. A
+ * failure turns it aside: nothing is spent, but that creature is off limits
+ * to it for the rest of the turn. True when it balked.
+ */
+function balks(c: Ctx, who: Creature, targetIds: string[]): boolean {
+  for (const id of targetIds) {
+    if (id === who.id) continue;
+    const t = creatureOf(c.w, id);
+    if (!t || !isHostile(who, t)) continue;
+    const dc = wardDc(t);
+    if (dc === null) continue;
+    if ((who.turn.balked ?? []).includes(id)) fail('invalid', `${who.name} cannot bring themselves to target ${t.name} this turn (Sanctuary)`);
+    if (rollSave(c, who, 'wis', dc, 'Sanctuary', 'server')) continue;
+    scene(c, { type: 'sanctuary.balked', creatureId: who.id, targetId: id });
+    return true;
+  }
+  return false;
+}
+
+/** The warded creature attacked or cast at a foe: its Sanctuary ends, and a monk's Tranquility until its next long rest. */
+function breakWard(c: Ctx, id: string) {
+  const who = creatureOf(c.w, id);
+  if (!who) return;
+  for (const fx of [...who.effects]) if (fx.mods.sanctuary) loseEffect(c, id, fx.id, `${who.name} turned on a foe`);
+  if (who.traits?.monk?.tranquility && (who.usesSpent?.tranquility ?? 0) < 1)
+    live(c, id, { type: 'uses.spent', targetId: id, featureId: 'tranquility', used: 1, reason: 'Tranquility broken' });
+}
+
 /** Stunning Strike, readied, on a melee hit: 1 ki, and a Con save against the monk's ki DC or stunned until the end of its next turn. */
 function stunningStrike(c: Ctx, m: Creature, targetId: string, readyId: string) {
   loseEffect(c, m.id, readyId, 'the strike landed', true);
@@ -4507,6 +4577,8 @@ function castSpell(c: Ctx, plan: CastPlan) {
         if (spec.mods?.heroism) spec.mods = { ...spec.mods, heroism: Math.max(1, abilityMod(caster.abilities[sc.ability])) };
         /* Gather the Weave: Charge each turn as the slot's level. */
         if (spec.mods?.weave) spec.mods = { ...spec.mods, weave: slot };
+        /* Sanctuary: the caster's spell save DC. */
+        if (spec.mods?.sanctuary) spec.mods = { ...spec.mods, sanctuary: saveDc };
         const fx = makeEffect(c, sp, caster, spec, null);
         if (spec.mods?.weave && caster.traits?.weaver?.static) staticAura(c, caster, fx.id);
         /* A spell on oneself (Branding Smite) holds its caster. */
@@ -6292,6 +6364,16 @@ const HANDLERS: Handlers = {
     });
   },
 
+  /* Wholeness of Body: the action, once a long rest, for three times its monk level in hit points. */
+  wholeness(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const mend = who.traits?.monk?.wholeness ?? fail('invalid', `${who.name} has no Wholeness of Body`);
+    if ((who.usesSpent?.['wholeness-of-body'] ?? 0) >= 1) fail('invalid', `${who.name} has used Wholeness of Body: it comes back after a long rest`);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'wholeness-of-body', used: 1, reason: 'Wholeness of Body' });
+    scene(c, { type: 'body.mended', creatureId: who.id, amount: mend.amount, action: c.w.scene.mode === 'combat' && who.inCombat });
+    heal(c, view(c, who.id), mend.amount);
+  },
+
   /* Stillness of Mind: the action ends charmed and frightened on itself (the effects that impose them end). */
   stillness(c, i) {
     const who = paladinActs(c, i.creatureId);
@@ -7040,6 +7122,8 @@ const HANDLERS: Handlers = {
     /* Last Stand: a Defender holding the line near the attacker draws every attack. */
     const holder = standingFor(board(c), a, i.targetId);
     if (holder) fail('invalid', `${holder.name} makes a last stand: ${a.name} can attack no one else`);
+    /* Sanctuary: a Wisdom save to bring itself to attack a warded creature; a failure spends nothing, but that one is off limits this turn. */
+    if (balks(c, a, [i.targetId])) return;
     const spent = (a.turn.attacksMade === 0 && a.turn.actionUsed) || a.turn.attacksMade >= a.attacksPerAction;
     /* Haste's extra action: one weapon attack, once the creature's own action is spent. */
     if (i.followThrough) return followThrough(c, a, i.targetId, i.attackId, spent);
@@ -7085,6 +7169,11 @@ const HANDLERS: Handlers = {
       if (i.flurry && !going) {
         spendKi(c, a, 1, 'Flurry of Blows');
         scene(c, { type: 'flurry.begun', creatureId: a.id });
+      }
+      if (i.flurry && i.technique !== undefined) {
+        if (!monk.openHand) fail('invalid', `${a.name} knows no Open Hand Technique`);
+        if (!TECHNIQUES.includes(i.technique)) fail('invalid', 'technique is topple, push or stifle');
+        if (view(c, a.id).turn.technique !== i.technique) scene(c, { type: 'technique.set', creatureId: a.id, technique: i.technique });
       }
       const how = i.flurry ? 'flurry' : 'bonus';
       if (waitForAttack(c, view(c, a.id), i.targetId, strike.id, how, mode)) return;
@@ -7539,6 +7628,9 @@ const HANDLERS: Handlers = {
   cast(c, i) {
     if (!engineOn(c)) return castByHand(c, i);
     const plan = planCast(c, i);
+    if (balks(c, plan.caster, plan.targets)) return;
+    /* Casting at a foe ends the caster's own Sanctuary (and Tranquility). */
+    if ([...plan.targets, ...(plan.area ?? [])].some((id) => id !== plan.caster.id && isHostile(plan.caster, view(c, id)))) breakWard(c, plan.caster.id);
     if (waitForSpellDamage(c, plan, i)) return;
     castSpell(c, plan);
   },

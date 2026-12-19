@@ -726,6 +726,17 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'missile.deflected':
     case 'fall.slowed':
       break;
+    case 'technique.set':
+      combat().turns[e.creatureId]!.technique = e.technique;
+      break;
+    case 'sanctuary.balked': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.balked = [...(turn.balked ?? []), e.targetId];
+      break;
+    }
+    case 'body.mended':
+      if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
+      break;
     case 'flurry.begun': {
       const turn = combat().turns[e.creatureId]!;
       turn.bonusUsed = true;

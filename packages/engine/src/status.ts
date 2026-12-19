@@ -6,7 +6,7 @@
  * they agree.
  */
 
-import type { Condition, CreatureEffect, CreatureRef, EffectMods, Help, Vitals } from './types';
+import type { Condition, CreatureEffect, CreatureRef, CreatureTraits, EffectMods, Help, Vitals } from './types';
 
 /** The badge an entry wears: a condition's own, or one for a kind of effect. */
 export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane' | 'tally';
@@ -89,6 +89,7 @@ function modsText(m: EffectMods): string[] {
   if (m.darkvisionFt) out.push(`darkvision ${m.darkvisionFt} ft`);
   if (m.resist?.length) out.push(`resists ${m.resist.join(', ')} damage`);
   if (m.untilActs) out.push('ends if it attacks or casts a spell');
+  if (m.sanctuary) out.push(`a foe must make a DC ${m.sanctuary} Wisdom save to attack it or cast at it; ends if it attacks or casts at a foe`);
   if (m.blurred) out.push('attacks against it have disadvantage');
   if (m.images) out.push(`${m.images} illusory duplicate${m.images === 1 ? '' : 's'}: an attack may strike one instead (AC 10 + Dex)`);
   if (m.hitDice) out.push(`weapon hits +${m.hitDice.dice} ${m.hitDice.type}`);
@@ -128,7 +129,7 @@ function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   if (m.outlined || m.glowing) return 'outlined';
   if (m.weakened) return 'weakened';
   if (m.slowed) return 'bane';
-  if (m.acBase || m.acBonus || m.acMin || m.resist?.length || m.deathWard || m.retaliate || m.lastStand) return 'ward';
+  if (m.acBase || m.acBonus || m.acMin || m.resist?.length || m.deathWard || m.retaliate || m.lastStand || m.sanctuary) return 'ward';
   return bad ? 'bane' : 'boon';
 }
 
@@ -151,11 +152,25 @@ export function timeLeft(endsAt: number | null, clock: number | null, inCombat: 
  * off the map). `clock` is the game clock in seconds; null where it isn't known.
  */
 export function statusOf(
-  v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'> & { helps?: Help[] },
+  v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'> & { helps?: Help[]; traits?: CreatureTraits; usesSpent?: Record<string, number> },
   clock: number | null,
   inCombat = false,
 ): StatusEntry[] {
   const out: StatusEntry[] = [];
+  /* A monk's Tranquility, unbroken since its last long rest: a ward like Sanctuary's. */
+  const calm = v.traits?.monk;
+  if (calm?.tranquility && (v.usesSpent?.tranquility ?? 0) < 1)
+    out.push({
+      key: 'tranquility',
+      kind: 'effect',
+      icon: 'ward',
+      label: 'Tranquility',
+      detail: `A foe must make a DC ${calm.dc} Wisdom save to attack it or cast at it. Ends if it attacks or casts at a foe; back after a long rest.`,
+      bad: false,
+      source: null,
+      left: null,
+      effectId: null,
+    });
   /* The Help action, waiting: on an enemy it is bad news for it; on an ally a boon. */
   for (const h of v.helps ?? [])
     out.push({

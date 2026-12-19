@@ -2085,6 +2085,9 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       ...(has('stillness-of-mind') ? { stillness: true } : {}),
       ...(has('ki-empowered-strikes') ? { empowered: true } : {}),
       ...(has('unarmored-movement-2') && unarmored ? { wallRun: true } : {}),
+      ...(has('open-hand-technique') ? { openHand: true } : {}),
+      ...(has('wholeness-of-body') ? { wholeness: { amount: 3 * lv } } : {}),
+      ...(has('tranquility') ? { tranquility: true } : {}),
     };
   }
   for (const f of acc.features) {

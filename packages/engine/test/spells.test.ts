@@ -47,7 +47,7 @@ describe('spell content', () => {
     /* The SRD's 268, then Graywatch's own 27 (granted by its subclasses and patrons, or on class lists of their own choosing). */
     expect(SPELL_LIST.length).toBe(295);
     expect(SPELLS.map((s) => s.name)).toEqual(expect.arrayContaining(['Fire Bolt', 'Magic Missile', 'Cure Wounds', 'Bless', 'Hold Person', 'Fireball']));
-    expect(SPELLS).toHaveLength(111);
+    expect(SPELLS).toHaveLength(112);
     for (const s of SPELL_LIST) {
       expect(s.id).toMatch(/^(srd51|original):spell:[a-z-]+$/);
       if (s.id.startsWith('srd51:')) expect(s.classes.length).toBeGreaterThan(0);

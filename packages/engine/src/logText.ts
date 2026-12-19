@@ -153,7 +153,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'song.sung':
       return `${name(p.creatureId)} sings the ${p.song === 'wolf' ? 'Song of the Wolf: +2 to hit and damage beside a friend' : p.song === 'eagle' ? 'Song of the Eagle: +10 ft and 5 temporary HP at turn start' : 'Song of the Spring: 3 HP back at turn start'}, within 30 ft`;
     case 'flurry.begun':
+    case 'technique.set':
       return null;
+    case 'sanctuary.balked':
+      return `${name(p.creatureId)} cannot bring themselves to harm ${name(p.targetId)} (Sanctuary) and turns aside`;
+    case 'body.mended':
+      return `${name(p.creatureId)} draws on Wholeness of Body: ${p.amount} hit points back`;
     case 'missile.deflected':
       return `${name(p.creatureId)} deflects the missile (Deflect Missiles), ${p.amount} damage less${p.caught ? ': caught whole' : ''}`;
     case 'fall.slowed':

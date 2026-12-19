@@ -438,7 +438,16 @@ export interface MonkTraits {
   empowered?: boolean;
   /** Unarmored Movement at 9th level: unarmored, on its own turn it runs up walls and over water. */
   wallRun?: boolean;
+  /** Open Hand Technique: each Flurry of Blows hit topples, pushes or stifles (TurnBudget.technique). */
+  openHand?: boolean;
+  /** Wholeness of Body: an action, once a long rest, for `amount` hit points (three times its monk level). */
+  wholeness?: { amount: number };
+  /** Tranquility: warded as by Sanctuary (its ki DC) until it attacks or casts at a foe; back after a long rest (usesSpent.tranquility). */
+  tranquility?: boolean;
 }
+/** Open Hand Technique: a Flurry of Blows hit knocks prone (Dex save), shoves 15 ft (Str save), or takes away reactions. */
+export type Technique = 'topple' | 'push' | 'stifle';
+export const TECHNIQUES: readonly Technique[] = ['topple', 'push', 'stifle'];
 export interface KengoTraits {
   /** Once a turn, its attacks spent, 1 ki buys one more attack against a creature it has not attacked this turn. */
   followThrough?: boolean;
@@ -501,6 +510,10 @@ export interface TurnBudget {
   nocked?: { shots: Shot[]; fated?: boolean };
   /** Flurry of Blows: its unarmed strikes still to make (the bonus action and the ki are spent). */
   flurry?: number;
+  /** Open Hand Technique: what its flurry's hits do (topple when not said). */
+  technique?: Technique;
+  /** Sanctuary: the warded creatures it failed to bring itself to target this turn. */
+  balked?: string[];
 }
 
 export interface DeathState {
@@ -802,6 +815,8 @@ export interface EffectMods {
   divineSmite?: number;
   /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
   stunningStrike?: boolean;
+  /** Sanctuary: a foe must make a Wisdom save against this DC to target the holder with an attack or a spell; ends when the holder attacks or casts at a foe. */
+  sanctuary?: number;
   /** Flies at this speed (Fly: 60): it may move this far, and heights and ledges do not stop it. */
   flyFt?: number;
   /** The first time it would drop to 0 hit points it drops to 1 instead, and the effect ends (Death Ward). */
@@ -974,6 +989,8 @@ export interface HitCarry {
   extraDice?: { dice: string; type: DamageType }[];
   /** A Fletchwarden's marked shaft: its shots, the d20 that fell, and where it struck. */
   shaft?: { shots: Shot[]; natural: number; impact: Cell };
+  /** Open Hand Technique, on a Flurry of Blows hit. */
+  technique?: Technique;
 }
 
 /**
@@ -1831,6 +1848,8 @@ export type SceneIntent =
   | { type: 'stun.ready'; creatureId: string; on: boolean }
   /** Stillness of Mind: the action ends charmed and frightened on itself. */
   | { type: 'stillness'; creatureId: string }
+  /** Wholeness of Body: the action, once a long rest. */
+  | { type: 'wholeness'; creatureId: string }
   /** Lay on Hands: heal what `targetId` is missing from the pool, or spend 5 to cure its poison (`cure`). */
   | { type: 'lay.hands'; creatureId: string; targetId: string; cure?: boolean }
   | { type: 'divine.sense'; creatureId: string }
@@ -1915,6 +1934,7 @@ export type SceneIntent =
       /** Nock and Loose: a bonus-action bow shot after the Attack action (CreatureTraits.fletchwarden). */ nock?: boolean;
       /** Martial Arts: an unarmed strike as a bonus action after the Attack action (MonkTraits.martialArts). */ martial?: boolean;
       /** Flurry of Blows: the first spends 1 ki and the bonus action for two unarmed strikes after the Attack action. */ flurry?: boolean;
+      /** Open Hand Technique for this flurry strike and those after it. */ technique?: Technique;
     }
   /**
    * A Fletchwarden nocks a marked shaft for its next bow shot this turn (once a
@@ -2328,6 +2348,12 @@ export type SceneEvent =
   | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; hasted?: boolean; bonus?: boolean; ki?: boolean }
   /** Flurry of Blows: the bonus action (its ki spent apart) for two unarmed strikes. */
   | { type: 'flurry.begun'; creatureId: string }
+  /** Open Hand Technique: what its flurry's hits do now. */
+  | { type: 'technique.set'; creatureId: string; technique: Technique }
+  /** Sanctuary: `creatureId` failed its Wisdom save and cannot target the warded `targetId` this turn (nothing spent). */
+  | { type: 'sanctuary.balked'; creatureId: string; targetId: string }
+  /** Wholeness of Body: `amount` hit points back (the healing has its own event); `action`: in a fight, the action spent. */
+  | { type: 'body.mended'; creatureId: string; amount: number; action: boolean }
   /** Deflect Missiles: the reaction took `amount` off a ranged hit; `caught`: all of it, the missile in hand. */
   | { type: 'missile.deflected'; creatureId: string; amount: number; caught: boolean }
   /** Slow Fall (house rule): the reaction kept it on its feet. */

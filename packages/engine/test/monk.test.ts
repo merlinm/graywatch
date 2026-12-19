@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { boardOf, checkPath, monster, monsterInit, weapon, weaponAttack, type Attack, type CharacterEvent, type MonkTraits, type SceneLogEvent } from '../src';
 import { applyCharacter, replayScene } from '../src';
-import { ev, GM, player, sq, Table } from './helpers';
+import { CLERIC, ev, GM, player, sq, Table } from './helpers';
 
 /* The monk's own (SRD): Martial Arts, Flurry of Blows, Patient Defense, Step of the Wind, Stunning Strike, Deflect Missiles, Stillness of Mind, Unarmored Movement; and the house rules for Slow Fall and Ki-Empowered Strikes. */
 
 const mo = player('mo');
+const CLERIC_SANCTUARY = { ...CLERIC, spells: [...CLERIC.spells, 'srd51:spell:sanctuary'] };
 const mob = (kind: string, id: string, hp?: number) => monsterInit(monster(kind)!, { id, ...(hp !== undefined ? { hp } : {}) });
 const abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 };
 const UNARMED: Attack = {
@@ -248,5 +249,102 @@ describe('Slow Fall, Stillness of Mind, Unarmored Movement', () => {
     expect(b.creatures['mo']!.climbing).toBe(true);
     expect(checkPath(b, b.creatures['mo']!, [sq(5, 1)]).costFt).toBe(20);
     expect(checkPath(b, b.creatures['ana']!, [sq(5, 2)]).costFt).toBe(35);
+  });
+});
+
+describe('Way of the Open Hand', () => {
+  const open = (t: Partial<MonkTraits> = {}) => monk({ openHand: true, wholeness: { amount: 15 }, ...t });
+
+  it('Open Hand Technique: a flurry hit topples (Dex save) or pushes 15 ft (Str save); the pick holds for the next strike', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, open());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 1]);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    /* Hit for 1 + 3; Dex save 1 fails: prone. */
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true }, [15, 1, 1], mo);
+    expect(t.c('g').conditions).toContain('prone');
+    /* Push (with advantage on the prone goblin): Str save 1 fails, 15 ft straight back. */
+    const r = t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true, technique: 'push' }, [15, 15, 1, 1], mo);
+    expect(ev(r, 'technique.set')).toMatchObject({ technique: 'push' });
+    expect(t.c('g').pos).toEqual(sq(6, 1));
+    replays(t);
+  });
+
+  it('Stifle: no reactions until the end of the monk’s next turn; not without the subclass', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, open());
+    t.hero('plain', 3, 2, monk());
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 10, 1]);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'unarmed', flurry: true, technique: 'stifle' }, [15, 1], mo);
+    expect(t.c('g').stifled).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('g').stifled).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'plain' }, [], player('plain'));
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    expect(t.c('g').stifled).toBeFalsy();
+    t.do({ type: 'attack', attackerId: 'plain', targetId: 'g', attackId: 'shortsword' }, [1], player('plain'));
+    expect(t.refuse({ type: 'attack', attackerId: 'plain', targetId: 'g', attackId: 'unarmed', flurry: true, technique: 'stifle' }, player('plain'))).toBe(
+      'invalid',
+    );
+  });
+
+  it('Wholeness of Body: the action, three times the monk level, once a long rest', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, { ...open(), hp: 2 });
+    t.monster(mob('goblin', 'g', 40), 6, 1);
+    t.start([20, 1]);
+    const r = t.do({ type: 'wholeness', creatureId: 'mo' }, [], mo);
+    expect(ev(r, 'body.mended')).toMatchObject({ amount: 15, action: true });
+    expect(t.c('mo').turn.actionUsed).toBe(true);
+    expect(t.c('mo').usesSpent?.['wholeness-of-body']).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.refuse({ type: 'wholeness', creatureId: 'mo' }, mo)).toBe('invalid');
+    replays(t);
+  });
+});
+
+describe('Sanctuary and Tranquility', () => {
+  it('a foe makes a Wisdom save to attack the warded; a failure spends nothing but bars that target this turn', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({ tranquility: true }));
+    t.hero('ana', 2, 3);
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([1, 1, 20]);
+    /* Goblin Wis -1: 5 fails DC 13. */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'scimitar' }, [5]);
+    expect(ev(r, 'sanctuary.balked')).toMatchObject({ creatureId: 'g', targetId: 'mo' });
+    expect(t.c('g').turn).toMatchObject({ actionUsed: false, attacksMade: 0 });
+    expect(t.refuse({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'scimitar' })).toBe('invalid');
+    /* Someone else, no save. */
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'shortbow' }, [1, 1]);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    /* A new turn: a save of 20 gets through. */
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], player('ana'));
+    t.do({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'scimitar' }, [20, 1]);
+    replays(t);
+  });
+
+  it('Tranquility breaks when the monk attacks a foe; the spell wards with the caster’s DC', () => {
+    const t = new Table();
+    t.hero('mo', 2, 1, monk({ tranquility: true }));
+    t.hero('cl', 2, 3, { spellcasting: CLERIC_SANCTUARY });
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([20, 10, 1]);
+    t.do({ type: 'attack', attackerId: 'mo', targetId: 'g', attackId: 'shortsword' }, [1], mo);
+    expect(t.c('mo').usesSpent?.tranquility).toBe(1);
+    t.do({ type: 'turn.end', creatureId: 'mo' }, [], mo);
+    t.do({ type: 'cast', casterId: 'cl', spellId: 'srd51:spell:sanctuary', targets: ['mo'] }, [], player('cl'));
+    expect(t.c('mo').effects.find((fx) => fx.mods.sanctuary)?.mods.sanctuary).toBe(13);
+    t.do({ type: 'turn.end', creatureId: 'cl' }, [], player('cl'));
+    /* Goblin Wis save 2 fails. */
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'mo', attackId: 'scimitar' }, [2]);
+    expect(ev(r, 'sanctuary.balked')).toBeTruthy();
+    replays(t);
   });
 });

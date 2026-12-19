@@ -1142,8 +1142,8 @@
                   {
                     "id": "open-hand-technique",
                     "name": "Open Hand Technique",
-                    "summary": "When Flurry of Blows hits, impose one: a Dexterity save or fall prone; a Strength save or be pushed 15 ft; or no reactions until the end of your next turn.",
-                    "automated": false
+                    "summary": "Each Flurry of Blows hit also does one of three, picked on the Flurry tile: Topple (a Dexterity save or fall prone), Push (a Strength save or be shoved 15 ft away), or Stifle (no reactions until the end of your next turn). Your ki save DC.",
+                    "automated": true
                   }
                 ]
               }
@@ -1239,8 +1239,8 @@
               {
                 "id": "wholeness-of-body",
                 "name": "Wholeness of Body",
-                "summary": "Action: regain hit points equal to three times your monk level.",
-                "automated": false,
+                "summary": "Action: regain hit points equal to three times your monk level, once per long rest.",
+                "automated": true,
                 "uses": { "max": 1, "per": "long" }
               }
             ]
@@ -1364,8 +1364,9 @@
               {
                 "id": "tranquility",
                 "name": "Tranquility",
-                "summary": "After a long rest you have the effect of a sanctuary spell (Wisdom save, DC 8 + proficiency + Wis) until your next long rest.",
-                "automated": false
+                "summary": "From each long rest you are warded as by Sanctuary (your ki save DC) until you attack or cast a spell at a foe.",
+                "automated": true,
+                "uses": { "max": 1, "per": "long" }
               }
             ]
           }

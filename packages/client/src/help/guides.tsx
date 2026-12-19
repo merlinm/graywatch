@@ -899,6 +899,16 @@ const HOUSE_RULES: HelpGuide = {
             turn and shallow water does not slow you.
           </li>
           <li>
+            <b>The Way of the Open Hand</b> (monk) shows a Flurry of Blows tile for each technique: <i>Topple</i>, <i>Push</i> or <i>Stifle</i>. The one you
+            start with holds for the second strike unless you pick another. <i>Wholeness of Body</i> is in the start menu, once a long rest. <i>Tranquility</i>{' '}
+            wards the monk from each long rest until it attacks or casts at a foe.
+          </li>
+          <li>
+            <b>Sanctuary</b> (the spell, and Tranquility): a foe that tries to attack the warded creature or cast a spell at it first makes a Wisdom save. On a
+            failure nothing is spent, but it cannot target that creature again this turn, so it must pick someone else. Spells that fill an area are not
+            stopped. The ward ends when the warded creature attacks or casts at a foe.
+          </li>
+          <li>
             <b>Slow Fall</b> (monk) has no falling to soften here, so it lands you on your feet instead: when a foe would knock you prone, your reaction keeps
             you standing. It is an automatic reaction, switched off under Reactions. <b>Ki-Empowered Strikes</b> has no magic resistance to overcome either:
             your unarmed strikes ignore resistance to bludgeoning damage.
