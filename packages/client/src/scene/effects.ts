@@ -119,7 +119,7 @@ export type Fx =
    * caster and smaller ones winking in round it like raindrops, drawn like a
    * neon tube. `holy`: a holy sign (an ankh, a sun cross, an eye in a
    * triangle), for a cleric's and a paladin's spells; `pact`: a dark red,
-   * nearly purple pentagram, for a warlock's; `arcane`: a geometric sign for the rest.
+   * nearly purple pentagram, for a warlock's; `arcane`: a star-gazer's sign (a planet, the Moon, the Ram) for the rest.
    * `glyph` picks which sign of its kind.
    */
   | { id: number; kind: 'sigil'; at: Cell; sizeFt: number; style: SigilStyle; glyph: number; seed: number; color: string; delay: number; duration: number }
@@ -728,7 +728,7 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
               at: c.pos,
               sizeFt: c.sizeFt,
               style,
-              glyph: Math.floor(Math.random() * 3),
+              glyph: Math.floor(Math.random() * 6),
               seed: Math.floor(Math.random() * 1e9),
               color: style === 'holy' ? DIVINE_NEON : style === 'pact' ? PACT_NEON : (NEON[damageTypeOf(sp) ?? ''] ?? ARGON),
               delay: 0,

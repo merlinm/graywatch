@@ -4519,6 +4519,29 @@ table.pointbuy td.bonus-choice button {
     transform: scale(1.08);
   }
 }
+/* An arcane sign turns slowly as it shines; its drops turn the other way, a little faster. */
+.sigil-arcane .sigil-sign .sigil-turn {
+  animation: sigil-turn linear both;
+}
+.sigil-arcane .sigil-drop .sigil-turn {
+  animation: sigil-turn-back 650ms linear both;
+}
+@keyframes sigil-turn {
+  from {
+    transform: rotate(-30deg);
+  }
+  to {
+    transform: rotate(40deg);
+  }
+}
+@keyframes sigil-turn-back {
+  from {
+    transform: rotate(25deg);
+  }
+  to {
+    transform: rotate(-35deg);
+  }
+}
 /* A drop: it winks in, spreads a little, and fades as it goes. */
 .sigil-drop {
   opacity: 0;
