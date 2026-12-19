@@ -1594,6 +1594,20 @@ describe('multiclassing', () => {
     expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
   });
 
+  it('a second class that casts from its 2nd level (paladin) has slots and something to prepare', () => {
+    const r = deriveSheet(dwarfFighter(), {
+      levels: [
+        { classId: 'srd51:class:fighter', hp: 10 },
+        { classId: 'srd51:class:paladin', hp: 6 },
+        { classId: 'srd51:class:paladin', hp: 6 },
+      ],
+    });
+    expect(r.sheet.spellcasting).toMatchObject({ ability: 'cha', slots: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0] });
+    expect(r.sheet.castings ?? [r.sheet.casting]).toHaveLength(1);
+    expect(r.sheet.casting).toMatchObject({ list: 'paladin', maxSpellLevel: 1, preparedMax: Math.max(1, r.sheet.mods.cha + 1) });
+    expect(r.sheet.casting!.preparable).toContain('srd51:spell:bless');
+  });
+
   it('takes at most four classes', () => {
     const c = fighter();
     for (const id of ['barbarian', 'monk', 'paladin'])

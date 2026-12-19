@@ -39,7 +39,7 @@ import {
   attackNotes,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pips } from '../character/Pips';
 import { PortraitFx } from '../character/PortraitFx';
 import { StatShape } from '../character/StatShape';
@@ -145,6 +145,40 @@ export const AtkIcon = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 );
+/* A section's fold: a chevron that hides its rows, remembered on this browser. */
+const FOLD_KEY = 'gw.sheet.folded';
+const readFolds = (): Record<string, boolean> => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+};
+function FoldButton({ id, open, onToggle }: { id: string; open: boolean; onToggle: (id: string) => void }) {
+  return (
+    <button
+      type="button"
+      className={`fold-btn ${open ? 'open' : ''}`}
+      aria-expanded={open}
+      aria-label={open ? 'Fold away' : 'Unfold'}
+      onClick={() => onToggle(id)}
+    >
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M3 4.5l3 3 3-3" />
+      </svg>
+    </button>
+  );
+}
+function FoldHead({ id, open, onToggle, children }: { id: string; open: boolean; onToggle: (id: string) => void; children: ReactNode }) {
+  return (
+    <h3>
+      <span className="fold-label">
+        <FoldButton id={id} open={open} onToggle={onToggle} />
+        {children}
+      </span>
+    </h3>
+  );
+}
 const titleCase = (s: string) => s.replace(/(^|[-\s])(\w)/g, (_, p, ch) => (p === '-' ? ' ' : p) + ch.toUpperCase());
 const tail = (id: string | null) => (id ? titleCase(id.split(':').pop()!) : '');
 
@@ -528,6 +562,17 @@ export function Sheet({
     action && JSON.stringify({ ...action, targets: undefined, mode: undefined }) === JSON.stringify({ ...a, targets: undefined, mode: undefined });
   const pick = (a: Action) => onAction(on(a) ? null : a);
   /* The rarer things it can do: the start menu lists the same. */
+  const [folded, setFolded] = useState<Record<string, boolean>>(readFolds);
+  const toggleFold = (id: string) =>
+    setFolded((f) => {
+      const next = { ...f, [id]: !f[id] };
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify(next));
+      } catch {
+        /* Private mode: folds last for the page only. */
+      }
+      return next;
+    });
   const specials = specialActs(c, { inCombat, isTurn, engineOff, zones, creatures, companions: sheet?.companions });
   const subtitle = sheet
     ? sheet.classes && sheet.classes.length > 1
@@ -744,52 +789,71 @@ export function Sheet({
         </section>
       )}
 
-      {/* The rarer actions (Help is on the map bar), as the start menu has them: the section only when one applies. */}
+      {/* The rarer actions (Help is on the map bar), as the start menu has them, carded like attacks: the section only when one applies; none that cannot be played now. */}
       {canAct && specials.some((x) => !x.why) && (
         <section>
-          <h3>Actions</h3>
-          <div className="buttons">
-            {specials
-              .filter((x) => !x.why)
-              .map((x) =>
-                x.choices ? (
-                  /* A pick of many (the beasts of a Wild Shape): a list, sent as one is chosen. */
-                  <select
-                    key={x.key}
-                    value=""
-                    disabled={!!x.why}
-                    title={`${x.title} (an action in a fight)${x.why ? ` — ${x.why}` : ''}`}
-                    onChange={(e) => {
-                      const o = x.choices!.find((y) => y.key === e.target.value);
-                      if (o) void submit(o.intent);
-                    }}
-                  >
-                    <option value="">{x.name}…</option>
-                    {x.choices.map((o) => (
-                      <option key={o.key} value={o.key} title={o.title}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <button
-                    key={x.key}
-                    className={x.lit || (x.pick && on(x.pick)) ? 'on' : ''}
-                    disabled={!!x.why}
-                    title={`${x.title}${x.cost === 'free' ? '' : ` (${x.cost === 'bonus' ? 'a bonus action' : 'an action'} in a fight)`}${x.why ? ` — ${x.why}` : ''}`}
-                    onClick={() => (x.pick ? pick(x.pick) : x.intent && submit(x.intent))}
-                  >
-                    {x.name}
-                  </button>
-                ),
-              )}
-          </div>
+          <FoldHead id="actions" open={!folded.actions} onToggle={toggleFold}>
+            Actions
+          </FoldHead>
+          {!folded.actions && (
+            <ul className="rows">
+              {specials
+                .filter((x) => !x.why)
+                .map((x) => {
+                  const lit = !!x.lit || (!!x.pick && !!on(x.pick));
+                  const cost = x.cost === 'free' ? 'free' : x.cost === 'bonus' ? 'bonus action' : 'action';
+                  return (
+                    <li key={x.key} className="atk-li">
+                      <div className={`row atk-card act-card ${lit ? 'on' : ''}`} title={x.title}>
+                        <span className="row-name">{x.name}</span>
+                        <span className="atk-acts" role="group" aria-label={x.name}>
+                          {x.choices ? (
+                            /* A pick of many (the beasts of a Wild Shape): a list, sent as one is chosen. */
+                            <select
+                              value=""
+                              aria-label={x.name}
+                              onChange={(e) => {
+                                const o = x.choices!.find((y) => y.key === e.target.value);
+                                if (o) void submit(o.intent);
+                              }}
+                            >
+                              <option value="">Pick…</option>
+                              {x.choices.map((o) => (
+                                <option key={o.key} value={o.key} title={o.title}>
+                                  {o.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <button
+                              className={lit ? 'on' : ''}
+                              aria-pressed={lit}
+                              aria-label={x.name}
+                              title={x.pick ? `${x.title}. Then click the target.` : x.title}
+                              onClick={() => (x.pick ? pick(x.pick) : x.intent && submit(x.intent))}
+                            >
+                              {x.pick ? <AtkIcon d={ATK_ICONS.hit} /> : '✦'}
+                            </button>
+                          )}
+                        </span>
+                        <span className="row-sub">
+                          <b>{cost}</b> · {x.title}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
         </section>
       )}
 
       <section>
         <h3>
-          Attacks{c.attacksPerAction > 1 ? ` (${c.attacksPerAction} per action)` : ''}
+          <span className="fold-label">
+            <FoldButton id="attacks" open={!folded.attacks} onToggle={toggleFold} />
+            Attacks{c.attacksPerAction > 1 ? ` (${c.attacksPerAction} per action)` : ''}
+          </span>
           {canAct && (engineOff || gm) && (
             <RollBar
               label="Attack with"
@@ -799,137 +863,139 @@ export function Sheet({
             />
           )}
         </h3>
-        {wield && sheet && <WieldBar wield={wield} items={sheet.items} onWield={onWield} onDual={onDual} />}
-        <ul className="rows">
-          {c.attacks
-            .filter((a) => !attackGone(a))
-            .map((a) => {
-              const picked = !engineOff && !!on({ kind: 'attack', attackId: a.id });
-              const gone = attackGone(a);
-              const attack = () => pick({ kind: 'attack', attackId: a.id, ...(gm && hitMode !== 'normal' ? { mode: hitMode } : {}) });
-              /*
-               * One card, engine on or off: the name, then to hit, damage and reach. At its right, with the engine on,
-               * the attack (picked, then its target clicked, or dragged to); with it off, rolls to the log of to hit, damage and a critical.
-               */
-              return (
-                <li key={a.id} className="atk-li">
-                  <div className={`row atk-card ${picked ? 'on' : ''} ${gone ? 'spent' : ''}`}>
-                    <span className="row-name">
-                      {a.name}
-                      {a.notProficient && <NoProf />}
-                      <AttackBook
-                        name={a.name}
-                        notes={attackNotes(a, sheet?.items)}
-                        onShare={canAct || gm ? () => void submit({ type: 'attack.share', creatureId: c.id, attackId: a.id }) : undefined}
-                      />
-                    </span>
-                    <span className="atk-acts" role="group" aria-label={`${a.name}: roll`}>
-                      {engineOff ? (
-                        <>
+        {!folded.attacks && wield && sheet && <WieldBar wield={wield} items={sheet.items} onWield={onWield} onDual={onDual} />}
+        {!folded.attacks && (
+          <ul className="rows">
+            {c.attacks
+              .filter((a) => !attackGone(a))
+              .map((a) => {
+                const picked = !engineOff && !!on({ kind: 'attack', attackId: a.id });
+                const gone = attackGone(a);
+                const attack = () => pick({ kind: 'attack', attackId: a.id, ...(gm && hitMode !== 'normal' ? { mode: hitMode } : {}) });
+                /*
+                 * One card, engine on or off: the name, then to hit, damage and reach. At its right, with the engine on,
+                 * the attack (picked, then its target clicked, or dragged to); with it off, rolls to the log of to hit, damage and a critical.
+                 */
+                return (
+                  <li key={a.id} className="atk-li">
+                    <div className={`row atk-card ${picked ? 'on' : ''} ${gone ? 'spent' : ''}`}>
+                      <span className="row-name">
+                        {a.name}
+                        {a.notProficient && <NoProf />}
+                        <AttackBook
+                          name={a.name}
+                          notes={attackNotes(a, sheet?.items)}
+                          onShare={canAct || gm ? () => void submit({ type: 'attack.share', creatureId: c.id, attackId: a.id }) : undefined}
+                        />
+                      </span>
+                      <span className="atk-acts" role="group" aria-label={`${a.name}: roll`}>
+                        {engineOff ? (
+                          <>
+                            <button
+                              disabled={!canAct}
+                              aria-label="Roll to hit"
+                              title={`Roll to hit${hitMode === 'normal' ? '' : ` with ${hitMode}`}`}
+                              onClick={() => rollHit(a)}
+                            >
+                              <AtkIcon d={ATK_ICONS.hit} />
+                            </button>
+                            <button
+                              disabled={!canAct || !a.damage.length}
+                              aria-label="Roll damage"
+                              title="Roll damage"
+                              onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id })}
+                            >
+                              <AtkIcon d={ATK_ICONS.damage} />
+                            </button>
+                            <button
+                              disabled={!canAct || !a.damage.length}
+                              aria-label="Roll critical damage"
+                              title="Roll critical damage: every damage die twice"
+                              className="crit"
+                              onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, crit: true })}
+                            >
+                              <AtkIcon d={ATK_ICONS.crit} />
+                            </button>
+                          </>
+                        ) : (
                           <button
-                            disabled={!canAct}
-                            aria-label="Roll to hit"
-                            title={`Roll to hit${hitMode === 'normal' ? '' : ` with ${hitMode}`}`}
-                            onClick={() => rollHit(a)}
+                            className={picked ? 'on' : ''}
+                            disabled={!canAct || !!gone}
+                            aria-pressed={picked}
+                            aria-label={`Attack with ${a.name}`}
+                            title={gone ? `${gone}: no attack with ${a.name} this turn` : `Attack with ${a.name}: then click the target, or drag to it`}
+                            onClick={attack}
                           >
                             <AtkIcon d={ATK_ICONS.hit} />
                           </button>
-                          <button
-                            disabled={!canAct || !a.damage.length}
-                            aria-label="Roll damage"
-                            title="Roll damage"
-                            onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id })}
-                          >
-                            <AtkIcon d={ATK_ICONS.damage} />
-                          </button>
-                          <button
-                            disabled={!canAct || !a.damage.length}
-                            aria-label="Roll critical damage"
-                            title="Roll critical damage: every damage die twice"
-                            className="crit"
-                            onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, crit: true })}
-                          >
-                            <AtkIcon d={ATK_ICONS.crit} />
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          className={picked ? 'on' : ''}
-                          disabled={!canAct || !!gone}
-                          aria-pressed={picked}
-                          aria-label={`Attack with ${a.name}`}
-                          title={gone ? `${gone}: no attack with ${a.name} this turn` : `Attack with ${a.name}: then click the target, or drag to it`}
-                          onClick={attack}
-                        >
-                          <AtkIcon d={ATK_ICONS.hit} />
-                        </button>
-                      )}
-                    </span>
-                    <span className="row-sub">
-                      <b>{fmt(a.toHit)}</b> to hit · {damage(a)} · {reach(a)}
-                      {a.bonusAction && ' · bonus action'}
-                      {!engineOff && inCombat && a.doubleLoad && !spentLoads.includes(a.id) && (
-                        <span title="Crossbow Mechanic: this shot fires both bolts, -2 to hit and the damage dice once more on a hit"> · two bolts, −2</span>
-                      )}
-                    </span>
-                  </div>
-                  {/* Its weapon effects (Overdraw), stacked under it: once between short rests, gone from the list once used. */}
-                  {!engineOff &&
-                    weaponEffectsOf(a.source)
-                      .filter((fx) => (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) < 1)
-                      .map((fx) => {
-                        const bonus = fx.cost === 'bonus';
-                        const why = a.notProficient
-                          ? `not proficient with a ${a.name}`
-                          : bonus
-                            ? !inCombat
-                              ? 'in a fight'
-                              : !isTurn
-                                ? 'on its turn'
-                                : t.bonusUsed
-                                  ? 'Bonus action used'
-                                  : null
-                            : gone;
-                        if (why) return null;
-                        const instant = fxInstant(fx);
-                        const fxOn = !instant && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
-                        const made = fxAttack(fx, a, c.abilities);
-                        return (
-                          <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
-                            <span className="row-name">{fx.name}</span>
-                            <span className="atk-acts" role="group" aria-label={`${fx.name} with ${a.name}`}>
-                              <button
-                                className={fxOn ? 'on' : ''}
-                                disabled={!canAct || !!why}
-                                aria-pressed={fxOn}
-                                aria-label={`${fx.name} with ${a.name}`}
-                                title={why ? `${fx.name}: ${why}` : instant ? fx.summary : `${fx.summary} Then click the target.`}
-                                onClick={() =>
-                                  instant
-                                    ? void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id })
-                                    : pick({ kind: 'attack', attackId: a.id, effect: fx.id })
-                                }
-                              >
-                                {instant ? fx.ac ? `+${fx.ac}` : '✦' : <AtkIcon d={ATK_ICONS.hit} />}
-                              </button>
-                            </span>
-                            <span className="row-sub">
-                              {instant ? (
-                                <>{fxLine(fx)} · bonus action · once a short rest</>
-                              ) : (
-                                <>
-                                  <b>{fmt(made.toHit)}</b> to hit · {damage(made)}
-                                  {bonus ? ' · bonus action' : ''} · once a short rest
-                                </>
-                              )}
-                            </span>
-                          </div>
-                        );
-                      })}
-                </li>
-              );
-            })}
-        </ul>
+                        )}
+                      </span>
+                      <span className="row-sub">
+                        <b>{fmt(a.toHit)}</b> to hit · {damage(a)} · {reach(a)}
+                        {a.bonusAction && ' · bonus action'}
+                        {!engineOff && inCombat && a.doubleLoad && !spentLoads.includes(a.id) && (
+                          <span title="Crossbow Mechanic: this shot fires both bolts, -2 to hit and the damage dice once more on a hit"> · two bolts, −2</span>
+                        )}
+                      </span>
+                    </div>
+                    {/* Its weapon effects (Overdraw), stacked under it: once between short rests, gone from the list once used. */}
+                    {!engineOff &&
+                      weaponEffectsOf(a.source)
+                        .filter((fx) => (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) < 1)
+                        .map((fx) => {
+                          const bonus = fx.cost === 'bonus';
+                          const why = a.notProficient
+                            ? `not proficient with a ${a.name}`
+                            : bonus
+                              ? !inCombat
+                                ? 'in a fight'
+                                : !isTurn
+                                  ? 'on its turn'
+                                  : t.bonusUsed
+                                    ? 'Bonus action used'
+                                    : null
+                              : gone;
+                          if (why) return null;
+                          const instant = fxInstant(fx);
+                          const fxOn = !instant && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
+                          const made = fxAttack(fx, a, c.abilities);
+                          return (
+                            <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
+                              <span className="row-name">{fx.name}</span>
+                              <span className="atk-acts" role="group" aria-label={`${fx.name} with ${a.name}`}>
+                                <button
+                                  className={fxOn ? 'on' : ''}
+                                  disabled={!canAct || !!why}
+                                  aria-pressed={fxOn}
+                                  aria-label={`${fx.name} with ${a.name}`}
+                                  title={why ? `${fx.name}: ${why}` : instant ? fx.summary : `${fx.summary} Then click the target.`}
+                                  onClick={() =>
+                                    instant
+                                      ? void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id })
+                                      : pick({ kind: 'attack', attackId: a.id, effect: fx.id })
+                                  }
+                                >
+                                  {instant ? fx.ac ? `+${fx.ac}` : '✦' : <AtkIcon d={ATK_ICONS.hit} />}
+                                </button>
+                              </span>
+                              <span className="row-sub">
+                                {instant ? (
+                                  <>{fxLine(fx)} · bonus action · once a short rest</>
+                                ) : (
+                                  <>
+                                    <b>{fmt(made.toHit)}</b> to hit · {damage(made)}
+                                    {bonus ? ' · bonus action' : ''} · once a short rest
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                          );
+                        })}
+                  </li>
+                );
+              })}
+          </ul>
+        )}
       </section>
 
       {actions.some((s) => actionLeft(s) > 0 && !cantCast(s)) && (

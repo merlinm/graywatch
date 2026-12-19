@@ -8,6 +8,11 @@
  * rest get a line to their card. Whatever is not on screen just now (the
  * turn bar outside a fight) has no card. Back (or Escape, or a click on the
  * dimmed screen) returns to the areas; from there it closes.
+ *
+ * A player opens it too, and gets cards of their own, in their voice: only
+ * what a player has on screen, with one more area, the map itself, for what
+ * is done there with no button (moving, attacking), and their effects in its
+ * top left corner.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -20,8 +25,17 @@ interface Card {
   why: string;
 }
 
+/* A part of the screen with a line to its card: found by its data-help key, or by a selector. */
+interface Part extends Card {
+  sel?: string;
+  /** A section of the sheet, found by its heading (the sheet's sections have no class of their own). */
+  head?: RegExp;
+  /** Nothing on screen to point at (a way of doing something on the map): always shown, with no line. */
+  free?: boolean;
+}
+
 /* The top bar's controls, in the order they sit there. */
-const CONTROLS: Card[] = [
+const CONTROLS: Part[] = [
   {
     key: 'maps',
     title: 'Maps',
@@ -82,12 +96,7 @@ const CONTROLS: Card[] = [
   },
 ];
 
-/* A part of the screen with a line to its card: found by its data-help key, or by a selector. */
-interface Part extends Card {
-  sel?: string;
-}
-
-type AreaKey = 'top' | 'left' | 'right' | 'bottom';
+type AreaKey = 'top' | 'left' | 'right' | 'bottom' | 'map';
 interface Area {
   key: AreaKey;
   title: string;
@@ -97,7 +106,7 @@ interface Area {
   /** The side panel it opens, picked. */
   panel?: 'left' | 'right';
   /** The top bar's controls, badged (the top only). */
-  controls?: Card[];
+  controls?: Part[];
   parts: Part[];
 }
 
@@ -237,6 +246,285 @@ const AREAS: Area[] = [
   },
 ];
 
+/* A player's top bar, in the order it sits there: what they see of it, never the GM's switches. */
+const PLAYER_CONTROLS: Part[] = [
+  {
+    key: 'p-map',
+    sel: '.topbar .map-name',
+    title: 'This map',
+    what: 'the place the GM has brought your party to; the GM moves everyone on to the next.',
+    why: 'you are always where the story is, with no map to pick.',
+  },
+  {
+    key: 'p-round',
+    sel: '.topbar .combat-round',
+    title: 'The round',
+    what: "the fight's round, counting up (in a fight).",
+    why: 'a spell or an effect that lasts a few rounds: you can count them down.',
+  },
+  {
+    key: '3d',
+    title: '3D view',
+    what: 'tilts the map, stands the figures up and raises the walls, on your screen only.',
+    why: 'see height, cover and what blocks a shot before you move.',
+  },
+  {
+    key: 'p-dice',
+    sel: '.topbar .rolls-menu',
+    title: 'Your dice',
+    what: 'how your rolls are made here: as your account says, a Roll button each time, the server for you, or the dice you rolled yourself typed in. A choice the GM has taken away is not offered.',
+    why: 'real dice in your hand when it matters, speed when the fight is long.',
+  },
+  {
+    key: 'p-clock',
+    sel: '.topbar > span.muted',
+    title: 'The clock',
+    what: 'the minutes gone by in the story; the GM moves it on.',
+    why: 'spells, torches and rests last so long: this is how long you have.',
+  },
+  {
+    key: 'p-chip',
+    sel: '.topbar .chip',
+    title: 'Notes from the GM',
+    what: 'shown when the GM has locked movement, turned the rules engine off, or let tokens go through walls; click one for more.',
+    why: "you know why your token won't move, or why nothing is rolled for you.",
+  },
+  {
+    key: 'p-name',
+    sel: '.topbar .nav-menu',
+    title: 'Your name',
+    what: "Account (your name at the table, your settings, signing out); the Library of the game's rules; Help, with the guides, the welcome window and a demo battle.",
+    why: 'look a spell or an item up without leaving the map: it opens in a new tab.',
+  },
+];
+
+/* A player's help: their own areas, with the map itself added. */
+const PLAYER_AREAS: Area[] = [
+  {
+    key: 'top',
+    title: 'The top bar',
+    what: 'this map, the 3D view, your dice, the clock and your name; in a fight, the turn order under it.',
+    sels: ['.topbar', '.initiative'],
+    controls: PLAYER_CONTROLS,
+    parts: [
+      {
+        key: 'order',
+        sel: '.initiative',
+        title: 'The turn order',
+        what: 'everyone in the fight, in turn; click a face to find it on the map. A foe joins it once your party has seen it.',
+        why: 'when your turn comes, at a glance.',
+      },
+    ],
+  },
+  {
+    key: 'left',
+    title: 'Your sheet',
+    what: 'your character: attacks, actions, spells, checks and features, folded away behind this button.',
+    sels: ['[aria-label="Show the sheet panel"]', '.bar-portrait'],
+    panel: 'left',
+    parts: [
+      {
+        key: 'p-bar-portrait',
+        sel: '.topbar .bar-portrait',
+        title: 'Your face in the bar',
+        what: 'while the sheet panel is folded away, your character, small, beside the home button: opens your whole sheet in a new tab.',
+        why: 'your sheet without unfolding the panel over the map.',
+      },
+      {
+        key: 'p-tabs',
+        sel: '.panel.left .tabs',
+        title: 'Your creatures',
+        what: 'a tab for each creature you play on this map.',
+        why: 'a companion or a second character is one click away.',
+      },
+      {
+        key: 'p-portrait',
+        sel: '.panel.left .sheet-portrait',
+        title: 'Your portrait',
+        what: 'opens your whole sheet in a new tab; in a fight it says when it is your turn.',
+        why: 'everything about your character, the map still open beside it.',
+      },
+      {
+        key: 'p-reactions',
+        sel: '.panel.left .reactions',
+        title: 'Reactions',
+        what: 'ready or used this round; whether to be asked before an opportunity attack, or always or never take it; your automatic ones, each on or off; reaction spells (in a fight).',
+        why: "decide once, and the fight doesn't stop to ask you.",
+      },
+      {
+        key: 'p-attacks',
+        head: /^\W*Attacks/,
+        title: 'Attacks',
+        what: 'each weapon and attack with its bonus to hit, damage and reach: pick one, then click the foe on the map.',
+        why: 'everything you can strike with, and its numbers, in one place.',
+      },
+      {
+        key: 'p-actions',
+        head: /^\W*(Special )?actions/i,
+        title: 'Actions',
+        what: "what else your action or bonus action can do just now, set out like the attacks; what you can't use now is not shown.",
+        why: 'a feature of yours is used with a click, not forgotten.',
+      },
+      {
+        key: 'p-book',
+        sel: '.panel.left .atk-book',
+        title: 'The small book',
+        what: 'beside a weapon that does more than its numbers: what it does, with Post to chat to show the table.',
+        why: 'the table knows why that hit did what it did.',
+      },
+      {
+        key: 'p-spells',
+        head: /^\W*Spells/,
+        title: 'Spells',
+        what: 'your spells by level, with the slots left, your save DC and spell attack: pick one, then its targets on the map.',
+        why: 'what you can still cast today, at a glance.',
+      },
+      {
+        key: 'p-checks',
+        head: /^\W*Checks/,
+        title: 'Checks and saves',
+        what: 'click one to roll it; roll it with advantage or disadvantage when the GM says so.',
+        why: 'the GM asks for a roll, and it is one click.',
+      },
+    ],
+  },
+  {
+    key: 'map',
+    title: 'The map',
+    what: 'your token: moving it, attacking from it; the map tools; and what is on you, in the top left corner.',
+    sels: ['.toolbar[aria-label="Map tools"]', '.map-status'],
+    parts: [
+      {
+        key: 'p-move',
+        free: true,
+        title: 'Moving',
+        what: 'drag your token where it should go: its way is drawn with the feet it has left, and a warning shows where a foe could strike as you leave. Or click it, then right-click the spot (Shift shows the way first).',
+        why: 'the rules count your feet, so you only choose where.',
+      },
+      {
+        key: 'p-attack',
+        free: true,
+        title: 'Attacking',
+        what: 'pick an attack on your sheet or in the start menu, then click the foe. Advantage or disadvantage shows on the pointer before you strike.',
+        why: 'aim first, and know your odds before the dice.',
+      },
+      {
+        key: 'p-strike',
+        free: true,
+        title: 'Walking in to strike',
+        what: 'drag your token onto a foe, or right-click the foe with your token picked: it walks into reach and strikes with what is in its hand, or shoots from where it stands with a bow. A melee attack picked for a foe out of reach walks in too.',
+        why: 'a move and a strike in one gesture.',
+      },
+      {
+        key: 'p-menu',
+        free: true,
+        title: "Your token's menu",
+        what: 'right-click your own token for what it can do: attacks, spells and the rest.',
+        why: 'act from the map with your sheet folded away.',
+      },
+      {
+        key: 'p-tools',
+        sel: '.toolbar[aria-label="Map tools"]',
+        title: 'Map tools',
+        what: 'inspect, ping a spot for the table, the ruler, drag the map, and shapes to mark an area; each has a key (I, P, R, H, B).',
+        why: 'measure a jump or a spell before you commit, or show everyone where you mean.',
+      },
+      {
+        key: 'p-effects',
+        sel: '.map-status',
+        title: 'What is on you',
+        what: 'top left: what is on your character now, prone, blessed, poisoned and the rest, and gear you have adjusted; click one for what it does and how long it lasts.',
+        why: 'never forget you are prone before you try to run.',
+      },
+    ],
+  },
+  {
+    key: 'right',
+    title: 'The right panel',
+    what: 'the log and chat, dice and lore, folded away behind this button; and the view rail.',
+    sels: ['[aria-label="Show the log panel"]', '[data-help="view"]'],
+    panel: 'right',
+    parts: [
+      {
+        key: 'right-tabs',
+        sel: '.panel.right .tabs',
+        title: 'Log, Dice, Lore',
+        what: 'what has happened; dice to roll by hand; the handouts the GM has shared with you (a dot marks one you have not opened).',
+        why: "the table's memory, and your dice, beside the map.",
+      },
+      {
+        key: 'chat-toggle',
+        sel: '.panel.right .log-chat-toggle',
+        title: 'Show chat',
+        what: "chat goes to the campaign's Discord channel; tick to see it in the log too.",
+        why: 'one place to read everything, or a quiet log of the game alone.',
+      },
+      {
+        key: 'log',
+        sel: '.panel.right .log',
+        title: 'The log',
+        what: 'every roll, hit and spell, and what came of it, newest at the foot.',
+        why: 'settle "what did I roll?" in a glance.',
+      },
+      {
+        key: 'chatbox',
+        sel: '.panel.right .chatbox',
+        title: 'Say something',
+        what: 'chat to the table, or roll with /r (/r 1d20+3).',
+        why: 'a word to everyone, or a roll the GM asked for.',
+      },
+      {
+        key: 'view',
+        title: 'Your view',
+        what: 'zoom, fit and turn the map, and how it is drawn.',
+        why: 'see the map the way that suits you: only your screen changes.',
+      },
+    ],
+  },
+  {
+    key: 'bottom',
+    title: "The map's foot",
+    what: 'the start menu, and on your turn what you have left and End turn.',
+    sels: ['[data-help="turn"]', '.start-menu', '.map-conc', '.float-chat-button'],
+    parts: [
+      {
+        key: 'turn',
+        title: 'Your turn',
+        what: 'on your turn: the action, bonus action and reaction you have left, your movement, Dash, Dodge, Disengage and Help, and End turn.',
+        why: 'what is left of your turn, and the button to pass it on when you are done.',
+      },
+      {
+        key: 'start',
+        sel: '.start-menu',
+        title: 'Start menu',
+        what: 'everything your character can do now: spells, attacks, features, reactions. It stays open while you play; off your turn it shows your reactions.',
+        why: 'play your turn with the sheet folded away and the map at its biggest.',
+      },
+      {
+        key: 'p-conc',
+        sel: '.map-conc',
+        title: 'Concentration',
+        what: 'a gold eye while you hold a spell: click it for the spell and the time left, or to let it go.',
+        why: 'one spell held at a time: you see which, and drop it when you choose.',
+      },
+      {
+        key: 'chat',
+        sel: '.float-chat-button',
+        title: 'Chat over the map',
+        what: 'the log and chat in a window over the map, small, medium or large.',
+        why: 'keep talking with the side panel folded away.',
+      },
+    ],
+  },
+];
+
+/* Each set of cards, and its guide. */
+const SETS = {
+  gm: { areas: AREAS, controls: CONTROLS, guide: helpHref('gm', 'toolbar'), guideName: 'The GM guide' },
+  player: { areas: PLAYER_AREAS, controls: PLAYER_CONTROLS, guide: helpHref('player', 'screen'), guideName: 'The player guide' },
+};
+type CardSet = (typeof SETS)['gm'];
+
 interface Box {
   x: number;
   y: number;
@@ -252,7 +540,17 @@ function boxOfEl(el: Element | null | undefined): Box | null {
   if (!r || !r.width || !r.height) return null;
   return { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD };
 }
-const boxOf = (c: Part) => boxOfEl(document.querySelector(c.sel ?? `[data-help="${c.key}"]`));
+const boxOf = (c: Part) => {
+  if (c.free) return null;
+  if (!c.head) return boxOfEl(document.querySelector(c.sel ?? `[data-help="${c.key}"]`));
+  /* A sheet's section, by its heading: only while some of it shows on screen, and only the part that shows. */
+  const sec = [...document.querySelectorAll('.panel.left .sheet section')].find((el) => c.head!.test(el.firstElementChild?.textContent?.trim() ?? ''));
+  const b = boxOfEl(sec);
+  if (!b || b.y >= innerHeight - 24) return null;
+  return { ...b, h: Math.min(b.h, innerHeight - 8 - b.y) };
+};
+/** Whether a part has a card just now: on screen, or with nothing to point at. */
+const has = (c: Part, boxes: Record<string, Box | null>) => !!c.free || !!boxes[c.key];
 
 /** The box round several. */
 const union = (bs: Box[]): Box | null => {
@@ -284,12 +582,12 @@ function CardBody({ n, card }: { n: number; card: Card }) {
 
 type Measured = { size: { w: number; h: number }; boxes: Record<string, Box | null>; rings: Record<AreaKey, Box[]> };
 
-function measure(): Measured {
+function measure(set: CardSet): Measured {
   const boxes: Record<string, Box | null> = {};
-  for (const c of CONTROLS) boxes[c.key] = boxOf(c);
-  for (const a of AREAS) for (const p of a.parts) boxes[p.key] = boxOf(p);
+  for (const c of set.controls) boxes[c.key] = boxOf(c);
+  for (const a of set.areas) for (const p of a.parts) boxes[p.key] = boxOf(p);
   const rings = Object.fromEntries(
-    AREAS.map((a) => [a.key, a.sels.flatMap((sel) => [...document.querySelectorAll(sel)].map(boxOfEl).filter((b): b is Box => !!b))]),
+    set.areas.map((a) => [a.key, a.sels.flatMap((sel) => [...document.querySelectorAll(sel)].map(boxOfEl).filter((b): b is Box => !!b))]),
   ) as Record<AreaKey, Box[]>;
   return { size: { w: innerWidth, h: innerHeight }, boxes, rings };
 }
@@ -297,11 +595,20 @@ function measure(): Measured {
 export function MapHelp({
   onClose,
   onPanel,
+  gm = true,
 }: {
   onClose(): void;
   /** Opens one side panel (folding the other), or folds both. */ onPanel(side: 'left' | 'right' | null): void;
+  /** The GM's cards, or a player's. */
+  gm?: boolean;
 }) {
-  const [m, setM] = useState<Measured>(() => ({ size: { w: innerWidth, h: innerHeight }, boxes: {}, rings: { top: [], left: [], right: [], bottom: [] } }));
+  const set = gm ? SETS.gm : SETS.player;
+  const areaList = set.areas;
+  const [m, setM] = useState<Measured>(() => ({
+    size: { w: innerWidth, h: innerHeight },
+    boxes: {},
+    rings: { top: [], left: [], right: [], bottom: [], map: [] },
+  }));
   const [area, setArea] = useState<AreaKey | null>(null);
   const [lines, setLines] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } }[]>([]);
   const partRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -315,23 +622,23 @@ export function MapHelp({
   useLayoutEffect(() => {
     const again = () => {
       setSqueeze(0);
-      setM(measure());
+      setM(measure(set));
     };
     again();
     addEventListener('resize', again);
     return () => removeEventListener('resize', again);
-  }, []);
+  }, []); /* eslint-disable-line react-hooks/exhaustive-deps */
 
   const pick = (k: AreaKey | null) => {
-    onPanel(AREAS.find((a) => a.key === k)?.panel ?? null);
+    onPanel(areaList.find((a) => a.key === k)?.panel ?? null);
     setSqueeze(0);
     setArea(k);
   };
   const back = () => (area ? pick(null) : onClose());
   /* Measured again once a pick has opened or folded a panel. */
   useLayoutEffect(() => {
-    setM(measure());
-  }, [area]);
+    setM(measure(set));
+  }, [area]); /* eslint-disable-line react-hooks/exhaustive-deps */
   useEffect(() => {
     /* Before the map screen's own keys (its Escape cancels what is being aimed). */
     const key = (e: KeyboardEvent) => {
@@ -344,15 +651,20 @@ export function MapHelp({
   }); /* eslint-disable-line react-hooks/exhaustive-deps */
 
   const { size, boxes, rings } = m;
-  const areas = AREAS.filter((a) => rings[a.key].length > 0);
-  const open = area ? AREAS.find((a) => a.key === area)! : null;
+  const areas = areaList.filter((a) => rings[a.key].length > 0);
+  const open = area ? areaList.find((a) => a.key === area)! : null;
   const controls = (open?.controls ?? []).filter((c) => boxes[c.key]);
-  const parts = (open?.parts ?? []).filter((c) => boxes[c.key]);
+  const parts = (open?.parts ?? []).filter((c) => has(c, boxes));
 
   /* Where the opened area's cards go: the top's in a grid below it; a side's in a column beside it; the foot's in a row above it. */
   const areaBox = open ? union(rings[open.key]) : null;
-  const cardsAt = ((): { left: number; top: number; width: number; height: number; kind: 'grid' | 'column' | 'row' } | null => {
+  const cardsAt = ((): { left: number; top: number; width: number; height: number; kind: 'grid' | 'column' | 'row' | 'mid' } | null => {
     if (!open || !areaBox) return null;
+    /* The map (a player's): in the middle of it, clear of the top bar and the foot. */
+    if (open.key === 'map') {
+      const width = Math.min(size.w - 140, 900);
+      return { left: (size.w - width) / 2, top: 120, width, height: size.h - 120 - 130, kind: 'mid' };
+    }
     if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 128, kind: 'column' };
     if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: 64, width: 300, height: size.h - 128, kind: 'column' };
     if (open.key === 'bottom') {
@@ -385,7 +697,7 @@ export function MapHelp({
     }
     /* Picking: a line from a side's card to the button its panel folded away behind. */
     if (!open)
-      for (const ar of AREAS) {
+      for (const ar of areaList) {
         const el = pickRefs.current[ar.key];
         const target = ar.panel ? rings[ar.key][0] : null;
         if (!el || !target) continue;
@@ -398,7 +710,7 @@ export function MapHelp({
     if (g && open?.key === 'top' && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
   }, [m, area, squeeze]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
-  const shown = open ? [...controls, ...parts].map((c) => boxes[c.key]!) : areas.flatMap((a) => rings[a.key]);
+  const shown = open ? [...controls, ...parts].flatMap((c) => (boxes[c.key] ? [boxes[c.key]!] : [])) : areas.flatMap((a) => rings[a.key]);
   const partCards = parts.map((c, i) => (
     <div
       key={c.key}
@@ -415,9 +727,12 @@ export function MapHelp({
   const pickAt = (a: Area): { left: number; top: number } => {
     const b = union(rings[a.key])!;
     const w = 260;
+    /* The map's card in the middle of the screen, the sides' moved out to clear it. */
+    const mid = areas.some((x) => x.key === 'map') ? 130 : 0;
+    if (a.key === 'map') return { left: size.w / 2 - w / 2, top: size.h / 2 - 50 };
     if (a.key === 'top') return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.min(size.h / 2 - 120, b.y + b.h + 16) };
-    if (a.key === 'left') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20), top: size.h / 2 - 40 };
-    if (a.key === 'right') return { left: Math.max(b.x - w - 24, size.w / 2 + 20), top: size.h / 2 - 40 };
+    if (a.key === 'left') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: size.h / 2 - 40 };
+    if (a.key === 'right') return { left: Math.max(b.x - w - 24, size.w / 2 + 20 + mid), top: size.h / 2 - 40 };
     return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.max(size.h / 2 + 70, b.y - 120) };
   };
 
@@ -479,7 +794,7 @@ export function MapHelp({
               <span className="map-help-more">
                 {a.panel
                   ? 'Open the panel ▸'
-                  : `${(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => boxes[c.key]).length} to see ▸`}
+                  : `${(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => has(c, boxes)).length} to see ▸`}
               </span>
             </button>
           </div>
@@ -493,8 +808,8 @@ export function MapHelp({
         <span>
           Help · <b>{open ? open.title : 'The map screen: pick an area'}</b>
         </span>
-        <a href={helpHref('gm', 'toolbar')} target="_blank" rel="noopener">
-          The GM guide ↗
+        <a href={set.guide} target="_blank" rel="noopener">
+          {set.guideName} ↗
         </a>
         <button className="map-help-close" onClick={onClose}>
           Close ✕

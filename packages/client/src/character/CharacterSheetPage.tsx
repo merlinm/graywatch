@@ -593,7 +593,8 @@ function Sheet({
           </Panel>
 
           <Panel title="Spells" className="cs-spells">
-            {!sheet.spellcasting || spells.length === 0 ? (
+            {/* A casting class with nothing prepared yet still shows its Prepare button. */}
+            {!sheet.spellcasting || (spells.length === 0 && castingsAll.length === 0) ? (
               <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
             ) : (
               <>

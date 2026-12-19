@@ -117,6 +117,7 @@ import { HEAD, ROLL_MS, heroOf, placeThrows, seatAngles, seatsFor, stayMs, type 
 import { Brand, NameMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp } from './MapHelp';
+import { PortraitFx } from '../character/PortraitFx';
 import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
 import { specialActs } from './specials';
 import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
@@ -1004,6 +1005,13 @@ export function ScenePage({
     seatOf.current = seatsFor(playerIds ? playerIds.split(',') : [], String(me.accountId), unplayed ? unplayed.split(',') : []);
   }, [playerIds, me.accountId, unplayed]);
   const own = useMemo(() => (board ? Object.values(board.creatures).filter((c) => c.controller === String(me.accountId)) : []), [board, me.accountId]);
+  /* The player's character for the bar's portrait: the one selected if it is theirs, else their first. */
+  const barChar = (() => {
+    if (gm || !view) return null;
+    const pickId = selected && own.some((c) => c.id === selected) ? selected : null;
+    const id = pickId && view.characters[pickId] ? pickId : own.find((c) => view.characters[c.id])?.id;
+    return id ? (view.characters[id] ?? null) : null;
+  })();
 
   /* A new turn: the strip scrolls back to show whose it is, in the middle where it can be. */
   useEffect(() => {
@@ -2498,6 +2506,7 @@ export function ScenePage({
     <div className={`scene-layout${jolt?.kind === 'shake' ? ' shaking' : ''}`}>
       {mapHelp && (
         <MapHelp
+          gm={gm}
           onClose={closeHelp}
           onPanel={(side) => {
             setLeftOpen(side === 'left');
@@ -2538,6 +2547,29 @@ export function ScenePage({
           </svg>
         </button>
         <Brand />
+        {/* A player's own character, small, while the sheet panel is folded away: the way to its whole sheet without opening the panel. */}
+        {!gm &&
+          !leftOpen &&
+          barChar &&
+          (() => {
+            const ch = barChar;
+            const c = board.creatures[ch.id];
+            return (
+              <a
+                className="bar-portrait"
+                href={`#/character/${ch.id}/sheet`}
+                target="_blank"
+                rel="noreferrer"
+                title={`${c?.name ?? 'Your character'}: the whole sheet, in a new tab`}
+              >
+                <PortraitFx fx={ch.build.details.portraitFx}>
+                  <span className="sheet-face">
+                    {ch.portrait ? <img src={artUrl(ch.portrait, null, ch.id)} alt="" draggable={false} /> : <b>{initials(c?.name ?? '?')}</b>}
+                  </span>
+                </PortraitFx>
+              </a>
+            );
+          })()}
         <nav className="crumbs" aria-label="You are here">
           <a href={`#/campaign/${campaignId}`}>{campaignName}</a>
           <i aria-hidden="true">›</i>
