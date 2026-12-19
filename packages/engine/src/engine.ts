@@ -75,6 +75,7 @@ import {
 import {
   monster as monsterDef,
   monsterInit,
+  weapon,
   weaponEffect,
   weaponEffectKey,
   weaponEffectsOf,
@@ -1544,6 +1545,8 @@ function prepareAttack(
   /* Bracing Shot: a steadied ranged weapon attack hits more surely, and harder. */
   const brace = attacker.traits?.kengo?.bracingShot;
   const braced = !spellId && !reaction && !!brace && attacker.turn.braced && ctx.attack.kind === 'ranged';
+  /* Flourish: its next attack roll this turn, a weapon's. */
+  if (!spellId && !reaction && attacker.turn.poised) ctx.attack = { ...ctx.attack, toHit: ctx.attack.toHit + attacker.turn.poised };
   if (braced)
     ctx.attack = {
       ...ctx.attack,
@@ -2479,6 +2482,22 @@ function effectReady(c: Ctx, a: Creature, attackId: string, effectId: string, co
   if (used >= 1) fail('invalid', `${a.name} has used ${fx.name}: it comes back after a short rest`);
   live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: key, used: used + 1, reason: fx.name });
   return { fx, attack, with_ };
+}
+
+/** Quick Throw: this attack's weapon thrown (a melee one at its thrown range), without the ability modifier on its damage. */
+function throwOf(a: Creature, attackId: string): Attack {
+  const attack = a.attacks.find((x) => x.id === attackId) ?? fail('unknown_attack', `${a.name} has no attack "${attackId}"`);
+  const def = weapon(attack.source?.split('#')[0] ?? '');
+  if (!def?.properties.includes('thrown')) return fail('invalid', `a ${attack.name} is not a thrown weapon`);
+  const ability = attack.ability ?? (attack.kind === 'melee' ? 'str' : 'dex');
+  const cut = Math.max(0, abilityMod(a.abilities[ability]));
+  const { reachFt: _reach, ...rest } = attack;
+  return {
+    ...rest,
+    kind: 'ranged',
+    rangeFt: attack.rangeFt ?? def.rangeFt,
+    damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus - cut } : d)),
+  };
 }
 
 /** Nock and Loose: a bow's (not a crossbow's). */
@@ -5347,6 +5366,20 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged && !who.turn.ballet, ignore: asked });
   const left = movementBudget(who);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
+  /* Flourish: the first of the move, up to its slip, provokes nothing; the rest goes on as any move. */
+  const slip = (who.turn.slipFt ?? 0) - who.turn.movementUsedFt;
+  if (slip > 0 && check.firstLeave && !who.turn.disengaged && !who.turn.ballet) {
+    let k = 0;
+    while (k < path.length && checkPath(board(c), who, path.slice(0, k + 1), { provoke: false }).costFt <= slip) k += 1;
+    if (k > 0) {
+      const leg = path.slice(0, k).map((p) => ({ x: p.x, y: p.y }));
+      scene(c, { type: 'moved', creatureId: moverId, from: { ...who.pos }, path: leg, costFt: checkPath(board(c), who, leg, { provoke: false }).costFt });
+      zonesEntered(c, moverId, who.pos, leg);
+      tumbles(c, moverId, who.pos, leg);
+      if (k < path.length) combatMove(c, moverId, path.slice(k), asked);
+      return;
+    }
+  }
   /* Ballet of the Warrior: the dance stops at each enemy it comes within reach of, strikes, and goes on. */
   if (who.turn.ballet) return balletMove(c, who, path);
   const stop = check.firstLeave;
@@ -7076,8 +7109,16 @@ const HANDLERS: Handlers = {
     const who = acting(c, i.creatureId);
     if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
     if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (weaponEffect(i.effect)?.throw) fail('invalid', `${weaponEffect(i.effect)!.name} is thrown at a target: make it as an attack`);
     const { fx } = effectReady(c, who, i.attackId, i.effect, 'bonus');
-    scene(c, { type: 'weapon.effected', creatureId: who.id, effect: fx.id, name: fx.name });
+    scene(c, {
+      type: 'weapon.effected',
+      creatureId: who.id,
+      effect: fx.id,
+      name: fx.name,
+      ...(fx.slipFt ? { slipFt: fx.slipFt } : {}),
+      ...(fx.poised ? { poised: fx.poised } : {}),
+    });
     if (fx.ac)
       gainEffect(c, who.id, {
         id: `${c.w.scene.id}/${c.w.scene.version + 1}-wfx-${fx.id}`,
@@ -7897,6 +7938,20 @@ const HANDLERS: Handlers = {
       const how = i.flurry ? 'flurry' : 'bonus';
       if (waitForAttack(c, view(c, a.id), i.targetId, strike.id, how, mode)) return;
       resolveAttack(c, a.id, i.targetId, strike.id, false, undefined, how, mode);
+      return;
+    }
+    /* Quick Throw: a bonus-action weapon effect thrown at a target, without the ability modifier on its damage. */
+    if (i.effect !== undefined && weaponEffect(i.effect)?.cost === 'bonus') {
+      if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+      if (!weaponEffect(i.effect)!.throw) fail('invalid', `${weaponEffect(i.effect)!.name} is a bonus action, not an attack`);
+      view(c, i.targetId);
+      const thrown = throwOf(a, i.attackId);
+      /* Checked before the use is spent: out of range, nothing is lost. */
+      attackContext(board(c), a.id, i.targetId, thrown);
+      const { fx } = effectReady(c, a, i.attackId, i.effect, 'bonus');
+      const quick: Attack = { ...thrown, name: `${thrown.name}: ${fx.name}`, weaponFx: fx.id };
+      if (waitForAttack(c, a, i.targetId, quick, 'bonus', mode)) return;
+      resolveAttack(c, a.id, i.targetId, quick, false, undefined, 'bonus', mode);
       return;
     }
     /* An attack the body makes as a bonus action (a brackan's bite): not part of the Attack action. */

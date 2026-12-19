@@ -768,6 +768,15 @@ WEAPON_EFFECTS = [{
     'weapons': {W('mace'): {}, W('morningstar'): {}, W('flail'): {}},
     'summary': "One attack of your Attack action, ringing off the skull: on a hit, the target's next attack roll before the end of its next turn has "
                'disadvantage. Once between short rests.',
+}, {
+    'id': 'flourish', 'name': 'Flourish', 'cost': 'bonus', 'slipFt': 10, 'poised': 2,
+    'weapons': {W('shortsword'): {}, W('scimitar'): {}},
+    'summary': 'Bonus action: a spin of the blade. Your next 10 ft of movement this turn provokes no opportunity attacks, and your next attack roll '
+               'this turn has +2. Once between short rests.',
+}, {
+    'id': 'quick-throw', 'name': 'Quick Throw', 'cost': 'bonus', 'throw': True,
+    'weapons': {W('dagger'): {}, W('handaxe'): {}, W('light-hammer'): {}, W('javelin'): {}, W('dart'): {}},
+    'summary': 'Bonus action: the weapon thrown at a target in its range, without your ability modifier on its damage. Once between short rests.',
 }]
 
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)

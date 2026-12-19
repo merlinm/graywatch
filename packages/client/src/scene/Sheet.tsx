@@ -35,6 +35,7 @@ import {
   type SpellEntry,
   type SpellZone,
   type CharacterSheet,
+  type WeaponEffectDef,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
 import { useEffect, useState } from 'react';
@@ -49,6 +50,30 @@ import { GLYPH } from '../character/EquipSlots';
 
 export const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number) => Math.floor((score - 10) / 2);
+/** A weapon effect's attack as the engine makes it: its to hit and damage (Quick Throw: without the ability modifier). */
+export function fxAttack(fx: WeaponEffectDef, a: Attack, abilities: Record<Ability, number>): Attack {
+  const add = fx.weapons[a.source?.split('#')[0] ?? '']?.damage ?? 0;
+  const cut = fx.throw ? Math.max(0, mod(abilities[a.ability ?? (a.kind === 'melee' ? 'str' : 'dex')])) : 0;
+  return {
+    ...a,
+    toHit: a.toHit + (fx.toHit ?? 0),
+    damage: [
+      ...a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add - cut } : d)),
+      ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: a.damage[0]?.type ?? ('bludgeoning' as const) }] : []),
+    ],
+  };
+}
+/** A weapon effect that goes off at once, with no target (Parry, Flourish). */
+export const fxInstant = (fx: WeaponEffectDef) => fx.cost === 'bonus' && !fx.throw;
+/** What one that goes off at once does, in a line. */
+export const fxLine = (fx: WeaponEffectDef) =>
+  [
+    fx.ac ? `+${fx.ac} AC until your next turn` : '',
+    fx.slipFt ? `${fx.slipFt} ft free of opportunity attacks` : '',
+    fx.poised ? `+${fx.poised} on your next attack` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 export const damage = (a: Attack) => a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
 const reach = (a: Attack) => (a.kind === 'ranged' && a.rangeFt ? `${a.rangeFt[0]}/${a.rangeFt[1]}'` : `${a.reachFt ?? 5}'`);
 
@@ -849,7 +874,6 @@ export function Sheet({
                 {/* Its weapon effects (Overdraw): each one attack of the Attack action, once between short rests. */}
                 {!engineOff &&
                   weaponEffectsOf(a.source).map((fx) => {
-                    const add = fx.weapons[a.source!.split('#')[0]!]!.damage ?? 0;
                     const used = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
                     const bonus = fx.cost === 'bonus';
                     const why = used
@@ -865,14 +889,9 @@ export function Sheet({
                                 ? 'Bonus action used'
                                 : null
                           : gone;
-                    const fxOn = !bonus && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
-                    const made = {
-                      ...a,
-                      damage: [
-                        ...a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)),
-                        ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: a.damage[0]?.type ?? ('bludgeoning' as const) }] : []),
-                      ],
-                    };
+                    const instant = fxInstant(fx);
+                    const fxOn = !instant && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
+                    const made = fxAttack(fx, a, c.abilities);
                     return (
                       <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
                         <span className="row-name">
@@ -885,24 +904,23 @@ export function Sheet({
                             disabled={!canAct || !!why}
                             aria-pressed={fxOn}
                             aria-label={`${fx.name} with ${a.name}`}
-                            title={why ? `${fx.name}: ${why}` : bonus ? fx.summary : `${fx.summary} Then click the target.`}
+                            title={why ? `${fx.name}: ${why}` : instant ? fx.summary : `${fx.summary} Then click the target.`}
                             onClick={() =>
-                              bonus
+                              instant
                                 ? void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id })
                                 : pick({ kind: 'attack', attackId: a.id, effect: fx.id })
                             }
                           >
-                            {bonus ? '+' + String(fx.ac ?? 0) : <AtkIcon d={ATK_ICONS.hit} />}
+                            {instant ? fx.ac ? `+${fx.ac}` : '✦' : <AtkIcon d={ATK_ICONS.hit} />}
                           </button>
                         </span>
                         <span className="row-sub">
-                          {bonus ? (
-                            <>
-                              <b>+{fx.ac ?? 0} AC</b> until your next turn · bonus action · once a short rest
-                            </>
+                          {instant ? (
+                            <>{fxLine(fx)} · bonus action · once a short rest</>
                           ) : (
                             <>
-                              <b>{fmt(a.toHit + (fx.toHit ?? 0))}</b> to hit · {damage(made)} · once a short rest
+                              <b>{fmt(made.toHit)}</b> to hit · {damage(made)}
+                              {bonus ? ' · bonus action' : ''} · once a short rest
                             </>
                           )}
                         </span>

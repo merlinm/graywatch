@@ -99,6 +99,12 @@ export interface WeaponEffectDef {
   bleed?: string;
   /** The target's next attack roll before the end of its next turn has disadvantage (Rattle). */
   rattle?: boolean;
+  /** Its next this many feet of movement this turn provoke no opportunity attacks (Flourish). */
+  slipFt?: number;
+  /** Added to its next attack roll this turn (Flourish). */
+  poised?: number;
+  /** A bonus-action attack: the weapon thrown at a target, without the ability modifier on its damage (Quick Throw). */
+  throw?: boolean;
   weapons: Record<string, { damage?: number }>;
   summary: string;
 }

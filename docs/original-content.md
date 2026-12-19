@@ -421,6 +421,8 @@ A weapon class can carry a special effect that every weapon of that class shares
 - **Sweep** — glaives, halberds and pikes. On a hit, a Strength save (DC 8 + proficiency + Strength modifier) or the target falls prone.
 - **Trip** — whips. On a hit, a humanoid falls prone, no save.
 - **Twist the Blade** — daggers and sickles. On a hit, 1d6 more damage, and the wound bleeds 1d4 more at the start of the target's next turn.
+- **Flourish** — shortswords and scimitars. A bonus action: your next 10 ft of movement this turn provokes no opportunity attacks, and your next attack roll this turn has +2.
+- **Quick Throw** — daggers, handaxes, light hammers, javelins and darts. A bonus action: the weapon thrown at a target in its range, without your ability modifier on its damage.
 - **Rattle** — maces, morningstars and flails. On a hit, the target's next attack roll before the end of its next turn has disadvantage.
 
 ## Spells

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { decideCharacter, monster, monsterInit, scriptedRng, weapon, weaponAttack, weaponEffectsOf, type Attack } from '../src';
-import { ev, player, Table } from './helpers';
+import { ev, player, sq, Table } from './helpers';
 
 const ana = player('ana');
 const ABIL = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 };
@@ -213,5 +213,55 @@ describe('weapon effects on a hit', () => {
     const ac = t.c('ana').ac;
     t.do({ type: 'weapon.effect', creatureId: 'ana', attackId: 'quarterstaff', effect: 'defensive-stance' }, [], ana);
     expect(t.c('ana').ac).toBe(ac + 2);
+  });
+});
+
+describe('bonus-action weapon effects that move or throw', () => {
+  const arm = (id: string): Attack => ({
+    ...weaponAttack(weapon(id)!, { abilities: ABIL, profBonus: 2, proficient: true }),
+    source: `srd51:weapon:${id}`,
+  });
+  function table(id: string, foeX: number) {
+    /* A long hall: room to stand out of a throw's range. */
+    const t = new Table({ rows: ['#'.repeat(20), `#${'.'.repeat(18)}#`, `#${'.'.repeat(18)}#`, '#'.repeat(20)] });
+    t.hero('ana', 2, 1, { attacks: [arm(id)], sheet: { attacksPerAction: 1 } });
+    t.monster(monsterInit(monster('goblin')!, { id: 'g', hp: 80 }), foeX, 1);
+    t.start([15, 10]);
+    return t;
+  }
+
+  it('Flourish: the next 10 ft provoke nothing, and the next attack roll has +2', () => {
+    const t = table('shortsword', 3);
+    t.do({ type: 'weapon.effect', creatureId: 'ana', attackId: 'shortsword', effect: 'flourish' }, [], ana);
+    expect(t.c('ana').turn.bonusUsed).toBe(true);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'shortsword' }, [8, 3], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ toHit: 7, outcome: 'hit' });
+    /* Spent: the Attack action's next roll would not have it. */
+    expect(t.c('ana').turn.poised).toBeUndefined();
+    const m = t.do({ type: 'move', creatureId: 'ana', path: [sq(1, 1), sq(1, 2)] }, [], ana);
+    expect(t.types(m)).not.toContain('reaction.pending');
+    expect(t.c('ana').pos).toEqual(sq(1, 2));
+    /* Without it, the same move draws the goblin's opportunity attack. */
+    const plain = table('shortsword', 3);
+    expect(plain.types(plain.do({ type: 'move', creatureId: 'ana', path: [sq(1, 1), sq(1, 2)] }, [], ana))).toContain('reaction.pending');
+  });
+
+  it('Quick Throw: a bonus action, the weapon thrown without the ability modifier on its damage', () => {
+    const t = table('dagger', 5);
+    const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'dagger', effect: 'quick-throw' }, [15, 3], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ outcome: 'hit', bonus: true });
+    /* 1d4 3, no Strength. */
+    expect(t.c('g').hp).toBe(77);
+    expect(t.c('ana').turn).toMatchObject({ bonusUsed: true, attacksMade: 0, actionUsed: false });
+    expect(t.c('ana').usesSpent?.['wfx:quick-throw']).toBe(1);
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'dagger', effect: 'quick-throw' }, ana)).toBe('no_action');
+  });
+
+  it('Quick Throw is made at a target, not on its own; out of range it spends nothing', () => {
+    const t = table('handaxe', 17);
+    expect(t.refuse({ type: 'weapon.effect', creatureId: 'ana', attackId: 'handaxe', effect: 'quick-throw' }, ana)).toBe('invalid');
+    expect(t.refuse({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'handaxe', effect: 'quick-throw' }, ana)).not.toBe('invalid');
+    expect(t.c('ana').usesSpent?.['wfx:quick-throw'] ?? 0).toBe(0);
+    expect(t.c('ana').turn.bonusUsed).toBe(false);
   });
 });

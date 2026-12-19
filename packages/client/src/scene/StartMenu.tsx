@@ -27,7 +27,7 @@ import {
 import { castStart, castable } from './MetaChips';
 import type { Action } from './actions';
 import type { Special } from './specials';
-import { ATK_ICONS, AtkIcon, damage, fmt, RollBar } from './Sheet';
+import { ATK_ICONS, AtkIcon, damage, fmt, fxAttack, fxInstant, fxLine, RollBar } from './Sheet';
 
 /** A roll button on an attack's row, the engine off: to hit, damage, a critical. */
 type Roll = { label: string; icon: string; crit?: true; go: () => void };
@@ -209,39 +209,31 @@ export function StartMenu({
       : weaponEffectsOf(a.source)
           .filter((fx) => fx.cost === cost)
           .map((fx) => {
-            const add = fx.weapons[a.source!.split('#')[0]!]!.damage ?? 0;
             const spent = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
-            const made = {
-              ...a,
-              damage: [
-                ...a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)),
-                ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: a.damage[0]?.type ?? ('bludgeoning' as const) }] : []),
-              ],
-            };
-            if (fx.cost === 'bonus')
+            const made = fxAttack(fx, a, c.abilities);
+            const bonusWhy = !inCombat ? 'in a fight' : !isTurn ? 'on its turn' : t.bonusUsed ? 'Bonus action used' : null;
+            const why = spent
+              ? 'used: it comes back after a short rest'
+              : a.notProficient
+                ? `not proficient with a ${a.name}`
+                : fx.cost === 'bonus'
+                  ? bonusWhy
+                  : attackGone(a);
+            const use = spent ? 'used' : 'once a short rest';
+            if (fxInstant(fx))
               return {
                 key: `${a.id}:${fx.id}`,
                 name: `${fx.name} (${a.name})`,
-                detail: `+${fx.ac ?? 0} AC until your next turn · ${spent ? 'used' : 'once a short rest'}`,
-                why: spent
-                  ? 'used: it comes back after a short rest'
-                  : a.notProficient
-                    ? `not proficient with a ${a.name}`
-                    : !inCombat
-                      ? 'in a fight'
-                      : !isTurn
-                        ? 'on its turn'
-                        : t.bonusUsed
-                          ? 'Bonus action used'
-                          : null,
+                detail: `${fxLine(fx)} · ${use}`,
+                why,
                 title: fx.summary,
                 go: () => void submit({ type: 'weapon.effect', creatureId: c.id, attackId: a.id, effect: fx.id }),
               };
             return {
               key: `${a.id}:${fx.id}`,
               name: `${fx.name} (${a.name})`,
-              detail: `${fmt(a.toHit + (fx.toHit ?? 0))} to hit · ${damage(made)} · ${spent ? 'used' : 'once a short rest'}`,
-              why: spent ? 'used: it comes back after a short rest' : a.notProficient ? `not proficient with a ${a.name}` : attackGone(a),
+              detail: `${fmt(made.toHit)} to hit · ${damage(made)} · ${use}`,
+              why,
               title: fx.summary,
               on: same({ kind: 'attack', attackId: a.id, effect: fx.id }),
               go: () => pick({ kind: 'attack', attackId: a.id, effect: fx.id }),

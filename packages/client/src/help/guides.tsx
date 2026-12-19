@@ -1110,6 +1110,14 @@ const HOUSE_RULES: HelpGuide = {
               <li>
                 <i>Rattle</i> (mace, morningstar, flail): the target's next attack roll before the end of its next turn has disadvantage.
               </li>
+              <li>
+                <i>Flourish</i> (shortsword, scimitar): a bonus action on your turn; your next 10 ft of movement provokes no opportunity attacks, and your next
+                attack roll this turn has +2.
+              </li>
+              <li>
+                <i>Quick Throw</i> (dagger, handaxe, light hammer, javelin, dart): a bonus action, the weapon thrown at a target in its range, without your
+                ability modifier on its damage. Pick it, then click the target.
+              </li>
             </ul>
           </li>
           <li>

@@ -630,6 +630,10 @@ export interface TurnBudget {
   tolled?: boolean;
   /** Venom Fang spent this turn (Serpent). */
   venomed?: boolean;
+  /** Flourish: its moves provoke nothing until its movement used this turn reaches this many feet. */
+  slipFt?: number;
+  /** Flourish: added to its next attack roll this turn. */
+  poised?: number;
 }
 
 export interface DeathState {
@@ -2500,7 +2504,7 @@ export type SceneEvent =
   /** A channel of divinity used for an effect on itself (Sacred Weapon), as its action. */
   | { type: 'divinity.channeled'; creatureId: string; name: string }
   | { type: 'defend.shifted'; creatureId: string; amount: number }
-  | { type: 'weapon.effected'; creatureId: string; effect: string; name: string }
+  | { type: 'weapon.effected'; creatureId: string; effect: string; name: string; slipFt?: number; poised?: number }
   /** Wounding: wounds bled at the start of the holder's turn. */
   | { type: 'wounds.bled'; creatureId: string; wounds: number }
   /** Rewind: damage that would have dropped it to 0 HP never landed. */

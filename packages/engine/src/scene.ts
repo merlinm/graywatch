@@ -546,7 +546,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     case 'weapon.effected': {
       const turn = s.combat?.turns[e.creatureId];
-      if (turn) turn.bonusUsed = true;
+      if (!turn) break;
+      turn.bonusUsed = true;
+      if (e.slipFt) turn.slipFt = turn.movementUsedFt + e.slipFt;
+      if (e.poised) turn.poised = e.poised;
       break;
     }
     case 'defend.shifted': {
@@ -807,6 +810,8 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (!e.reaction && !(turn.targets ?? []).includes(e.targetId)) turn.targets = [...(turn.targets ?? []), e.targetId];
       if (e.shots) delete turn.nocked;
+      /* Flourish: the next attack roll took its bonus. */
+      if (!e.reaction) delete turn.poised;
       if (e.reaction) turn.reactionUsed = true;
       else if (e.whirlwind || e.ballet || e.cleave || e.ricochet || e.skewer || e.volley) break;
       else if (e.followThrough) turn.followThrough = true;
