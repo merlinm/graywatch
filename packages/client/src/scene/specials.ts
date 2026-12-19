@@ -3,7 +3,22 @@
  * spell left on the map, a mark moved, a touch made again. One list, read by the sheet and the start menu alike, so
  * that each new one shows in both.
  */
-import { FAMILIAR, MIRROR_REFLECTION, spell, weaveCharge, type Creature, type SheetCompanion, type Song, type SpellZone } from '@graywatch/engine';
+import {
+  FAMILIAR,
+  MIRROR_REFLECTION,
+  SHOT_NAME,
+  SHOTS,
+  SIGIL_NAME,
+  SIGILS,
+  spell,
+  weaveCharge,
+  type Creature,
+  type SheetCompanion,
+  type Shot,
+  type Sigil,
+  type Song,
+  type SpellZone,
+} from '@graywatch/engine';
 import type { Action } from './actions';
 
 export interface Special {
@@ -21,6 +36,14 @@ export interface Special {
   /** It is on (a stance taken, a song sung). */
   lit?: boolean;
 }
+
+/** A Fletchwarden's marked shots: what each does, at its DC. */
+const SHOT_GIFT: Record<Shot, (dc: number) => string> = {
+  ricochet: () => 'the arrow bounces, hit or miss, to the nearest other foe within 20 ft, with a new attack roll',
+  skewer: () => 'the arrow flies on as a 60-ft line, the same roll against every other creature along it',
+  stake: (dc) => `a hit pins the target (speed 0 until it pulls free, DC ${dc} Strength); a miss makes its square difficult ground`,
+  flare: (dc) => `the d8 is radiant; foes within 10 ft of the arrow make a DC ${dc} Constitution save or are blinded, and its light shows the unseen`,
+};
 
 /** A dryad's songs: what each does for friends within 30 ft of it. */
 export const SONGS: [Song, string, string][] = [
@@ -286,6 +309,115 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       title: `Once a turn while raging: a bolt on a creature within 30 ft, a DC ${eye.dc} Dexterity save, 2d8 lightning or half on a success`,
       why: offTurn ?? (c.raging === undefined ? 'only while raging' : (t.usedOnce ?? []).includes('eye-of-the-storm') ? 'once a turn' : null),
       pick: { kind: 'target', intent: 'storm.bolt', name: 'Eye of the Storm', send: { type: 'storm.bolt', creatureId: c.id } },
+    });
+  /* The Sigil Knight: a sigil kindled, the oldest lit one going dark in a burst past its slots. */
+  const knight = c.traits?.sigilKnight;
+  if (knight) {
+    const on = c.sigils ?? [];
+    const SIGIL_GIFT: Record<Sigil, string> = {
+      ember: '1d4 fire on your weapon hits; melee attackers that hit you take 1d4 fire',
+      rime: '1d4 cold on your weapon hits, which cut 10 ft off the target’s speed; enemies within 5 ft of you move at half speed',
+      storm: '1d4 lightning on your weapon hits, and the target takes no reactions until its turn; +10 ft speed',
+      quake: '1d4 thunder on your weapon hits, which shove the target 5 ft; +1 AC and nothing moves you',
+    };
+    for (const g of SIGILS) {
+      const goes = on.length >= knight.slots ? on[0] : undefined;
+      out.push({
+        key: `sigil-${g}`,
+        name: `${SIGIL_NAME[g]} Sigil`,
+        cost: inCombat ? 'bonus' : 'free',
+        title: `Kindle the ${SIGIL_NAME[g]} sigil: ${SIGIL_GIFT[g]}.${goes ? ` The ${SIGIL_NAME[goes]} sigil goes dark, bursting within ${knight.burstFt} ft (DC ${knight.dc} Dexterity save, 2d6, half on a success).` : ''}`,
+        why: on.includes(g) ? 'lit' : inCombat ? bonus : null,
+        intent: { type: 'sigil.kindle', creatureId: c.id, sigil: g },
+      });
+    }
+  }
+  /* The Defender: a foe beside it slammed back and down. */
+  const bash = c.traits?.defender?.bash;
+  if (bash && inCombat)
+    out.push({
+      key: 'shield-bash',
+      name: 'Shield Bash',
+      cost: 'bonus',
+      title: `Slam a foe within 5 ft: a DC ${bash.dc} Strength save, or it is driven 10 ft back and knocked prone`,
+      why: bonus,
+      pick: { kind: 'target', intent: 'shield.bash', name: 'Shield Bash', send: { type: 'shield.bash', creatureId: c.id } },
+    });
+  /* The Fletchwarden: a marked shaft nocked for the next bow shot, the Fated Shaft, a quick second shot, a storm of arrows, waymarks linked. */
+  const fw = c.traits?.fletchwarden;
+  if (fw && inCombat) {
+    const left = fw.uses - (c.usesSpent?.['marked-shafts'] ?? 0);
+    const nocked = t.nocked;
+    const marked = (t.usedOnce ?? []).includes('marked-shaft');
+    for (const s of SHOTS)
+      out.push({
+        key: `shaft-${s}`,
+        name: `${SHOT_NAME[s]} Shaft`,
+        cost: 'free',
+        title: `Nock a marked shaft for your next bow shot this turn (${left} left until a short rest): +1d8 and ${SHOT_GIFT[s](fw.dc)}.${nocked && !nocked.fated ? ' Nocked again, it changes the shot.' : ''}`,
+        why: offTurn ?? (nocked?.shots.includes(s) ? 'nocked' : nocked ? null : marked ? 'one a turn' : left < 1 ? 'none left until a short rest' : null),
+        lit: !!nocked?.shots.includes(s),
+        intent: { type: 'shaft.nock', creatureId: c.id, shot: s },
+      });
+    if (fw.fated)
+      out.push({
+        key: 'fated-shaft',
+        name: 'Fated Shaft',
+        cost: 'free',
+        title:
+          'Once a short rest: your next bow shot cannot miss, strikes as a critical hit, and carries two marked shots (nock each after this), spending no marked shafts',
+        why: offTurn ?? (nocked?.fated ? 'nocked' : (c.usesSpent?.['fated-shaft'] ?? 0) > 0 ? 'none left until a short rest' : null),
+        lit: !!nocked?.fated,
+        intent: { type: 'shaft.nock', creatureId: c.id, fated: true },
+      });
+    const bow = c.attacks.find((a) => a.kind === 'ranged' && /bow/i.test(a.id) && !/crossbow/i.test(a.id) && !a.id.endsWith('-thrown'));
+    if (fw.nockAndLoose && bow)
+      out.push({
+        key: 'nock-and-loose',
+        name: 'Nock and Loose',
+        cost: 'bonus',
+        title: `After the Attack action, one more ${bow.name} shot, without your ability modifier on its damage`,
+        why: bonus ?? (t.attacksMade === 0 ? 'after the Attack action' : null),
+        pick: { kind: 'target', intent: 'attack', name: 'Nock and Loose', send: { type: 'attack', attackerId: c.id, attackId: bow.id, nock: true } },
+      });
+    if (fw.storm)
+      out.push({
+        key: 'storm-of-shafts',
+        name: 'Storm of Shafts',
+        cost: 'action',
+        title: 'Your action: one attack roll against every foe within 30 ft of the creature you pick (no marked shot rides on it)',
+        why: action,
+        pick: { kind: 'target', intent: 'shaft.storm', name: 'Storm of Shafts', send: { type: 'shaft.storm', creatureId: c.id } },
+      });
+    if (fw.waymarks) {
+      out.push({
+        key: 'tripwire',
+        name: 'Tripwire',
+        cost: 'bonus',
+        title: 'Link two of your waymarks within 30 ft of each other: a foe crossing the line takes 2d6 piercing and makes a Dexterity save or falls prone',
+        why: bonus,
+        pick: { kind: 'link', name: 'Tripwire', as: 'tripwire', from: null },
+      });
+      out.push({
+        key: 'tether',
+        name: 'Tether',
+        cost: 'bonus',
+        title:
+          'Link a waymark whose stake pins a creature to another within 30 ft: the creature cannot move more than 15 ft from the other, even once it pulls free',
+        why: bonus,
+        pick: { kind: 'link', name: 'Tether', as: 'tether', from: null },
+      });
+    }
+  }
+  /* Staked: pull free, with the action and a Strength check. */
+  if (c.pinned)
+    out.push({
+      key: 'pull-free',
+      name: 'Pull free',
+      cost: 'action',
+      title: `Tear loose the stake that pins you: a DC ${c.pinned} Strength check`,
+      why: action,
+      intent: { type: 'pin.pull', creatureId: c.id },
     });
   /* The Sunforged: the noon sun let loose, once a rage. */
   const flare = c.traits?.solarFlare;

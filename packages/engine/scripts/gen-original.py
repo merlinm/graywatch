@@ -287,27 +287,44 @@ sub('druid', 'hive', 'Circle of the Hive', 'Druids who keep the great meadow-hiv
 
 # ---------------------------------------------------------------- fighter (3, 7, 10)
 
-sub('fighter', 'gladiator', 'Gladiator', 'Champions of the great arenas, who fight for the crowd and never stop moving.', {
-    '3': G(skills=['performance'], features=[
-        feat('arena-footwork', 'Arena Footwork', 'In light or medium armor you are hard to pin down: +1 AC in armor. You gain proficiency in Performance.', data={'acBonus': {'value': 1, 'when': 'armored'}}),
-        feat('crowd-pleaser', 'Crowd-Pleaser', 'Your critical hits come on a 19 or 20 with finesse or thrown weapons.', data=rider(needs=['finesse', 'thrown'], critOn=19))]),
-    '7': G(features=[feat('showstopper', 'Showstopper', 'Add your Charisma modifier to initiative.', data={'initiative': 'cha'})]),
-    '10': G(features=[feat('thumbs-down', 'Thumbs Down', 'Finesse and thrown weapon attacks deal +2 damage.', data=rider(needs=['finesse', 'thrown'], damage=2))]),
-})
-sub('fighter', 'bulwark', 'Bulwark', 'Shield-bearers of the old shield-walls, who hold the line so others can live.', {
+sub('fighter', 'executioner', 'Executioner', 'A finisher who keeps count: every blow marks a foe for the next, and nothing that falls low gets up again.', {
     '3': G(features=[
-        feat('shield-wall', 'Shield Wall', 'Trained behind a shield: +1 AC in armor.', data={'acBonus': {'value': 1, 'when': 'armored'}}),
-        feat('hold-the-line', 'Hold the Line', 'As a reaction when a creature within 5 ft attacks an ally, impose disadvantage on the attack.', auto=False)]),
-    '7': G(hpPerLevel=1, features=[feat('stalwart', 'Stalwart', 'Your hit point maximum rises by 1 per level.')]),
-    '10': G(resist=['bludgeoning', 'piercing', 'slashing'], features=[
-        feat('unbroken', 'Unbroken', 'You resist bludgeoning, piercing and slashing damage.')]),
+        feat('grim-tally', 'Grim Tally', 'Each of your melee weapon hits puts a tally mark on the creature. Your melee weapon hits on it deal 1d4 more for each mark already there, up to your proficiency bonus. The marks last until it dies or the fight ends.', data={'grimTally': True}),
+        feat('heavy-hand', 'Heavy Hand', 'Once on each of your turns, a melee weapon hit deals extra damage equal to your proficiency bonus.')]),
+    '7': G(features=[
+        feat('cleave', 'Cleave', "Once on each of your turns, when your melee weapon hit is a critical hit or drops a creature to 0 hit points, you strike the nearest other foe within your reach with the same weapon, free. A slain creature's tally marks pass to it. Each foe you drop also gives you 10 ft more movement this turn, and your movement provokes no opportunity attacks for the rest of the turn (Momentum).", data={'cleave': True})]),
+    '10': G(features=[
+        feat('finishing-blow', 'Finishing Blow', 'Against a creature below half its hit point maximum, your melee weapon hits deal one more weapon die and score a critical hit on a roll 1 lower.', data={'finishingBlow': True}),
+        feat('reap', 'Reap', 'Once on each of your turns, when your melee weapon hit leaves a foe with 20 hit points or fewer, it makes a Constitution save (DC 8 + your proficiency bonus + your Strength modifier) or drops to 0 hit points. A foe carrying three or more of your tally marks gets no save.', data={'reap': True})]),
 })
-sub('fighter', 'skirmisher', 'Skirmisher', 'Outriders and border scouts who strike from range and are gone before the answer comes.', {
-    '3': G(skills=['stealth'], features=[
-        feat('light-foot', 'Light Foot', '+10 ft speed while not in heavy armor. You gain proficiency in Stealth.', data={'speedBonus': 10, 'speedWhen': 'not-heavy'}),
-        feat('hawk-eye', 'Hawk Eye', 'Ranged weapon attacks deal +2 damage.', data=rider(kind='ranged', damage=2))]),
-    '7': G(features=[feat('first-arrow', 'First Arrow', 'Add your Wisdom modifier to initiative.', data={'initiative': 'wis'})]),
-    '10': G(features=[feat('deadeye', 'Deadeye', 'Your ranged weapon attacks score a critical hit on a 19 or 20.', data=rider(kind='ranged', critOn=19))]),
+sub('fighter', 'defender', 'Defender', 'A wall with a sword: you stand where the blows fall, hold the ground around you, and take the hurt meant for others.', {
+    '3': G(features=[
+        feat('shieldwall', 'Shieldwall', 'While you are conscious, you and each ally within 5 ft of you have +2 AC.', data={'shieldwall': True}),
+        feat('anchor', 'Anchor', 'While you are conscious, enemies within 5 ft of you move at half speed: the ground around you is hard going.')]),
+    '7': G(features=[
+        feat('shield-bash', 'Shield Bash', 'As a bonus action in a fight, you slam into a foe within 5 ft of you. It makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier) or is driven 10 ft straight away from you and knocked prone.', data={'shieldBash': True}),
+        feat('immovable', 'Immovable', 'While you are conscious, nothing can push or pull you or knock you prone against your will, and you have advantage on saves against being frightened.', data={'immovable': True, 'saveAdvantage': {'vs': 'frightened'}})]),
+    '10': G(features=[
+        feat('shared-wounds', 'Shared Wounds', 'When an ally within 10 ft of you takes damage from another creature, you take half of it (rounded down) in its place, your own resistances applying. No reaction is needed.', data={'sharedWounds': True}),
+        feat('last-stand', 'Last Stand', 'Once per long rest, when damage would drop you to 0 hit points, you drop to 1 instead. Until the end of your next turn, foes within 30 ft of you can attack no one but you.', data={'lastStand': True}, uses={'max': 1, 'per': 'long'})]),
+})
+sub('fighter', 'sigil-knight', 'Sigil Knight', 'Four elemental sigils are cut into your blade and armor: you kindle one to fight in fire, frost, storm or stone, and let it go dark in a burst.', {
+    '3': G(features=[
+        feat('kindle-sigil', 'Kindle a Sigil', "As a bonus action (free outside a fight), you kindle one of your four sigils; it stays lit until another takes its place. Your weapon hits deal 1d4 more damage of its element, with a touch of it, and it gives you a gift while lit. Ember (fire): a creature within 5 ft that hits you in melee takes 1d4 fire. Rime (cold): your hits cut the target's speed by 10 ft until the end of its next turn, and enemies within 5 ft of you move at half speed. Storm (lightning): your hits leave the target unable to take reactions until its next turn, and your speed rises by 10 ft. Quake (thunder): your hits shove a Large or smaller target 5 ft away, you have +1 AC, and nothing can push or pull you. When a sigil goes dark it bursts: each foe within 5 ft of you makes a Dexterity save (DC 8 + your proficiency bonus + your Strength or Dexterity modifier, the higher) or takes 2d6 damage of its element, half on a success.", data={'sigils': True})]),
+    '7': G(features=[
+        feat('sigil-flare', 'Sigil Flare', 'A sigil going dark bursts within 10 ft of you instead of 5.', data={'sigilBurstFt': 10})]),
+    '10': G(features=[
+        feat('twin-sigils', 'Twin Sigils', 'Two of your sigils can be lit at once, their hits, touches and gifts together. Kindling a third lets the older of the two go dark.', data={'sigilSlots': 2})]),
+})
+sub('fighter', 'fletchwarden', 'Fletchwarden', 'Archers who fletch every arrow for a purpose, and leave the field strung with the ones that missed.', {
+    '3': G(features=[
+        feat('marked-shafts', 'Marked Shafts', 'Twice your proficiency bonus times per short rest, once a turn, you can nock a marked shaft before a bow or crossbow shot. It deals +1d8 damage and carries one of four shots. Ricochet: after the attack, hit or miss, the arrow bounces to the nearest other foe within 20 ft of the first and makes a new attack roll against it. Skewer: the arrow flies on as a 60-ft line, and the same attack roll is compared to the AC of every other creature along it. Stake: a hit pins the target, whose speed is 0 until it uses its action to pull free with a Strength check (DC 8 + your proficiency bonus + your Dexterity modifier); a miss plants the arrow, making that square difficult ground for 1 minute. Flare: the d8 is radiant, foes within 10 ft of where the arrow falls make a Constitution save against the same DC or are blinded until the end of their next turn, and the spot burns with light 20 ft round for 1 minute, in which nothing invisible goes unseen.', data={'markedShafts': True}, uses={'max': 0, 'per': 'short', 'pb': 2}),
+        feat('nock-and-loose', 'Nock and Loose', 'When you take the Attack action, you can make one more bow shot as a bonus action, without your ability modifier on its damage.', data={'nockAndLoose': True})]),
+    '7': G(features=[
+        feat('waymarks', 'Waymarks', "Arrows from your marked shafts stay where they fell as waymarks for 1 minute. As a bonus action, you can link two waymarks within 30 ft of each other. Tripwire: a foe whose move crosses the line takes 2d6 piercing damage and makes a Dexterity save or falls prone (once a turn). Tether: if one waymark's stake still pins a creature, that creature can't move more than 15 ft from the other waymark for as long as they last, even after it pulls free. When you roll initiative with no marked shafts left, you regain two.", data={'waymarks': True})]),
+    '10': G(features=[
+        feat('storm-of-shafts', 'Storm of Shafts', "As an action, you loose a hail of arrows: one attack roll against every foe you choose within 30 ft of a creature you can shoot, each one hit taking your bow's damage. No marked shot rides on it.", data={'stormOfShafts': True}),
+        feat('fated-shaft', 'Fated Shaft', 'Once per short rest, you can nock the Fated Shaft before a bow or crossbow shot. It cannot miss, strikes as a critical hit, and carries two marked shots of your choice (+1d8 each), without spending marked shafts.', data={'fatedShaft': True}, uses={'max': 1, 'per': 'short'})]),
 })
 
 # ---------------------------------------------------------------- monk (3, 6, 11)

@@ -824,6 +824,60 @@ html.map-moving * {
   box-shadow: 0 0 8px 2px #ff5a3a;
 }
 /* A Channel Weaver's staff: the Charge it holds, crackling violet. */
+/* A Sigil Knight's lit sigils on its token. */
+.token-sigil circle {
+  stroke: #1a1208;
+  stroke-width: 1.2;
+}
+.token-sigil text {
+  text-anchor: middle;
+  font-weight: 700;
+  fill: #fff8e8;
+}
+.token-sigil.sigil-ember circle {
+  fill: #c8501e;
+}
+.token-sigil.sigil-rime circle {
+  fill: #4a8ab8;
+}
+.token-sigil.sigil-storm circle {
+  fill: #3a4ab0;
+}
+.token-sigil.sigil-quake circle {
+  fill: #6a5030;
+}
+/* A Sigil Knight's lit sigils, each in its element's colour. */
+.turn-pip.shaft {
+  width: auto;
+  min-width: 28px;
+  border-radius: 14px;
+  padding: 0 5px;
+  color: #f4ecd8;
+  border-color: #7a6a48;
+  background: radial-gradient(circle at 40% 35%, #8fa77e, #3c5236 75%);
+  font-size: 12px;
+}
+.turn-pip.shaft.nocked {
+  background: radial-gradient(circle at 40% 35%, #ffe3a0, #b07a22 75%);
+  color: #2a1a04;
+}
+.turn-pip.sigil {
+  color: #f2e8d0;
+  border-color: #8a7a5a;
+}
+.turn-pip.sigil-ember {
+  background: radial-gradient(circle at 40% 35%, #ffb35c, #b8401a 70%);
+}
+.turn-pip.sigil-rime {
+  background: radial-gradient(circle at 40% 35%, #dff6ff, #4a8ab8 70%);
+  color: #08223a;
+}
+.turn-pip.sigil-storm {
+  background: radial-gradient(circle at 40% 35%, #c8d8ff, #3a4ab0 70%);
+}
+.turn-pip.sigil-quake {
+  background: radial-gradient(circle at 40% 35%, #d8c09a, #6a5030 70%);
+}
 .turn-pip.weave {
   font-size: 14px;
   border-color: #c9b2ff;
@@ -9964,6 +10018,10 @@ button.lore-card-head {
     transform: rotate(360deg);
   }
 }
+/* A Fletchwarden's flare: its core flickers. */
+.shaft-flare-core {
+  animation: zone-shimmer 1.6s ease-in-out infinite;
+}
 /* Sleet Storm: a glaze of ice, cracks and glints, and sleet slanting down over it. */
 .ice-sheet {
   fill: rgba(214, 236, 250, 0.42);
@@ -10108,6 +10166,7 @@ button.lore-card-head {
 }
 @media (prefers-reduced-motion: reduce) {
   .zone-beam-rim,
+  .shaft-flare-core,
   .zone-aura-spin,
   .cloud-puff,
   .cloud-billow,

@@ -548,6 +548,52 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'cleave.struck':
+    case 'reap.struck': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), e.type === 'cleave.struck' ? 'cleave' : 'reap'];
+      break;
+    }
+    case 'bash.struck': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.bonusUsed = true;
+      break;
+    }
+    case 'sigil.kindled': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
+    case 'shaft.nocked': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (!turn) break;
+      turn.nocked = { shots: [...e.shots], ...(e.fated ? { fated: true } : {}) };
+      if (e.spent) turn.usedOnce = [...(turn.usedOnce ?? []), e.fated ? 'fated-shaft' : 'marked-shaft'];
+      break;
+    }
+    case 'volley.loosed':
+    case 'pin.pulled': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.actionUsed = true;
+      break;
+    }
+    case 'waymark.linked': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.bonusUsed = true;
+      break;
+    }
+    case 'sigil.released':
+    case 'stand.taken':
+    case 'wounds.shared':
+      break;
+    case 'momentum.gained': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) {
+        turn.movementUsedFt -= e.ft;
+        turn.disengaged = true;
+      }
+      break;
+    }
     case 'earth.shaken': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
@@ -682,11 +728,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       const turn = combat().turns[e.attackerId]!;
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (!e.reaction && !(turn.targets ?? []).includes(e.targetId)) turn.targets = [...(turn.targets ?? []), e.targetId];
+      if (e.shots) delete turn.nocked;
       if (e.reaction) turn.reactionUsed = true;
-      else if (e.whirlwind || e.ballet) break;
+      else if (e.whirlwind || e.ballet || e.cleave || e.ricochet || e.skewer || e.volley) break;
       else if (e.followThrough) turn.followThrough = true;
       else if (e.hasted) turn.hasteUsed = true;
-      else if (e.offHand || e.bonus) turn.bonusUsed = true;
+      else if (e.offHand || e.bonus || e.nock) turn.bonusUsed = true;
       else {
         turn.actionUsed = true;
         turn.attacksMade += 1;
@@ -811,6 +858,11 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
   };
 }
 
+/** A Fletchwarden's flare burns over this token: nothing in its light is hidden. */
+function flareLit(w: World, t: Token, sizeFt: number): boolean {
+  return (w.scene.zones ?? []).some((z) => z.shaft?.kind === 'flare' && z.at && Math.hypot(t.pos.x - z.at.x, t.pos.y - z.at.y) <= z.radiusFt + sizeFt / 2);
+}
+
 /** Does a slowing zone (Spirit Guardians) hold this token, an enemy of its caster? */
 function zoneSlows(w: World, z: SpellZone, t: Token, sizeFt: number): boolean {
   return z.slows && zoneOpposes(w, z, t, sizeFt);
@@ -901,6 +953,9 @@ export function creatureOf(w: World, id: string): Creature | null {
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
   if (base && !body.armored) ac = Math.max(ac, base + Math.floor((body.abilities.dex - 10) / 2) + (body.shielded ? 2 : 0));
   ac += mods.reduce((n, m) => n + (m.acBonus ?? 0), 0);
+  /* Shieldwall: a Defender beside it (or itself one), +2. */
+  const guarded = defenders(w, t, body.sizeFt);
+  if (guarded.wall) ac += 2;
   /* Barkskin: a floor, whatever else it wears. */
   ac = Math.max(ac, ...mods.map((m) => m.acMin ?? 0));
   /* Longstrider adds first, so Haste doubles it too. */
@@ -911,7 +966,12 @@ export function creatureOf(w: World, id: string): Creature | null {
   let resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
   /* Hold the Breach: an enemy near a raging Siegebreaker, too. */
-  if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt)) || breachHolds(w, t, body.sizeFt)) speedFt = Math.floor(speedFt / 2);
+  /* Anchor: an enemy beside a Defender, too. */
+  if ((w.scene.zones ?? []).some((z) => zoneSlows(w, z, t, body.sizeFt)) || breachHolds(w, t, body.sizeFt) || guarded.anchored)
+    speedFt = Math.floor(speedFt / 2);
+  /* Staked: nowhere to go until it pulls free. */
+  const pinned = Math.max(0, ...mods.map((m) => m.pinned ?? 0));
+  if (pinned) speedFt = 0;
   /* A Channel Weaver's static: enemies inside take no reactions and hold concentration less surely. */
   const stifles = (w.scene.zones ?? []).filter((z) => z.stifles && zoneOpposes(w, z, t, body.sizeFt));
   /* Mask of the Myrmidon: the bard's side, standing in it, blessed and hitting harder. */
@@ -961,7 +1021,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(darkvisionFt ? { darkvisionFt } : {}),
     ...(traits ? { traits } : {}),
     outlined: has('outlined'),
-    glowing: has('glowing'),
+    glowing: has('glowing') || flareLit(w, t, body.sizeFt),
     slowed: has('slowed'),
     ...(has('stifled') || stifles.length ? { stifled: true } : {}),
     ...(stifles.length ? { frayed: true } : {}),
@@ -991,6 +1051,9 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.blurred) ? { blurred: true } : {}),
     ...(mods.some((m) => m.edge) ? { edge: true } : {}),
     ...(mods.some((m) => m.ward) ? { warded: true } : {}),
+    ...(mods.some((m) => m.lastStand) ? { lastStand: true } : {}),
+    ...(pinned ? { pinned } : {}),
+    ...(mods.some((m) => m.sigil) ? { sigils: mods.filter((m) => m.sigil).map((m) => m.sigil!) } : {}),
     ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),
     ...(mods.some((m) => m.weaponBonus) ? { weaponBonus: Math.max(...mods.map((m) => m.weaponBonus ?? 0)) } : {}),
     ...(mods.some((m) => m.weaponToHit) ? { weaponToHit: Math.max(...mods.map((m) => m.weaponToHit ?? 0)) } : {}),
@@ -1018,7 +1081,6 @@ export function creatureOf(w: World, id: string): Creature | null {
   };
 }
 
-/** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
 /** Hold the Breach: a raging, conscious Siegebreaker of the other side stands within 10 ft of this token. */
 function breachHolds(w: World, t: Token, sizeFt: number): boolean {
   if (t.side === 'neutral') return false;
@@ -1031,6 +1093,30 @@ function breachHolds(w: World, t: Token, sizeFt: number): boolean {
   });
 }
 
+/**
+ * The conscious Defenders by a token: `wall`, it is one or stands within 5 ft
+ * of one on its side (Shieldwall); `anchored`, it stands within 5 ft of one
+ * of the other side (Anchor), or of a Sigil Knight with Rime lit.
+ */
+function defenders(w: World, t: Token, sizeFt: number): { wall: boolean; anchored: boolean } {
+  const out = { wall: false, anchored: false };
+  if (t.side === 'neutral') return out;
+  for (const id of w.scene.tokenOrder) {
+    const p = w.scene.tokens[id];
+    const ch = p?.kind === 'character' ? w.characters[id] : undefined;
+    const d = ch?.sheet?.traits?.defender;
+    /* The Rime sigil: a Sigil Knight's ground goes hard for its foes, as a Defender's does. */
+    const rime = !!ch?.sheet?.traits?.sigilKnight && !!ch.live?.effects.some((fx) => fx.mods.sigil === 'rime');
+    if (!p || !(d || rime) || !ch?.live || p.side === 'neutral' || ch.live.hp <= 0 || ch.live.conditions.includes('unconscious')) continue;
+    const near = p === t || withinFt({ pos: p.pos, sizeFt: SIZE_FT[ch.sheet!.size] }, { pos: t.pos, sizeFt }, 5);
+    if (!near) continue;
+    if (p.side === t.side) out.wall ||= !!d;
+    else out.anchored = true;
+  }
+  return out;
+}
+
+/** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
 function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean; shackled: boolean } {
   const out = { save: 0, courage: false, devotion: false, shackled: false };
   if (t.side === 'neutral') return out;

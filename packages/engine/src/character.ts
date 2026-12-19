@@ -181,6 +181,27 @@ export interface FeatureData {
   batteringRam?: boolean;
   holdBreach?: boolean;
   earthshaker?: boolean;
+  /** Executioner: CreatureTraits.executioner (Grim Tally with Heavy Hand, Cleave, Finishing Blow, Reap). */
+  grimTally?: boolean;
+  cleave?: boolean;
+  finishingBlow?: boolean;
+  reap?: boolean;
+  /** Defender: CreatureTraits.defender (Shieldwall with Anchor, Shield Bash, Immovable, Shared Wounds, Last Stand). */
+  shieldwall?: boolean;
+  shieldBash?: boolean;
+  immovable?: boolean;
+  sharedWounds?: boolean;
+  lastStand?: boolean;
+  /** Sigil Knight: CreatureTraits.sigilKnight (the sigils; a wider burst; two lit at once). */
+  sigils?: boolean;
+  sigilBurstFt?: number;
+  sigilSlots?: number;
+  /** Fletchwarden: CreatureTraits.fletchwarden (marked shafts, Nock and Loose, waymarks, Storm of Shafts, the Fated Shaft). */
+  markedShafts?: boolean;
+  nockAndLoose?: boolean;
+  waymarks?: boolean;
+  stormOfShafts?: boolean;
+  fatedShaft?: boolean;
   /** Sunforged: CreatureTraits.noonHeat, sunstrike, dawnbreak and solarFlare. */
   noonHeat?: boolean;
   sunstrike?: boolean;
@@ -2098,6 +2119,32 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.data?.batteringRam) traits.batteringRam = { dc: 8 + prof + mods.str };
     if (f.data?.holdBreach) traits.holdBreach = true;
     if (f.data?.earthshaker) traits.earthshaker = { uses: Math.max(1, mods.con), dc: 8 + prof + mods.str };
+    if (f.data?.grimTally || f.data?.cleave || f.data?.finishingBlow || f.data?.reap) {
+      const x = (traits.executioner ??= { tallyMax: prof, heavyHand: prof, cleave: false, finishing: false, reap: null });
+      if (f.data.cleave) x.cleave = true;
+      if (f.data.finishingBlow) x.finishing = true;
+      if (f.data.reap) x.reap = { dc: 8 + prof + mods.str, hp: 20 };
+    }
+    if (f.data?.shieldwall || f.data?.shieldBash || f.data?.immovable || f.data?.sharedWounds || f.data?.lastStand) {
+      const x = (traits.defender ??= { bash: null, immovable: false, sharedWounds: false, lastStand: 0 });
+      if (f.data.shieldBash) x.bash = { dc: 8 + prof + mods.str };
+      if (f.data.immovable) x.immovable = true;
+      if (f.data.sharedWounds) x.sharedWounds = true;
+      if (f.data.lastStand) x.lastStand = f.uses?.max ?? 1;
+    }
+    if (f.data?.sigils || f.data?.sigilBurstFt || f.data?.sigilSlots) {
+      const x = (traits.sigilKnight ??= { dc: 8 + prof + Math.max(mods.str, mods.dex), burstFt: 5, slots: 1 });
+      if (f.data.sigilBurstFt) x.burstFt = Math.max(x.burstFt, f.data.sigilBurstFt);
+      if (f.data.sigilSlots) x.slots = Math.max(x.slots, f.data.sigilSlots);
+    }
+    if (f.data?.markedShafts || f.data?.nockAndLoose || f.data?.waymarks || f.data?.stormOfShafts || f.data?.fatedShaft) {
+      const x = (traits.fletchwarden ??= { uses: 0, dc: 8 + prof + mods.dex, nockAndLoose: false, waymarks: false, storm: false, fated: false });
+      if (f.data.markedShafts) x.uses = (f.uses?.max ?? 0) + (f.uses?.pb ?? 2) * prof;
+      if (f.data.nockAndLoose) x.nockAndLoose = true;
+      if (f.data.waymarks) x.waymarks = true;
+      if (f.data.stormOfShafts) x.storm = true;
+      if (f.data.fatedShaft) x.fated = true;
+    }
     if (f.data?.noonHeat) traits.noonHeat = true;
     if (f.data?.sunstrike) traits.sunstrike = true;
     if (f.data?.dawnbreak) traits.dawnbreak = { amount: levelFor(f.id) };
@@ -2144,7 +2191,6 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     /* Protection wants a shield on the arm (not set aside); the others an open hand or none. */
     if (f.id === 'style-protection' && shield) traits.guard = { name: f.name, near: 'target' };
     if (f.id === 'guardians-instinct') traits.guard = { name: f.name, near: 'target' };
-    if (f.id === 'hold-the-line') traits.guard = { name: f.name, near: 'attacker' };
     const d = f.data;
     if (!d) continue;
     if (d.saveAdvantage) (traits.saveAdvantage ??= []).push({ ...d.saveAdvantage, source: f.name });

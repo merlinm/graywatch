@@ -32,6 +32,7 @@ import {
   isAlive,
   LIGHTS,
   type LightLevel,
+  type Sigil,
 } from '@graywatch/engine';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Mark } from '../socket';
@@ -1038,6 +1039,11 @@ function GrowthPatterns() {
         {leaf(40, 58, -20, 11, '#6f9e3c')}
         {leaf(4, 14, 30, 10, '#5c8c33')}
       </pattern>
+      <radialGradient id="shaft-flare">
+        <stop offset="0" stopColor="rgba(255, 236, 170, 0.34)" />
+        <stop offset="0.6" stopColor="rgba(255, 214, 120, 0.14)" />
+        <stop offset="1" stopColor="rgba(255, 200, 100, 0)" />
+      </radialGradient>
       <pattern id="growth-spike" width={56} height={56} patternUnits="userSpaceOnUse" patternTransform="rotate(-23)">
         <path d="M0 40 Q14 22 28 34 T56 18" fill="none" stroke="#4e3621" strokeWidth={2} strokeLinecap="round" />
         <path d="M10 2 Q4 16 18 22 Q30 26 26 44" fill="none" stroke="#5d4229" strokeWidth={1.6} strokeLinecap="round" />
@@ -1375,6 +1381,74 @@ function SongMark({ at, song, radiusFt }: { at: Cell; song: Song; radiusFt: numb
           );
         })}
       </g>
+    </g>
+  );
+}
+
+/**
+ * A Fletchwarden's arrows on the map. A waymark: an arrow standing where it
+ * fell (a stake in the ground, ringed as rough going). A flare: a warm glow
+ * over its reach, brightest at the arrow. A tripwire: a taut cord between two
+ * arrows. A tether: a cord from the anchoring arrow to the creature it holds,
+ * and the reach it holds it within.
+ */
+function ShaftMark({ zone, at, held }: { zone: SpellZone; at: Cell; held?: Cell }) {
+  const [x, y] = [cpx(at.x), cpx(at.y)];
+  const kind = zone.shaft!.kind;
+  const arrow = (ax: number, ay: number, key?: string) => (
+    <g key={key} className="shaft-arrow" transform={`translate(${ax} ${ay}) rotate(-28)`}>
+      <ellipse cx={0} cy={2} rx={6} ry={2.2} fill="rgba(30, 20, 10, 0.35)" />
+      <line x1={0} y1={2} x2={0} y2={-15} stroke="#7a5a32" strokeWidth={1.6} strokeLinecap="round" />
+      <path d="M0 -15 L-3.2 -20 L-3.2 -13 Z M0 -15 L3.2 -20 L3.2 -13 Z" fill="#c9d6c2" stroke="#4d5f48" strokeWidth={0.5} />
+    </g>
+  );
+  if (kind === 'flare') {
+    const r = zone.radiusFt * PX;
+    return (
+      <g className="zone shaft-flare" pointerEvents="none">
+        <title>{zone.name}</title>
+        <circle cx={x} cy={y} r={r} fill="url(#shaft-flare)" />
+        <circle className="shaft-flare-core" cx={x} cy={y} r={7} fill="#fff6d0" />
+      </g>
+    );
+  }
+  if (kind === 'tripwire') {
+    const to = zone.shaft!.to!;
+    const [tx, ty] = [cpx(to.x), cpx(to.y)];
+    return (
+      <g className="zone shaft-wire" pointerEvents="none">
+        <title>{zone.name}</title>
+        <line x1={x} y1={y} x2={tx} y2={ty} stroke="rgba(20, 14, 8, 0.45)" strokeWidth={3} />
+        <line className="shaft-wire-cord" x1={x} y1={y} x2={tx} y2={ty} stroke="#e8dcc0" strokeWidth={1.2} />
+      </g>
+    );
+  }
+  if (kind === 'tether') {
+    const end = held ?? zone.shaft!.to!;
+    const [hx, hy] = [cpx(end.x), cpx(end.y)];
+    return (
+      <g className="zone shaft-tether" pointerEvents="none">
+        <title>{zone.name}</title>
+        <circle
+          cx={x}
+          cy={y}
+          r={zone.radiusFt * PX}
+          fill="rgba(200, 170, 110, 0.06)"
+          stroke="rgba(200, 170, 110, 0.55)"
+          strokeWidth={1.2}
+          strokeDasharray="2 5"
+        />
+        <path d={`M${x} ${y} Q${(x + hx) / 2} ${(y + hy) / 2 + 12} ${hx} ${hy}`} fill="none" stroke="#b89a64" strokeWidth={1.4} strokeDasharray="5 3" />
+      </g>
+    );
+  }
+  return (
+    <g className="zone shaft-waymark" pointerEvents="none">
+      <title>{zone.name}</title>
+      {zone.costFt ? (
+        <circle cx={x} cy={y} r={zone.radiusFt * PX} fill="rgba(110, 80, 40, 0.18)" stroke="rgba(110, 80, 40, 0.5)" strokeWidth={1} strokeDasharray="2 3" />
+      ) : null}
+      {arrow(x + 2, y + 3)}
     </g>
   );
 }
@@ -4081,6 +4155,27 @@ export function Board(props: BoardProps) {
         {cr.concentration && !isDead(cr) && (
           <circle className="token-conc" cx={cx} cy={cy} r={r + 3} fill="none" stroke="#f3cd5a" strokeWidth={2.5} strokeDasharray="5 4" pointerEvents="none" />
         )}
+        {/* A Sigil Knight's lit sigils: a glyph each on the lower left of the rim, in its element's colour. */}
+        {!!cr.sigils?.length &&
+          !isDead(cr) &&
+          !tilted &&
+          cr.sigils.map((g, i) => {
+            const a = ((135 + i * 34) * Math.PI) / 180;
+            const b = Math.min(14, Math.max(9, r * 0.5));
+            return (
+              <g
+                key={g}
+                className={`token-sigil sigil-${g}`}
+                transform={`translate(${cx + Math.cos(a) * (r + 1)} ${cy + Math.sin(a) * (r + 1)})`}
+                pointerEvents="none"
+              >
+                <circle r={b / 2 + 1.5} />
+                <text y={b * 0.32} fontSize={b * 0.9}>
+                  {SIGIL_GLYPH[g]}
+                </text>
+              </g>
+            );
+          })}
         {/* Its status: painted badges round the upper right of the rim, three at most and a count of the rest. */}
         {(() => {
           if (isDead(cr) || tilted) return null;
@@ -4437,6 +4532,7 @@ export function Board(props: BoardProps) {
               <CloudMark zone={z} at={at} billowing={props.fx.some((f) => f.kind === 'billow' && f.zoneId === z.id)} />
             </GroundClip>
           );
+        if (z.shaft) return <ShaftMark key={z.id} zone={z} at={at} held={z.shaft.creatureId ? props.board.creatures[z.shaft.creatureId]?.pos : undefined} />;
         if (z.kind === 'growth')
           return (
             <GrowthMark
@@ -5141,6 +5237,9 @@ export function Board(props: BoardProps) {
     </div>
   );
 }
+
+/** A Sigil Knight's sigils as glyphs, on its token and its turn bar. */
+export const SIGIL_GLYPH: Record<Sigil, string> = { ember: '✹', rime: '❄', storm: 'ϟ', quake: '◆' };
 
 /** A placed light: a flame in a disc, glowing while lit. */
 function LightMark({ light, glow }: { light: MapObject; glow: boolean }) {

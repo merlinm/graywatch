@@ -72,6 +72,8 @@ import {
   type World,
   deepEqual,
   rollBy,
+  SHOT_NAME,
+  SIGIL_NAME,
 } from '@graywatch/engine';
 import { GmRollSwitches, PlayerRollPick } from '../rolls';
 import { ConcentrationBar, StatusStrip } from '../status';
@@ -84,7 +86,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
 };
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
-import type { CampaignGuide, LogContext, ScreenFx } from '@graywatch/engine';
+import type { CampaignGuide, LogContext, ScreenFx, Sigil } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
 import { targetIntent, type Action } from './actions';
 import {
@@ -94,6 +96,7 @@ import {
   shapeAt,
   shapeSize,
   SIDE_COLORS,
+  SIGIL_GLYPH,
   walkAt,
   walkEnd,
   walkRest,
@@ -1396,6 +1399,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   const movableZones = (id: string) => (board.zones ?? []).filter((z) => z.casterId === id && z.kind !== 'aura' && z.kind !== 'growth' && z.kind !== 'cloud');
 
   const onToken = async (id: string) => {
+    /* A waymark under a creature (a staked one): its square counts as the click. */
+    if (action?.kind === 'link' && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
     if (action?.kind === 'target' && actor && id !== actor.id) {
       if (await submit(targetIntent(action, actor.id, id))) setAction(null);
       return;
@@ -1534,6 +1539,11 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     } else if (action.kind === 'pet') {
       const intent = { type: 'pet.call' as const, creatureId: actor.id, key: action.key, point: snap(p, 5), ...(action.mode ? { mode: action.mode } : {}) };
       if (await submit(intent)) setAction(null);
+    } else if (action.kind === 'link') {
+      /* The first waymark, then the second, which links them. */
+      if (!action.from) return setAction({ ...action, from: p });
+      if (await submit({ type: 'waymark.link', creatureId: actor.id, from: action.from, to: p, as: action.as })) setAction(null);
+      else setAction({ ...action, from: null });
     } else if (action.kind === 'dryad') {
       /* One click a dryad; the last sends them all. */
       const points = [...action.points, snap(p, 5)];
@@ -2169,6 +2179,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     if (action.kind === 'dryad')
       return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
     if (action.kind === 'pet') return `${action.name}: click where it comes (within 30 ft).`;
+    if (action.kind === 'link') return `${action.name}: click ${action.from ? 'the second waymark (within 30 ft of the first)' : 'the first waymark'}.`;
     if (action.kind === 'spot') return `${action.name}: click where you land (within ${action.rangeFt} ft).`;
     if (action.kind === 'target') return targetList.length ? `${action.name}: click a creature.` : `${action.name}: no creature to pick now.`;
     if (action.kind === 'summon') {
@@ -3581,6 +3592,31 @@ function TurnPips({
         ✊<span className="turn-pip-count">{rages}</span>
       </span>
     );
+  /* A Sigil Knight's lit sigils: a gem each, in its element's colour. */
+  const sigilGems = c.traits?.sigilKnight
+    ? (c.sigils?.length ? c.sigils : [null]).map((g) => (
+        <span
+          key={g ?? 'none'}
+          className={`turn-pip sigil ${g ? `sigil-${g}` : 'spent'}`}
+          title={g ? `${SIGIL_NAME[g]} sigil lit` : 'No sigil lit: kindle one (bonus action)'}
+          aria-label={g ? `${SIGIL_NAME[g]} sigil lit` : 'No sigil lit'}
+        >
+          {g ? SIGIL_GLYPH[g] : '◇'}
+        </span>
+      ))
+    : null;
+  /* A Fletchwarden's marked shafts: how many are left, and the one on the string. */
+  const fw = c.traits?.fletchwarden;
+  const shaftsLeft = fw ? fw.uses - (c.usesSpent?.['marked-shafts'] ?? 0) : 0;
+  const nockedShots = c.turn.nocked ? c.turn.nocked.shots.map((s) => SHOT_NAME[s]).join(' and ') : '';
+  const shaftText = fw
+    ? `Marked shafts: ${shaftsLeft} of ${fw.uses} left${c.turn.nocked ? `; nocked: ${c.turn.nocked.fated ? 'the Fated Shaft' : 'a marked shaft'}${nockedShots ? ` (${nockedShots})` : ''}` : ''}`
+    : '';
+  const shaftGem = fw ? (
+    <span className={`turn-pip shaft ${c.turn.nocked ? 'nocked' : shaftsLeft ? '' : 'spent'}`} title={shaftText} aria-label={shaftText}>
+      ➶{shaftsLeft}
+    </span>
+  ) : null;
   /* An inspiration die this creature holds: spent on its own. */
   const held = c.effects.find((fx) => fx.mods.inspired);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
@@ -3659,6 +3695,8 @@ function TurnPips({
       {channel}
       {hands}
       {fury}
+      {sigilGems}
+      {shaftGem}
       {held && (
         <span
           className="turn-pip inspired"

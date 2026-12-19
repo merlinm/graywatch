@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Graywatch's own "tally" status badge (CC0): an Executioner's marks, four strokes and a slash. -->
+<defs><radialGradient id="tally-disc" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#c06a5a"/><stop offset=".5" stop-color="#6e1f18"/><stop offset="1" stop-color="#2a0806"/></radialGradient></defs>
+<circle cx="32" cy="32" r="29.5" fill="url(#tally-disc)" stroke="#160403" stroke-width="2.6"/>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<ellipse cx="25" cy="15" rx="13" ry="5.5" fill="#fff" opacity=".16"/>
+<path d="M20 18L20 46M28 18L28 46M36 18L36 46M44 18L44 46" fill="none" stroke="#f4e6d0" stroke-width="4" stroke-linecap="round"/>
+<path d="M14 40L50 24" fill="none" stroke="#ff6a4a" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

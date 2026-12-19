@@ -241,6 +241,50 @@ export interface CreatureTraits {
   dawnbreak?: { amount: number };
   /** Solar Flare (Sunforged): once a rage, a bonus action; enemies within 15 ft make a Con save against `dc` (2d8 radiant and blinded, or half). */
   solarFlare?: { dc: number };
+  /**
+   * The Executioner (fighter). Grim Tally: its melee weapon hits mark the
+   * target, and each mark already there adds 1d4, up to `tallyMax`. Heavy
+   * Hand: once a turn, `heavyHand` more on a melee weapon hit. Cleave (7th):
+   * once a turn, a crit or a kill earns a free melee attack on another foe in
+   * reach, and the slain foe's marks pass to it; each kill gives 10 ft more
+   * movement and no opportunity attacks for the rest of the turn. Finishing
+   * Blow and Reap (10th): against a foe below half its hit points one more
+   * weapon die and a crit on 1 less; once a turn, a hit that leaves a foe at
+   * `reap.hp` or less drops it on a failed Con save against `reap.dc` (no
+   * save with 3 marks or more).
+   */
+  executioner?: { tallyMax: number; heavyHand: number; cleave: boolean; finishing: boolean; reap: { dc: number; hp: number } | null };
+  /**
+   * The Defender (fighter). Shieldwall and Anchor: it and its side within 5 ft
+   * have +2 AC, and the other side within 5 ft moves at half speed. Shield
+   * Bash (7th): a bonus action, a foe within 5 ft makes a Str save against
+   * `bash.dc` or is driven 10 ft back and knocked prone. Immovable (7th):
+   * nothing pushes it or knocks it prone. Shared Wounds (10th): half the damage
+   * an ally within 10 ft takes from another creature comes to it instead. Last
+   * Stand (10th): `lastStand` times a long rest, a drop to 0 stops at 1, and
+   * until its next turn ends foes within 30 ft can attack no one else.
+   */
+  defender?: { bash: { dc: number } | null; immovable: boolean; sharedWounds: boolean; lastStand: number };
+  /**
+   * The Sigil Knight (fighter): a bonus action kindles one of four sigils
+   * (`slots` at once; the oldest goes dark when another is kindled past
+   * them). A lit sigil adds 1d4 of its element to weapon hits, with its own
+   * light effect, and a passive of its own. A sigil going dark bursts within
+   * `burstFt`: foes make a Dex save against `dc`, 2d6 of its element, half on
+   * a success.
+   */
+  sigilKnight?: { dc: number; burstFt: number; slots: number };
+  /**
+   * The Fletchwarden (fighter): `uses` marked shafts a short rest, one a
+   * turn, each nocked before a bow shot (a crossbow too): +1d8 and its
+   * shot's effect, against `dc` where it calls for a save. `nockAndLoose`:
+   * a bonus-action bow shot after the Attack action, without the ability
+   * modifier on its damage. `waymarks`: marked arrows stay on the map a
+   * minute, linked as tripwires and tethers, and two uses come back on
+   * initiative when none are left. `storm`: Storm of Shafts; `fated`: the
+   * Fated Shaft, once a short rest.
+   */
+  fletchwarden?: { uses: number; dc: number; nockAndLoose: boolean; waymarks: boolean; storm: boolean; fated: boolean };
   /** Intimidating Presence (Berserker): an action, a Wisdom save against `dc` or frightened until the end of its next turn. */
   intimidating?: { dc: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
@@ -385,6 +429,17 @@ export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concen
 
 export type Side = 'party' | 'foe' | 'neutral';
 
+/** A Sigil Knight's sigils, and the element each carries. */
+export type Sigil = 'ember' | 'rime' | 'storm' | 'quake';
+export const SIGILS: readonly Sigil[] = ['ember', 'rime', 'storm', 'quake'];
+export const SIGIL_ELEMENT: Record<Sigil, DamageType> = { ember: 'fire', rime: 'cold', storm: 'lightning', quake: 'thunder' };
+export const SIGIL_NAME: Record<Sigil, string> = { ember: 'Ember', rime: 'Rime', storm: 'Storm', quake: 'Quake' };
+
+/** A Fletchwarden's marked shots. */
+export type Shot = 'ricochet' | 'skewer' | 'stake' | 'flare';
+export const SHOTS: readonly Shot[] = ['ricochet', 'skewer', 'stake', 'flare'];
+export const SHOT_NAME: Record<Shot, string> = { ricochet: 'Ricochet', skewer: 'Skewer', stake: 'Stake', flare: 'Flare' };
+
 export interface TurnBudget {
   actionUsed: boolean;
   bonusUsed: boolean;
@@ -417,6 +472,8 @@ export interface TurnBudget {
   danced?: string[];
   /** Tarantella: the enemies whose space it has tumbled through this turn (each saves once). */
   tumbled?: string[];
+  /** A Fletchwarden's marked shaft on the string, for its next bow shot; `fated`: the Fated Shaft (two shots, a sure critical hit). */
+  nocked?: { shots: Shot[]; fated?: boolean };
 }
 
 export interface DeathState {
@@ -645,6 +702,14 @@ export interface EffectMods {
   smite?: string;
   /** Sheds light: being invisible does not hide it (branded by Branding Smite). */
   glowing?: boolean;
+  /** A Sigil Knight's lit sigil. */
+  sigil?: Sigil;
+  /** Last Stand: a Defender holding the line, which foes within 30 ft must attack. */
+  lastStand?: boolean;
+  /** Grim Tally: an Executioner's marks on the holder (the caster's), each adding 1d4 to its melee weapon hits here. */
+  tally?: number;
+  /** Staked (a Fletchwarden's Stake): speed 0 until it pulls free, an action and a Strength check against this DC. */
+  pinned?: number;
   /** Dice of a drawing touch its holder may repeat as an action (Vampiric Touch: `spell.repeat`). */
   touch?: string;
   /**
@@ -874,8 +939,10 @@ export interface HitCarry {
   spellId?: string;
   /** Pas de Deux: added to the first damage part. */
   bonusDamage?: number;
-  /** Guiding Star: more dice on the hit. */
+  /** Guiding Star: more dice on the hit (a marked shaft's d8s too). */
   extraDice?: { dice: string; type: DamageType }[];
+  /** A Fletchwarden's marked shaft: its shots, the d20 that fell, and where it struck. */
+  shaft?: { shots: Shot[]; natural: number; impact: Cell };
 }
 
 /**
@@ -889,7 +956,7 @@ export interface AttackWait {
   /** The attack's id, or the off hand's (its damage without the ability bonus). */
   attack: string | Attack;
   name: string;
-  how: 'hasted' | 'offHand' | 'bonus' | null;
+  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | null;
   /** The GM's ruling on advantage. */
   ruled: RollMode | null;
   mode: RollMode;
@@ -954,7 +1021,9 @@ export type SaveOutcome =
   /** Relentless Rage: a success stands it back up at 1 hit point; a failure ends its rage. */
   | { op: 'relentless'; effectId: string }
   /** Battering Ram: a failure drives it `ft` away from `from`; stopped short by a wall or a creature, it (and that creature) takes `dice` bludgeoning and falls prone. */
-  | { op: 'ram'; from: Cell; ft: number; dice: string };
+  | { op: 'ram'; from: Cell; ft: number; dice: string }
+  /** Reap: a failure takes it to 0 hit points, as `type` damage. */
+  | { op: 'reap'; type: DamageType };
 
 /** Damage dice already rolled, before the target's resistances. */
 export interface RolledDamage {
@@ -1466,6 +1535,12 @@ export interface Creature extends CreatureStats, Vitals {
   edge?: boolean;
   /** Shimmery Barbs: disadvantage on the next attack roll against it. */
   warded?: boolean;
+  /** A Sigil Knight's lit sigils, oldest first. */
+  sigils?: Sigil[];
+  /** Last Stand: a Defender holding the line; foes within 30 ft can attack no one else. */
+  lastStand?: boolean;
+  /** Staked: its speed is 0 until it pulls free (`pin.pull`), a Strength check against this DC. */
+  pinned?: number;
   /** Magic Weapon: added to its weapon attack and damage rolls. */
   weaponBonus?: number;
   /** Mask of the Myrmidon: standing in a friendly bard's mask, added to the damage of its attack hits. */
@@ -1564,6 +1639,14 @@ export interface SpellZone {
    * temporary hit points at the start of each turn.
    */
   verse?: Verse;
+  /**
+   * A Fletchwarden's arrows on the map (growth, so ground the zone passes
+   * over): 'waymark', an arrow left a minute where a marked shot fell
+   * (`pinnedId`: the creature its Stake pinned); 'flare', its light, in which
+   * no one is hidden; 'tripwire', from `at` to `to`, which trips foes that
+   * cross it; 'tether', which holds `creatureId` within `radiusFt` of `at`.
+   */
+  shaft?: { kind: 'waymark' | 'flare' | 'tripwire' | 'tether'; to?: Cell; pinnedId?: string; creatureId?: string };
   endsAt?: number;
   tempHp?: number;
 }
@@ -1694,6 +1777,8 @@ export type SceneIntent =
   | { type: 'storm.ride'; creatureId: string; point: Cell }
   | { type: 'storm.bolt'; creatureId: string; targetId: string }
   | { type: 'earth.shake'; creatureId: string }
+  | { type: 'shield.bash'; creatureId: string; targetId: string }
+  | { type: 'sigil.kindle'; creatureId: string; sigil: Sigil }
   | { type: 'sun.flare'; creatureId: string }
   | { type: 'forsworn.strength'; creatureId: string }
   /** Divine Smite: ready a slot of `level` for the next melee weapon hit, or stand it down (null). Free. */
@@ -1778,7 +1863,20 @@ export type SceneIntent =
       followThrough?: boolean;
       mode?: RollMode;
       /** The off hand's bonus-action attack (CreatureTraits.offHand). */ offHand?: boolean;
+      /** Nock and Loose: a bonus-action bow shot after the Attack action (CreatureTraits.fletchwarden). */ nock?: boolean;
     }
+  /**
+   * A Fletchwarden nocks a marked shaft for its next bow shot this turn (once a
+   * turn; nocked again, it changes the shot). `fated`: the Fated Shaft, which
+   * takes up to two shots (nock each).
+   */
+  | { type: 'shaft.nock'; creatureId: string; shot?: Shot; fated?: boolean }
+  /** Storm of Shafts: the action, one attack roll against every foe within 30 ft of the target (or those in `targetIds`). */
+  | { type: 'shaft.storm'; creatureId: string; targetId: string; attackId?: string; targetIds?: string[] }
+  /** Waymarks: a bonus action links the waymarks nearest two points (within 30 ft of each other) as a tripwire or a tether. */
+  | { type: 'waymark.link'; creatureId: string; from: Cell; to: Cell; as: 'tripwire' | 'tether' }
+  /** A staked creature pulls free: its action and a Strength check. */
+  | { type: 'pin.pull'; creatureId: string }
   /** Dice only, at no one (with the engine off): an attack's d20 to hit, or its damage (doubled dice when `crit`). */
   | { type: 'attack.roll'; creatureId: string; attackId: string; mode?: RollMode }
   | { type: 'damage.roll'; creatureId: string; attackId: string; crit?: boolean }
@@ -2075,6 +2173,23 @@ export type SceneEvent =
   | { type: 'ram.struck'; creatureId: string; targetId: string }
   | { type: 'earth.shaken'; creatureId: string; cost: 'action' | 'none' }
   | { type: 'sun.struck'; creatureId: string; targetId: string }
+  /** Executioner: the free strike after a crit or a kill (once a turn), a kill's momentum, and the reaping blow (once a turn). */
+  | { type: 'cleave.struck'; creatureId: string; fromId: string; targetId: string }
+  | { type: 'momentum.gained'; creatureId: string; ft: number }
+  /** Defender: a shield bash (a bonus action); a drop to 0 held at 1 (Last Stand); an ally's wounds shared. */
+  | { type: 'bash.struck'; creatureId: string; targetId: string }
+  /** Sigil Knight: a sigil kindled (a bonus action in a fight), one gone dark in a burst. */
+  | { type: 'sigil.kindled'; creatureId: string; sigil: Sigil; cost: 'bonus' | 'none' }
+  | { type: 'sigil.released'; creatureId: string; sigil: Sigil; radiusFt: number }
+  /** Fletchwarden: a marked shaft nocked (`spent`: it took a use), a Storm of Shafts loosed (the action), two waymarks linked (a bonus action). */
+  | { type: 'shaft.nocked'; creatureId: string; shots: Shot[]; fated?: boolean; spent: boolean }
+  | { type: 'volley.loosed'; creatureId: string; targetIds: string[] }
+  | { type: 'waymark.linked'; creatureId: string; as: 'tripwire' | 'tether'; zoneId: string }
+  /** A staked creature tried to pull free (its action). */
+  | { type: 'pin.pulled'; creatureId: string; total: number; dc: number; success: boolean }
+  | { type: 'stand.taken'; creatureId: string }
+  | { type: 'wounds.shared'; creatureId: string; forId: string; amount: number }
+  | { type: 'reap.struck'; creatureId: string; targetId: string; sure: boolean }
   | { type: 'sun.flared'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
@@ -2231,6 +2346,16 @@ export type SceneEvent =
       guided?: { creatureId: string; bonus: number };
       /** Ballet of the Warrior's strike, as the dancer passes: it costs no attack. */
       ballet?: boolean;
+      /** Cleave: the free strike after a crit or a kill; it costs no attack. */
+      cleave?: boolean;
+      /** A Fletchwarden's shots: a ricochet, a creature along a skewer, a Storm of Shafts (none costs an attack); Nock and Loose (the bonus action). */
+      ricochet?: boolean;
+      skewer?: boolean;
+      volley?: boolean;
+      nock?: boolean;
+      /** The marked shaft it loosed (`fated`: the Fated Shaft, a sure critical hit). */
+      shots?: Shot[];
+      fated?: boolean;
     }
   | {
       type: 'save.rolled';

@@ -9,7 +9,7 @@
 import type { Condition, CreatureEffect, CreatureRef, EffectMods, Help, Vitals } from './types';
 
 /** The badge an entry wears: a condition's own, or one for a kind of effect. */
-export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane';
+export type StatusIcon = Condition | 'concentration' | 'haste' | 'lethargic' | 'outlined' | 'weakened' | 'ward' | 'boon' | 'bane' | 'tally';
 
 export interface StatusEntry {
   /** Unique in the list. */
@@ -96,6 +96,9 @@ function modsText(m: EffectMods): string[] {
   if (m.deathWard) out.push('the first drop to 0 hit points stops at 1');
   if (m.retaliate) out.push(`melee attackers that hit take ${m.retaliate.dice} ${m.retaliate.type}`);
   if (m.weaponBonus) out.push(`+${m.weaponBonus} to weapon attack and damage rolls`);
+  if (m.lastStand) out.push('holds at 1 hit point; foes within 30 ft can attack no one else');
+  if (m.pinned) out.push(`speed 0: staked until it pulls free (an action, Strength DC ${m.pinned})`);
+  if (m.tally) out.push(`${m.tally} tally mark${m.tally === 1 ? '' : 's'}: its marker's melee weapon hits deal +1d4 a mark`);
   return out;
 }
 
@@ -111,17 +114,21 @@ const harmful = (fx: CreatureEffect) =>
   (fx.mods.acBonus ?? 0) < 0 ||
   !!fx.mods.weakened ||
   !!fx.mods.lethargic ||
+  !!fx.mods.tally ||
+  !!fx.mods.pinned ||
   (fx.mods.speedTimes ?? 1) < 1;
 
 function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   const m = fx.mods;
   if (m.hasted) return 'haste';
   if (m.lethargic) return 'lethargic';
+  if (m.tally) return 'tally';
+  if (m.pinned) return 'restrained';
   if (fx.conditions[0]) return fx.conditions[0];
   if (m.outlined || m.glowing) return 'outlined';
   if (m.weakened) return 'weakened';
   if (m.slowed) return 'bane';
-  if (m.acBase || m.acBonus || m.acMin || m.resist?.length || m.deathWard || m.retaliate) return 'ward';
+  if (m.acBase || m.acBonus || m.acMin || m.resist?.length || m.deathWard || m.retaliate || m.lastStand) return 'ward';
   return bad ? 'bane' : 'boon';
 }
 

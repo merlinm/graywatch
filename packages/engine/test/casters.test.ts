@@ -375,7 +375,7 @@ describe('warlock', () => {
 describe("Graywatch's own subclasses", () => {
   const all = Object.entries(originalSubclasses as unknown as Record<string, OriginalSubclass[]>);
 
-  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks, clerics and druids: four)', () => {
+  it('offers two or three for every class, beside the SRD one, marked as original (wizards: every school, and Glass; monks, clerics, druids and fighters: four)', () => {
     expect(all.map(([c]) => c).sort()).toEqual(SRD_CONTENT.classes.map((c) => c.id).sort());
     for (const [classId, subs] of all) {
       if (classId === C('wizard')) {
@@ -386,6 +386,8 @@ describe("Graywatch's own subclasses", () => {
         expect(subs.map((s) => s.id)).toEqual(['tide', 'hearth', 'crossroads', 'fate']);
       } else if (classId === C('druid')) {
         expect(subs.map((s) => s.id)).toEqual(['ash', 'stone', 'hive', 'primeval-forest']);
+      } else if (classId === C('fighter')) {
+        expect(subs.map((s) => s.id)).toEqual(['executioner', 'defender', 'sigil-knight', 'fletchwarden']);
       } else {
         expect(subs.length).toBeGreaterThanOrEqual(2);
         expect(subs.length).toBeLessThanOrEqual(3);

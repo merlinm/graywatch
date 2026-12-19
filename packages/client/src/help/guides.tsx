@@ -945,6 +945,45 @@ const HOUSE_RULES: HelpGuide = {
             regaining hit points, and you and your allies there resist necrotic.
           </li>
           <li>
+            <b>The fighter's own subclasses</b> (the Executioner, the Defender, the Sigil Knight and the Fletchwarden) are Graywatch's own, and replace the
+            Gladiator, the Bulwark and the Skirmisher. Characters stop at 12th level, so each gains its features at 3rd, 7th and 10th.
+          </li>
+          <li>
+            <b>The Executioner</b> (fighter). <i>Grim Tally</i>: each melee weapon hit marks a foe, and later hits on it deal 1d4 more for each mark already
+            there, up to your proficiency bonus; the marks last the fight. <i>Heavy Hand</i>: once a turn, a melee weapon hit deals your proficiency bonus more.
+            At 7th, <i>Cleave</i>: once a turn, a crit or a kill gives you a free strike at the nearest other foe in reach (a kill passes on the slain foe's
+            marks), and a kill's <i>Momentum</i> gives you 10 ft more movement and no opportunity attacks for the rest of the turn. At 10th,{' '}
+            <i>Finishing Blow</i>: against a foe below half its hit points, your melee weapon hits deal one more weapon die and crit on a 19. <i>Reap</i>: once
+            a turn, a hit that leaves a foe at 20 hit points or fewer makes it save (Constitution) or drop to 0; with three marks on it, no save.
+          </li>
+          <li>
+            <b>The Defender</b> (fighter). <i>Shieldwall</i>: you and your allies within 5 ft of you have +2 AC. <i>Anchor</i>: foes within 5 ft of you move at
+            half speed (Graywatch's stand-in for difficult ground). At 7th, <i>Shield Bash</i>: a bonus action, a foe within 5 ft makes a Strength save or is
+            driven 10 ft back and knocked prone; <i>Immovable</i>: nothing pushes, pulls or knocks you prone, and you have advantage on saves against being
+            frightened. At 10th, <i>Shared Wounds</i>: half the damage an ally within 10 ft takes comes to you instead, through your own resistances.{' '}
+            <i>Last Stand</i>: once a long rest, a drop to 0 holds at 1, and until the end of your next turn foes within 30 ft can attack no one but you.
+          </li>
+          <li>
+            <b>The Sigil Knight</b> (fighter). A bonus action (free out of a fight) kindles one of four sigils; kindling another past your limit (one, two at
+            10th) lets the oldest go dark in a 5-ft burst (10 ft at 7th): foes there make a Dexterity save, 2d6 of its element or half. A lit sigil adds 1d4 of
+            its element to your weapon hits, and more: <i>Ember</i> (fire) burns a melee attacker that hits you for 1d4; <i>Rime</i> (cold) slows foes beside
+            you to half speed, and a hit takes 10 ft off the target's speed; <i>Storm</i> (lightning) gives you 10 ft more speed, and a hit stops the target's
+            reactions until its next turn; <i>Quake</i> (thunder) gives you +1 AC and keeps you from being moved, and a hit shoves the target 5 ft.
+          </li>
+          <li>
+            <b>The Fletchwarden</b> (fighter). <i>Marked Shafts</i>: twice your proficiency bonus a short rest, once a turn, nock a marked shaft (a free choice
+            on the turn bar) for your next bow or crossbow shot: +1d8, and <i>Ricochet</i> (the arrow bounces, hit or miss, to the nearest other foe within 20
+            ft, with a new roll), <i>Skewer</i> (the same roll against every other creature along a 60-ft line, friends included), <i>Stake</i> (a hit pins the
+            target at speed 0 until it pulls free with its action and a Strength check; a miss makes the square difficult ground for a minute) or <i>Flare</i>{' '}
+            (the d8 is radiant; foes within 10 ft of the arrow make a Constitution save or are blinded until the end of their next turn, and the spot is lit 20
+            ft round for a minute, where nothing invisible goes unseen). <i>Nock and Loose</i>: after the Attack action, a bonus-action bow shot without your
+            ability modifier on its damage. At 7th, <i>Waymarks</i>: marked arrows stay on the map for a minute, and a bonus action links two within 30 ft as a{' '}
+            <i>Tripwire</i> (a foe crossing it takes 2d6 piercing and makes a Dexterity save or falls prone) or a <i>Tether</i> (a creature its stake pins can't
+            go more than 15 ft from the other waymark, even once free); with no marked shafts left, you get two back as a fight starts. At 10th,{' '}
+            <i>Storm of Shafts</i>: an action, one attack roll against every foe within 30 ft of a creature you pick; and the <i>Fated Shaft</i>: once a short
+            rest, a shot that cannot miss, strikes as a critical hit and carries two marked shots.
+          </li>
+          <li>
             <b>Opportunity attacks</b> stay as in the rules; each character can be set to ask, always strike or never strike.
           </li>
           <li>

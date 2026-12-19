@@ -5,7 +5,7 @@
  */
 
 import { spell, spellEntry } from './spells';
-import { METAMAGIC_NAMES, OVERFLOW_NAMES, type Metamagic } from './types';
+import { METAMAGIC_NAMES, OVERFLOW_NAMES, SHOT_NAME, SIGIL_NAME, type Metamagic, type Shot, type Sigil } from './types';
 
 /** An event as stored: its type, the stream it is on, and what it says. */
 export interface LogEvent {
@@ -182,7 +182,25 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       /* A spell's weapon striking is named for the spell already: "Spiritual Weapon strikes Goblin". */
       const what = p.spellId && name(p.attackerId).startsWith(spellName(p.spellId)) ? 'strikes' : p.spellId ? spellName(p.spellId) : p.attackId;
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
-      const how = p.followThrough ? 'Follow-Through: ' : p.whirlwind ? 'whirls: ' : p.ballet ? 'dances past: ' : p.hasted ? 'hasted: ' : '';
+      const how = p.followThrough
+        ? 'Follow-Through: '
+        : p.whirlwind
+          ? 'whirls: '
+          : p.ballet
+            ? 'dances past: '
+            : p.cleave
+              ? 'cleaves on: '
+              : p.ricochet
+                ? 'ricochets: '
+                : p.skewer
+                  ? 'skewers on: '
+                  : p.volley
+                    ? 'storm of shafts: '
+                    : p.nock
+                      ? 'nocks and looses: '
+                      : p.hasted
+                        ? 'hasted: '
+                        : '';
       /* Mirror Image: the d20 for a duplicate comes first; an attack that went to one is at the duplicate, and a hit destroys it. */
       const m = p.mirror as { natural: number; needed: number; images: number; struck: boolean } | undefined;
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
@@ -325,6 +343,34 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} rides the lightning`;
     case 'storm.called':
       return `${name(p.creatureId)} calls a bolt down on ${name(p.targetId)} (Eye of the Storm)`;
+    case 'sigil.kindled':
+      return `${name(p.creatureId)} kindles the ${SIGIL_NAME[p.sigil as Sigil]} sigil`;
+    case 'sigil.released':
+      return `${name(p.creatureId)}'s ${SIGIL_NAME[p.sigil as Sigil]} sigil goes dark in a burst`;
+    case 'shaft.nocked': {
+      const shots = (p.shots as Shot[]).map((s) => SHOT_NAME[s]).join(' and ');
+      return p.fated ? `${name(p.creatureId)} nocks the Fated Shaft${shots ? ` (${shots})` : ''}` : `${name(p.creatureId)} nocks a marked shaft: ${shots}`;
+    }
+    case 'volley.loosed':
+      return `${name(p.creatureId)} looses a Storm of Shafts`;
+    case 'waymark.linked':
+      return `${name(p.creatureId)} strings a ${p.as === 'tether' ? 'tether' : 'tripwire'} between two waymarks`;
+    case 'pin.pulled':
+      return `${name(p.creatureId)} ${p.success ? 'pulls free of the stake' : 'strains at the stake, still pinned'} (Strength ${p.total} vs DC ${p.dc})`;
+    case 'bash.struck':
+      return `${name(p.creatureId)} slams a shield into ${name(p.targetId)} (Shield Bash)`;
+    case 'stand.taken':
+      return `${name(p.creatureId)} will not fall, and dares every foe near to come (Last Stand)`;
+    case 'wounds.shared':
+      return `${name(p.creatureId)} takes ${p.amount} of ${name(p.forId)}'s wounds (Shared Wounds)`;
+    case 'cleave.struck':
+      return `${name(p.creatureId)} cleaves on from ${name(p.fromId)} into ${name(p.targetId)} (Cleave)`;
+    case 'momentum.gained':
+      return `${name(p.creatureId)} presses on, ${p.ft} ft more and slipping every guard this turn (Momentum)`;
+    case 'reap.struck':
+      return p.sure
+        ? `${name(p.creatureId)} reaps ${name(p.targetId)}, marked past saving (Reap)`
+        : `${name(p.creatureId)} swings to reap ${name(p.targetId)} (Reap)`;
     case 'ram.struck':
       return `${name(p.creatureId)} drives into ${name(p.targetId)} like a ram (Battering Ram)`;
     case 'sun.struck':

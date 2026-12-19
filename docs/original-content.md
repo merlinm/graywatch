@@ -136,29 +136,37 @@ _Druids who keep the great meadow-hives and speak the dance-language of bees._
 
 ## Fighter
 
-### Gladiator
+### Executioner
 
-_Champions of the great arenas, who fight for the crowd and never stop moving._
+_A finisher who keeps count: every blow marks a foe for the next, and nothing that falls low gets up again._
 
-- **Level 3.** **Arena Footwork** (auto): In light or medium armor you are hard to pin down: +1 AC in armor. You gain proficiency in Performance. **Crowd-Pleaser** (auto): Your critical hits come on a 19 or 20 with finesse or thrown weapons. Skill: Performance (another if you have it).
-- **Level 7.** **Showstopper** (auto): Add your Charisma modifier to initiative.
-- **Level 10.** **Thumbs Down** (auto): Finesse and thrown weapon attacks deal +2 damage.
+- **Level 3.** **Grim Tally** (auto): Each of your melee weapon hits puts a tally mark on the creature. Your melee weapon hits on it deal 1d4 more for each mark already there, up to your proficiency bonus. The marks last until it dies or the fight ends. **Heavy Hand** (auto): Once on each of your turns, a melee weapon hit deals extra damage equal to your proficiency bonus.
+- **Level 7.** **Cleave** (auto): Once on each of your turns, when your melee weapon hit is a critical hit or drops a creature to 0 hit points, you strike the nearest other foe within your reach with the same weapon, free. A slain creature's tally marks pass to it. Each foe you drop also gives you 10 ft more movement this turn, and your movement provokes no opportunity attacks for the rest of the turn (Momentum).
+- **Level 10.** **Finishing Blow** (auto): Against a creature below half its hit point maximum, your melee weapon hits deal one more weapon die and score a critical hit on a roll 1 lower. **Reap** (auto): Once on each of your turns, when your melee weapon hit leaves a foe with 20 hit points or fewer, it makes a Constitution save (DC 8 + your proficiency bonus + your Strength modifier) or drops to 0 hit points. A foe carrying three or more of your tally marks gets no save.
 
-### Bulwark
+### Defender
 
-_Shield-bearers of the old shield-walls, who hold the line so others can live._
+_A wall with a sword: you stand where the blows fall, hold the ground around you, and take the hurt meant for others._
 
-- **Level 3.** **Shield Wall** (auto): Trained behind a shield: +1 AC in armor. **Hold the Line** (*with the GM*): As a reaction when a creature within 5 ft attacks an ally, impose disadvantage on the attack.
-- **Level 7.** **Stalwart** (auto): Your hit point maximum rises by 1 per level. Also: +1 hp per level.
-- **Level 10.** **Unbroken** (auto): You resist bludgeoning, piercing and slashing damage. Also: resist bludgeoning, piercing, slashing.
+- **Level 3.** **Shieldwall** (auto): While you are conscious, you and each ally within 5 ft of you have +2 AC. **Anchor** (auto): While you are conscious, enemies within 5 ft of you move at half speed: the ground around you is hard going.
+- **Level 7.** **Shield Bash** (auto): As a bonus action in a fight, you slam into a foe within 5 ft of you. It makes a Strength save (DC 8 + your proficiency bonus + your Strength modifier) or is driven 10 ft straight away from you and knocked prone. **Immovable** (auto): While you are conscious, nothing can push or pull you or knock you prone against your will, and you have advantage on saves against being frightened.
+- **Level 10.** **Shared Wounds** (auto): When an ally within 10 ft of you takes damage from another creature, you take half of it (rounded down) in its place, your own resistances applying. No reaction is needed. **Last Stand** (auto (1 per long rest)): Once per long rest, when damage would drop you to 0 hit points, you drop to 1 instead. Until the end of your next turn, foes within 30 ft of you can attack no one but you.
 
-### Skirmisher
+### Sigil Knight
 
-_Outriders and border scouts who strike from range and are gone before the answer comes._
+_Four elemental sigils are cut into your blade and armor: you kindle one to fight in fire, frost, storm or stone, and let it go dark in a burst._
 
-- **Level 3.** **Light Foot** (auto): +10 ft speed while not in heavy armor. You gain proficiency in Stealth. **Hawk Eye** (auto): Ranged weapon attacks deal +2 damage. Skill: Stealth (another if you have it).
-- **Level 7.** **First Arrow** (auto): Add your Wisdom modifier to initiative.
-- **Level 10.** **Deadeye** (auto): Your ranged weapon attacks score a critical hit on a 19 or 20.
+- **Level 3.** **Kindle a Sigil** (auto): As a bonus action (free outside a fight), you kindle one of your four sigils; it stays lit until another takes its place. Your weapon hits deal 1d4 more damage of its element, with a touch of it, and it gives you a gift while lit. Ember (fire): a creature within 5 ft that hits you in melee takes 1d4 fire. Rime (cold): your hits cut the target's speed by 10 ft until the end of its next turn, and enemies within 5 ft of you move at half speed. Storm (lightning): your hits leave the target unable to take reactions until its next turn, and your speed rises by 10 ft. Quake (thunder): your hits shove a Large or smaller target 5 ft away, you have +1 AC, and nothing can push or pull you. When a sigil goes dark it bursts: each foe within 5 ft of you makes a Dexterity save (DC 8 + your proficiency bonus + your Strength or Dexterity modifier, the higher) or takes 2d6 damage of its element, half on a success.
+- **Level 7.** **Sigil Flare** (auto): A sigil going dark bursts within 10 ft of you instead of 5.
+- **Level 10.** **Twin Sigils** (auto): Two of your sigils can be lit at once, their hits, touches and gifts together. Kindling a third lets the older of the two go dark.
+
+### Fletchwarden
+
+_Archers who fletch every arrow for a purpose, and leave the field strung with the ones that missed._
+
+- **Level 3.** **Marked Shafts** (auto (2× proficiency bonus per short rest)): Twice your proficiency bonus times per short rest, once a turn, you can nock a marked shaft before a bow or crossbow shot. It deals +1d8 damage and carries one of four shots. Ricochet: after the attack, hit or miss, the arrow bounces to the nearest other foe within 20 ft of the first and makes a new attack roll against it. Skewer: the arrow flies on as a 60-ft line, and the same attack roll is compared to the AC of every other creature along it. Stake: a hit pins the target, whose speed is 0 until it uses its action to pull free with a Strength check (DC 8 + your proficiency bonus + your Dexterity modifier); a miss plants the arrow, making that square difficult ground for 1 minute. Flare: the d8 is radiant, foes within 10 ft of where the arrow falls make a Constitution save against the same DC or are blinded until the end of their next turn, and the spot burns with light 20 ft round for 1 minute, in which nothing invisible goes unseen. **Nock and Loose** (auto): When you take the Attack action, you can make one more bow shot as a bonus action, without your ability modifier on its damage.
+- **Level 7.** **Waymarks** (auto): Arrows from your marked shafts stay where they fell as waymarks for 1 minute. As a bonus action, you can link two waymarks within 30 ft of each other. Tripwire: a foe whose move crosses the line takes 2d6 piercing damage and makes a Dexterity save or falls prone (once a turn). Tether: if one waymark's stake still pins a creature, that creature can't move more than 15 ft from the other waymark for as long as they last, even after it pulls free. When you roll initiative with no marked shafts left, you regain two.
+- **Level 10.** **Storm of Shafts** (auto): As an action, you loose a hail of arrows: one attack roll against every foe you choose within 30 ft of a creature you can shoot, each one hit taking your bow's damage. No marked shot rides on it. **Fated Shaft** (auto (1 per short rest)): Once per short rest, you can nock the Fated Shaft before a bow or crossbow shot. It cannot miss, strikes as a critical hit, and carries two marked shots of your choice (+1d8 each), without spending marked shafts.
 
 ## Monk
 

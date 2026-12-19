@@ -35,6 +35,8 @@ export type Action =
   | { kind: 'zone'; zoneId: string }
   /** A spell's weapon on the map (Spiritual Weapon): click a creature to strike it (moving next to it first if need be), or a place to move it. */
   | { kind: 'summon'; summonId: string }
+  /** Waymarks (a Fletchwarden): two of its waymarks clicked one after the other (`from`: the first), linked as a tripwire or a tether. */
+  | { kind: 'link'; name: string; as: 'tripwire' | 'tether'; from: Cell | null }
   /** Song of the Dryad: where each dryad appears (`count` of them), clicked one after another. */
   | { kind: 'dryad'; points: Cell[]; count: number }
   /**
@@ -44,7 +46,19 @@ export type Action =
   | {
       kind: 'target';
       intent:
-        'mark.move' | 'spell.repeat' | 'inspire' | 'dance' | 'familiar.strike' | 'lay.hands' | 'chain.bind' | 'frenzy.strike' | 'intimidate' | 'storm.bolt';
+        | 'mark.move'
+        | 'spell.repeat'
+        | 'inspire'
+        | 'dance'
+        | 'familiar.strike'
+        | 'lay.hands'
+        | 'chain.bind'
+        | 'frenzy.strike'
+        | 'intimidate'
+        | 'storm.bolt'
+        | 'shield.bash'
+        | 'attack'
+        | 'shaft.storm';
       name: string;
       send?: object;
     };

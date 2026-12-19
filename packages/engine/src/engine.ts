@@ -33,6 +33,7 @@ import {
   heightGrid,
   isAlive,
   isHostile,
+  distanceFt,
   charmedBy,
   isIncapacitated,
   movementBudget,
@@ -103,6 +104,12 @@ import {
   type DamagePart,
   type DamageRecord,
   type DamageType,
+  type Sigil,
+  SIGILS,
+  SHOTS,
+  type Shot,
+  SIGIL_ELEMENT,
+  SIGIL_NAME,
   type SaveThreat,
   type Encounter,
   type GmSetFields,
@@ -211,6 +218,12 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'intimidate',
   'storm.ride',
   'storm.bolt',
+  'shield.bash',
+  'sigil.kindle',
+  'shaft.nock',
+  'shaft.storm',
+  'waymark.link',
+  'pin.pull',
   'earth.shake',
   'sun.flare',
   'smite.ready',
@@ -261,6 +274,12 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'intimidate',
   'storm.ride',
   'storm.bolt',
+  'shield.bash',
+  'sigil.kindle',
+  'shaft.nock',
+  'shaft.storm',
+  'waymark.link',
+  'pin.pull',
   'earth.shake',
   'sun.flare',
   'smite.ready',
@@ -514,6 +533,7 @@ function beginCombat(c: Ctx, w: Pick<InitiativeWait, 'participants' | 'surprised
   const order = sortOrder(rolls.map((r) => ({ id: r.creatureId, total: r.total, bonus: r.bonus, tiebreak: r.tiebreak })));
   scene(c, { type: 'combat.started', rolls, order, surprised: [...w.surprised], encounterId: w.encounterId });
   downedAreProne(c, order);
+  quiversRefill(c, order);
   startTurnFrom(c, 0, 1);
 }
 
@@ -534,6 +554,9 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   if (condition === 'prone' && !fighting(c, target.id)) return;
   /* Illuminated Bulwark: no one else knocks a conscious Radiant Star paladin down. */
   if (condition === 'prone' && target.traits?.illuminatedBulwark && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious'))
+    return;
+  /* Immovable: nor a Defender. */
+  if (condition === 'prone' && target.traits?.defender?.immovable && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious'))
     return;
   /* Hold the Breach: nor a raging Siegebreaker. */
   const braced = condition === 'prone' && target.traits?.holdBreach && sourceId !== target.id && target.hp > 0;
@@ -611,6 +634,23 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
     const moved = given.map((p) => ({ ...p, ...adjustDamage(bearer, { dice: p.dice, bonus: p.bonus, type: p.type }, p.raw) }));
     return dealDamage(c, sourceId, bearer.id, moved, crit, true);
   }
+  /* Shared Wounds: a Defender within 10 ft takes half of an ally's damage from another creature, its own resistances applying. */
+  const sharer = !borne && src && src.id !== targetId ? woundSharer(c, src, targetId) : undefined;
+  if (sharer) {
+    let share = Math.floor(given.reduce((n, p) => n + p.applied, 0) / 2);
+    if (share > 0) {
+      const moved: DamageRecord[] = [];
+      const kept = given.map((p) => {
+        const take = Math.min(p.applied, share);
+        share -= take;
+        if (take > 0) moved.push({ ...p, raw: take, ...adjustDamage(sharer, { dice: p.dice, bonus: p.bonus, type: p.type }, take) });
+        return take > 0 ? { ...p, applied: p.applied - take } : p;
+      });
+      scene(c, { type: 'wounds.shared', creatureId: sharer.id, forId: targetId, amount: moved.reduce((n, p) => n + p.raw, 0) });
+      dealDamage(c, sourceId, sharer.id, moved, crit, true);
+      given = kept;
+    }
+  }
   /* Withering Root: its necrotic damage ignores resistance. */
   const pierce = src?.traits?.pierceResist;
   const parts = pierce
@@ -662,7 +702,10 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
   }
   /* Death Ward: the first drop to 0 stops at 1, and the ward is spent. */
   const ward = hpBefore > 0 && toHp >= hpBefore ? t.effects.find((fx) => fx.mods.deathWard && (fx.endsAt === null || fx.endsAt > c.w.scene.clock)) : undefined;
-  const hpAfter = ward ? 1 : Math.max(0, hpBefore - toHp);
+  /* Last Stand: a Defender's drop to 0 stops at 1, a use spent. */
+  const standing = t.traits?.defender?.lastStand ?? 0;
+  const stand = !ward && hpBefore > 0 && toHp >= hpBefore && standing > (t.usesSpent?.['last-stand'] ?? 0);
+  const hpAfter = ward || stand ? 1 : Math.max(0, hpBefore - toHp);
   const overflow = toHp - hpBefore;
   live(c, t.id, {
     type: 'damage.dealt',
@@ -677,6 +720,7 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
     hpAfter,
   });
   if (ward) return loseEffect(c, t.id, ward.id, `${t.name} held on at 1 hit point`);
+  if (stand) return lastStand(c, t);
   if (toHp <= 0) return;
 
   if (t.kind === 'monster') {
@@ -1332,6 +1376,9 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       }
       return;
     }
+    case 'reap':
+      if (!success && sourceId) reap(c, sourceId, targetId, then.type);
+      return;
     case 'reel': {
       const turn = c.w.scene.combat?.turns[targetId];
       if (!success && turn && !turn.actionUsed && isAlive(t) && !t.death.dead)
@@ -1436,7 +1483,7 @@ function waitForAttack(
   a: Creature,
   targetId: string,
   attack: string | Attack,
-  how: 'hasted' | 'offHand' | 'bonus' | null,
+  how: 'hasted' | 'offHand' | 'bonus' | 'nock' | null,
   ruled: RollMode | null,
 ): boolean {
   if (c.actor.role === 'gm' || rollBy(c.w.scene.settings, a.controller, 'attacks') === 'engine') return false;
@@ -1483,6 +1530,9 @@ function typedRoll(natural: number[], mode: RollMode): D20Roll {
   return { mode, rolls: [...rolls], natural: keptD20(mode, rolls) };
 }
 
+/** How an attack is made, beyond the Attack action: each spends what it spends (scene.ts, attack.rolled). */
+type How = 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | 'cleave' | 'ricochet' | 'skewer' | 'volley' | 'nock' | null;
+
 function resolveAttack(
   c: Ctx,
   attackerId: string,
@@ -1490,7 +1540,7 @@ function resolveAttack(
   attackId: string | Attack,
   reaction: boolean,
   spellId?: string,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | null = null,
+  how: How = null,
   ruled: RollMode | null = null,
 ): 'hit' | 'crit' | 'miss' {
   const { outcome, carry } = attackToHit(c, attackerId, targetId, attackId, reaction, spellId, how, ruled);
@@ -1506,14 +1556,37 @@ function attackToHit(
   attackId: string | Attack,
   reaction: boolean,
   spellId: string | undefined,
-  how: 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | null,
+  how: How,
   ruled: RollMode | null,
   natural?: number[],
+  /** One roll for several targets (Skewer, Storm of Shafts): this natural d20, as it fell. */
+  fixed?: number,
 ): { outcome: 'hit' | 'crit' | 'miss'; carry: HitCarry | null } {
   const { ctx, t, attacker, braced, guard } = prepareAttack(c, attackerId, targetId, attackId, reaction, spellId, ruled);
   /* Chaos Channeler: the caster's own spell attacks are critical hits on 2 less. */
   const chaos = !!spellId && !!attacker.traits?.chaosChanneler;
   if (chaos) ctx.attack = { ...ctx.attack, critOn: (ctx.attack.critOn ?? 20) - 2 };
+  /* The Executioner: Heavy Hand once a turn, and Finishing Blow's die and wider crit on a foe below half its hit points. */
+  const headsman = !spellId && ctx.attack.kind === 'melee' ? attacker.traits?.executioner : undefined;
+  if (headsman) {
+    const bloodied = t.hp < t.maxHp / 2;
+    const die = /d\d+/.exec(ctx.attack.damage[0]?.dice ?? '')?.[0];
+    ctx.attack = {
+      ...ctx.attack,
+      ...(headsman.finishing && bloodied ? { critOn: (ctx.attack.critOn ?? 20) - 1 } : {}),
+      conditional: [
+        ...(ctx.attack.conditional ?? []),
+        { id: 'heavy-hand', name: 'Heavy Hand', dice: String(headsman.heavyHand), oncePerTurn: true },
+        ...(headsman.finishing && bloodied && die ? [{ id: 'finishing-blow', name: 'Finishing Blow', dice: `1${die}` }] : []),
+      ],
+    };
+  }
+  /* A Fletchwarden's marked shaft on the string goes with its next bow shot: +1d8 for each shot (radiant for a Flare). */
+  const nocked =
+    !spellId && !reaction && shaftWeapon(ctx.attack) && (how === null || how === 'hasted' || how === 'nock')
+      ? c.w.scene.combat?.turns[attackerId]?.nocked
+      : undefined;
+  const impact = { x: t.pos.x, y: t.pos.y };
   /* Crossbow Mechanic: a crossbow still holding its two bolts fires both. */
   const load = ctx.attack.doubleLoad && !spellId && c.w.scene.combat ? `${ctx.attack.id}${how === 'offHand' ? ':off' : ''}` : null;
   const doubled = !!load && !(c.w.scene.combat!.singleLoaded?.[attackerId] ?? []).includes(load);
@@ -1536,12 +1609,19 @@ function attackToHit(
     mirror = { natural, needed, images, struck: natural >= needed };
   }
   const targetAc = mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac;
-  const roll = natural !== undefined ? typedRoll(natural, ctx.mode) : d20(c, attacker, ctx.mode);
+  const roll: D20Roll =
+    fixed !== undefined
+      ? { mode: 'normal', rolls: [fixed], natural: fixed }
+      : natural !== undefined
+        ? typedRoll(natural, ctx.mode)
+        : d20(c, attacker, ctx.mode);
   if (ctx.help) scene(c, { type: 'help.ended', helpId: ctx.help.id, reason: 'used' });
   const bonusDice = rollBonusDice(c, attacker.attackDice);
   let total = roll.natural + ctx.attack.toHit + bonusDice.reduce((n, b) => n + b.total, 0);
   let outcome: 'hit' | 'crit' | 'miss' =
     roll.natural >= Math.max(2, ctx.attack.critOn ?? 20) ? 'crit' : roll.natural === 1 ? 'miss' : total >= targetAc ? 'hit' : 'miss';
+  /* The Fated Shaft: it cannot miss, and it strikes as a critical hit. */
+  if (nocked?.fated) outcome = 'crit';
   /* Cutting Words: a bard's reaction takes its die off a hit that the die could turn into a miss. */
   let cut: { creatureId: string; die: string; roll: number } | undefined;
   const cutter = outcome === 'hit' && !ruled ? cuttingWords(c, attacker, t, total - targetAc) : undefined;
@@ -1617,6 +1697,7 @@ function attackToHit(
     ...(inspired ? { inspired } : {}),
     ...(partnered ? { partnered } : {}),
     ...(guided ? { guided } : {}),
+    ...(nocked ? { shots: [...nocked.shots], ...(nocked.fated ? { fated: true } : {}) } : {}),
   });
   if (muse) loseEffect(c, attackerId, muse.id, INSPIRATION_SPENT);
   if (partner) loseEffect(c, attackerId, partner.id, INSPIRATION_SPENT);
@@ -1639,12 +1720,18 @@ function attackToHit(
       if (mirror.images > 1)
         gainEffect(c, targetId, { ...structuredClone(mirrorFx!), id: `${mirrorFx!.id}-`, mods: { ...mirrorFx!.mods, images: mirror.images - 1 } });
     }
+    if (nocked) shaftsLand(c, attackerId, targetId, ctx.attack.id, nocked.shots, false, roll.natural, impact);
     return { outcome: 'miss', carry: null };
   }
   if (outcome === 'miss') {
     riposte(c, t.id, attackerId, ctx.attack);
+    if (nocked) shaftsLand(c, attackerId, targetId, ctx.attack.id, nocked.shots, false, roll.natural, impact);
     return { outcome, carry: null };
   }
+  const shaftDice = (nocked?.shots ?? []).map((s) => ({
+    dice: '1d8',
+    type: s === 'flare' ? ('radiant' as const) : (ctx.attack.damage[0]?.type ?? 'piercing'),
+  }));
   return {
     outcome,
     carry: {
@@ -1655,7 +1742,8 @@ function attackToHit(
       crit: outcome === 'crit',
       ...(spellId ? { spellId } : {}),
       ...(partnered ? { bonusDamage: partnered.roll } : {}),
-      ...(star ? { extraDice: [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] } : {}),
+      ...(star || shaftDice.length ? { extraDice: [...(star ? [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] : []), ...shaftDice] } : {}),
+      ...(nocked ? { shaft: { shots: [...nocked.shots], natural: roll.natural, impact } } : {}),
     },
   };
 }
@@ -1686,12 +1774,18 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   /* Branding Smite: the attacker's next weapon hit deals more, radiant. */
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
   const divine = divineSmite(attacker, t, carry);
+  /* Grim Tally: 1d4 for each of the attacker's marks on the target, on a melee weapon hit, up to its limit. */
+  const tallyMax = !spellId && ctx.attack.kind === 'melee' ? (attacker.traits?.executioner?.tallyMax ?? 0) : 0;
+  const tally = tallyMax ? Math.min(tallyMax, tallyOf(t, me)) : 0;
   /* Mask of the Myrmidon: more on each attack hit, added to the attack's own damage; Pas de Deux's die too. */
   const rally = (attacker.rallied ?? 0) + (carry.bonusDamage ?? 0);
   return [
     ...ctx.attack.damage.map((d, k) => (k === 0 && rally ? { ...d, bonus: d.bonus + rally } : d)),
     ...extras.map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
     ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
+    ...(tally ? [{ dice: `${tally}d4`, bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
+    /* A Sigil Knight's lit sigils: 1d4 of each one's element on a weapon hit. */
+    ...(spellId ? [] : (attacker.sigils ?? []).map((g) => ({ dice: '1d4', bonus: 0, type: SIGIL_ELEMENT[g] }))),
     /* Eldritch Curse: the caster's spell hits deal more force. */
     ...(spellId && curseOn(c, attackerId) ? [{ dice: '0', bonus: curseOn(c, attackerId), type: 'force' as const }] : []),
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
@@ -1729,6 +1823,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   const attacker = view(c, attackerId);
   const smite = spellId ? undefined : attacker.effects.find((fx) => fx.mods.smite);
   const divine = divineSmite(attacker, t, carry);
+  const hpBefore = t.hp;
   const parts = hitParts(c, carry);
   /* Reduced: 1d4 less on a weapon hit, taken off the weapon's own damage (it still deals at least 1). */
   if (!spellId && attacker.resize === 'reduce' && parts[0]) {
@@ -1811,6 +1906,12 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   if (!spellId && ctx.attack.kind === 'melee' && ctx.attack.heavy) batteringRam(c, attackerId, targetId);
   /* Sunstrike: once a turn, a raging Sunforged's melee weapon hit sets the target glowing. */
   if (!spellId && ctx.attack.kind === 'melee') sunstrike(c, attackerId, targetId);
+  /* A Sigil Knight's lit sigils: each one's touch on the creature hit. */
+  if (!spellId) sigilTouch(c, attackerId, targetId);
+  /* The Executioner: a mark, then Reap, Cleave and Momentum. */
+  if (!spellId && ctx.attack.kind === 'melee') executionerHit(c, attackerId, targetId, ctx.attack.id, hpBefore, crit, ctx.attack.damage[0]?.type ?? 'slashing');
+  /* A Fletchwarden's marked shaft: what its shots do where it struck. */
+  if (carry.shaft) shaftsLand(c, attackerId, targetId, ctx.attack.id, carry.shaft.shots, true, carry.shaft.natural, carry.shaft.impact);
   const rider = ctx.attack.onHit;
   /* A hit that destroyed a summoned or bonded creature took it off the map: no rider to follow. */
   if (!creatureOf(c.w, targetId)) return;
@@ -1835,6 +1936,63 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
       op: 'condition',
       condition: cond,
     });
+}
+
+/** A Defender to share an ally's wounds: conscious, within 10 ft of it, on its side, and not the one that hurt it. */
+function woundSharer(c: Ctx, src: Creature, targetId: string): Creature | undefined {
+  const t = creatureOf(c.w, targetId);
+  if (!t || t.hp === 0 || t.summon) return undefined;
+  const b = board(c);
+  return c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .find(
+      (g): g is Creature =>
+        !!g?.traits?.defender?.sharedWounds &&
+        g.id !== targetId &&
+        g.id !== src.id &&
+        g.side === t.side &&
+        t.side !== 'neutral' &&
+        isAlive(g) &&
+        !g.death.dead &&
+        g.hp > 0 &&
+        !isIncapacitated(g) &&
+        withinFt(g, t, 10),
+    );
+}
+
+/** Last Stand: held at 1 hit point, a use spent; until its next turn ends, foes within 30 ft can attack no one else. */
+function lastStand(c: Ctx, t: Creature) {
+  live(c, t.id, { type: 'uses.spent', targetId: t.id, featureId: 'last-stand', used: (t.usesSpent?.['last-stand'] ?? 0) + 1, reason: 'Last Stand' });
+  scene(c, { type: 'stand.taken', creatureId: t.id });
+  gainEffect(c, t.id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-stand`,
+    spellId: 'last-stand',
+    name: 'Last Stand',
+    caster: refOf(c, t.id),
+    concentration: false,
+    conditions: [],
+    mods: { lastStand: true },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: c.w.scene.clock + 12,
+    tickOn: null,
+    untilTurnEnd: turnMark(c),
+  });
+}
+
+/** Last Stand: the Defender, holding the line within 30 ft of `attacker`, that it must attack instead of `targetId`. */
+export function standingFor(b: Board, attacker: Creature, targetId: string): Creature | undefined {
+  return Object.values(b.creatures).find(
+    (d) =>
+      d.id !== targetId &&
+      d.id !== attacker.id &&
+      d.lastStand &&
+      isHostile(attacker, d) &&
+      isAlive(d) &&
+      !d.death.dead &&
+      d.hp > 0 &&
+      withinFt(attacker, d, 30),
+  );
 }
 
 /** A paladin ready to bear an ally's wounds: within 30 ft of it, friendly to it, its reaction and a Channel Divinity use left. */
@@ -2032,6 +2190,401 @@ function sunstrike(c: Ctx, attackerId: string, targetId: string) {
     tickOn: a.id,
     nextTurn: true,
   });
+}
+
+/* ---------------- the Sigil Knight (fighter) ---------------- */
+
+/** A lit sigil: the effect its knight wears, with its passive (Ember singes, Storm quickens, Quake braces). */
+function sigilEffect(c: Ctx, who: Creature, g: Sigil): CreatureEffect {
+  const passive: EffectMods =
+    g === 'ember' ? { retaliate: { dice: '1d4', type: 'fire' } } : g === 'storm' ? { speedBonus: 10 } : g === 'quake' ? { acBonus: 1 } : {};
+  return {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-sigil-${g}`,
+    spellId: 'sigil',
+    name: `${SIGIL_NAME[g]} Sigil`,
+    caster: refOf(c, who.id),
+    concentration: false,
+    conditions: [],
+    mods: { sigil: g, ...passive },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: null,
+    tickOn: null,
+  };
+}
+
+/** A sigil gone dark: a burst of its element round its knight; foes save (Dex) for half. */
+function releaseSigil(c: Ctx, who: Creature, g: Sigil) {
+  const k = who.traits?.sigilKnight;
+  if (!k) return;
+  scene(c, { type: 'sigil.released', creatureId: who.id, sigil: g, radiusFt: k.burstFt });
+  const b = board(c);
+  const caught = c.w.scene.tokenOrder
+    .map((id) => b.creatures[id])
+    .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isHostile(who, x) && isAlive(x) && !x.death.dead && withinFt(who, x, k.burstFt));
+  if (!caught.length) return;
+  const r = rollDice('2d6', c.rng);
+  const damage: RolledDamage[] = [{ type: SIGIL_ELEMENT[g], dice: '2d6', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+  for (const x of caught) requestSave(c, x, 'dex', k.dc, `${SIGIL_NAME[g]} Sigil`, who.id, { op: 'spell', damage, half: true, effect: null });
+}
+
+/** A weapon hit's touch from each lit sigil: Rime slows (10 ft less), Storm stuns its reactions, Quake shoves it 5 ft; Ember's fire is all its own. */
+function sigilTouch(c: Ctx, attackerId: string, targetId: string) {
+  const a = creatureOf(c.w, attackerId);
+  if (!a?.sigils?.length || attackerId === targetId) return;
+  for (const g of a.sigils) {
+    const t = creatureOf(c.w, targetId);
+    if (!t || !isAlive(t) || t.death.dead) return;
+    const inFight = !!c.w.scene.combat && t.inCombat;
+    if (g === 'rime' || g === 'storm') {
+      const id = g === 'rime' ? 'rime-touch' : 'storm-touch';
+      for (const fx of t.effects) if (fx.spellId === id) loseEffect(c, t.id, fx.id, 'touched anew', true);
+      gainEffect(c, t.id, {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-${id}`,
+        spellId: id,
+        name: g === 'rime' ? 'Rimed' : 'Storm-struck',
+        caster: refOf(c, a.id),
+        concentration: false,
+        conditions: [],
+        mods: g === 'rime' ? { speedBonus: -10 } : { stifled: true },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: inFight ? null : c.w.scene.clock + 6,
+        tickOn: g === 'storm' && inFight ? t.id : null,
+        ...(g === 'storm' && inFight ? { nextTurn: true } : {}),
+        untilTurnEnd: g === 'rime' && inFight ? turnMark(c) : null,
+      });
+    }
+    if (g === 'quake' && t.sizeFt <= 10) {
+      const p = pushTo(board(c), t, a.pos, 5);
+      if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: t.id, from: { ...t.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+    }
+  }
+}
+
+/* ---------------- the Fletchwarden (fighter) ---------------- */
+
+/** A shot a marked shaft rides on: a bow or crossbow's, not a thrown weapon's. */
+function shaftWeapon(a: Attack): boolean {
+  return a.kind === 'ranged' && /bow/i.test(a.id) && !a.id.endsWith('-thrown');
+}
+
+/** Nock and Loose: a bow's (not a crossbow's). */
+function bowShot(a: Attack): boolean {
+  return shaftWeapon(a) && !/crossbow/i.test(a.id);
+}
+
+/** Could `attackerId` make this attack at `targetId` right now (in range, a fit target)? */
+function canShoot(c: Ctx, attackerId: string, targetId: string, attackId: string): boolean {
+  try {
+    attackContext(board(c), attackerId, targetId, attackId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A Fletchwarden's arrow left on the map: a waymark, its flare, a tripwire or a tether. */
+function shaftZone(
+  c: Ctx,
+  archerId: string,
+  name: string,
+  at: Cell,
+  radiusFt: number,
+  dc: number,
+  shaft: NonNullable<SpellZone['shaft']>,
+  extra: Partial<SpellZone> = {},
+) {
+  scene(c, {
+    type: 'zone.added',
+    zone: {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-${shaft.kind}`,
+      spellId: 'marked-shafts',
+      name,
+      casterId: archerId,
+      kind: 'growth',
+      at: { x: at.x, y: at.y },
+      radiusFt,
+      reachFt: 0,
+      save: { ability: 'dex', dc },
+      damage: [],
+      half: false,
+      enemiesOnly: true,
+      slows: false,
+      struck: {},
+      endsAt: c.w.scene.clock + 60,
+      shaft,
+      ...extra,
+    },
+  });
+}
+
+/**
+ * A marked shaft lands, hit or miss, where `impact` was: Stake pins the
+ * creature hit (or plants in its square, making it difficult ground), Flare
+ * lights the ground and dazzles foes near it, the arrow stays as a waymark;
+ * then Ricochet bounces on to another foe, and Skewer runs on along its line,
+ * the one roll (`natural`) against each creature's AC.
+ */
+function shaftsLand(c: Ctx, attackerId: string, targetId: string, attackId: string, shots: Shot[], hit: boolean, natural: number, impact: Cell) {
+  const archer = creatureOf(c.w, attackerId);
+  if (!archer || !shots.length) return;
+  const fw = archer.traits?.fletchwarden;
+  const dc = fw?.dc ?? 10;
+  let pinnedId: string | undefined;
+  let ground = false;
+  if (shots.includes('stake')) {
+    const t = creatureOf(c.w, targetId);
+    if (hit && t && isAlive(t) && !t.death.dead && t.hp > 0) {
+      for (const fx of t.effects) if (fx.mods.pinned) loseEffect(c, t.id, fx.id, 'staked anew', true);
+      gainEffect(c, t.id, {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-stake`,
+        spellId: 'marked-shafts',
+        name: 'Staked',
+        caster: refOf(c, archer.id),
+        concentration: false,
+        conditions: [],
+        mods: { pinned: dc },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: c.w.scene.clock + 60,
+        tickOn: null,
+      });
+      pinnedId = t.id;
+    } else ground = true;
+  }
+  if (shots.includes('flare')) {
+    shaftZone(c, archer.id, 'Flare', impact, 20, dc, { kind: 'flare' }, { save: { ability: 'con', dc } });
+    const b = board(c);
+    const inFight = !!c.w.scene.combat;
+    for (const id of c.w.scene.tokenOrder) {
+      const x = b.creatures[id];
+      if (!x || x.ethereal || !isHostile(archer, x) || !isAlive(x) || x.death.dead) continue;
+      if (Math.hypot(x.pos.x - impact.x, x.pos.y - impact.y) > 10 + x.sizeFt / 2) continue;
+      const effect: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-flare-${x.id}`,
+        spellId: 'marked-shafts',
+        name: 'Flare',
+        caster: refOf(c, archer.id),
+        concentration: false,
+        conditions: ['blinded'],
+        mods: {},
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: inFight && x.inCombat ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: inFight && x.inCombat ? turnMark(c) : null,
+      };
+      requestSave(c, x, 'con', dc, 'Flare', archer.id, { op: 'spell', damage: [], half: false, effect });
+    }
+  }
+  /* The arrow stays: a waymark (Waymarks), or the stake planted in the ground. */
+  if (fw?.waymarks || ground)
+    shaftZone(
+      c,
+      archer.id,
+      ground ? 'Staked ground' : 'Waymark',
+      impact,
+      2.5,
+      dc,
+      { kind: 'waymark', ...(pinnedId ? { pinnedId } : {}) },
+      ground ? { costFt: 1 } : {},
+    );
+  if (shots.includes('ricochet')) {
+    const b = board(c);
+    const next = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature =>
+          !!x &&
+          x.id !== targetId &&
+          x.id !== archer.id &&
+          !x.ethereal &&
+          isHostile(archer, x) &&
+          isAlive(x) &&
+          !x.death.dead &&
+          Math.hypot(x.pos.x - impact.x, x.pos.y - impact.y) <= 20 + x.sizeFt / 2 &&
+          canShoot(c, archer.id, x.id, attackId),
+      )
+      .sort((p, q) => Math.hypot(p.pos.x - impact.x, p.pos.y - impact.y) - Math.hypot(q.pos.x - impact.x, q.pos.y - impact.y) || p.hp - q.hp)[0];
+    if (next) resolveAttack(c, archer.id, next.id, attackId, false, undefined, 'ricochet');
+  }
+  if (shots.includes('skewer')) {
+    const from = creatureOf(c.w, attackerId)!.pos;
+    const len = Math.hypot(impact.x - from.x, impact.y - from.y);
+    if (len > 0) {
+      const [ux, uy] = [(impact.x - from.x) / len, (impact.y - from.y) / len];
+      const b = board(c);
+      const along = c.w.scene.tokenOrder
+        .map((id) => b.creatures[id])
+        .flatMap((x) => {
+          if (!x || x.id === targetId || x.id === archer.id || x.ethereal || !isAlive(x) || x.death.dead) return [];
+          const [dx, dy] = [x.pos.x - from.x, x.pos.y - from.y];
+          const d = dx * ux + dy * uy;
+          const off = Math.abs(dx * uy - dy * ux);
+          return d > 0 && d <= 60 && off < 2.5 + x.sizeFt / 2 ? [{ x, d }] : [];
+        })
+        .sort((p, q) => p.d - q.d);
+      for (const { x } of along) {
+        if (!canShoot(c, archer.id, x.id, attackId)) continue;
+        const { carry } = attackToHit(c, archer.id, x.id, attackId, false, undefined, 'skewer', null, undefined, natural);
+        if (carry) attackDamage(c, carry);
+      }
+    }
+  }
+}
+
+/** Waymarks: a Fletchwarden with no marked shafts left gets two back as the fight starts. */
+function quiversRefill(c: Ctx, ids: string[]) {
+  for (const id of ids) {
+    const x = creatureOf(c.w, id);
+    const fw = x?.traits?.fletchwarden;
+    if (!x || !fw?.waymarks) continue;
+    const spent = x.usesSpent?.['marked-shafts'] ?? 0;
+    if (spent < fw.uses) continue;
+    live(c, id, { type: 'uses.spent', targetId: id, featureId: 'marked-shafts', used: Math.max(0, fw.uses - 2), reason: 'Waymarks' });
+  }
+}
+
+/** A Tripwire: a foe whose move crosses it takes 2d6 piercing and makes a Dex save or falls prone (once a turn each). */
+function tripwire(c: Ctx, z: SpellZone, id: string, from: Cell, path: Cell[]) {
+  const [a, b] = [z.at!, z.shaft!.to!];
+  /* From one side of the wire to the other (a step onto it counts with the step off), between its ends. */
+  const side = (o: Cell, s: Cell, t: Cell) => (s.x - o.x) * (t.y - o.y) - (s.y - o.y) * (t.x - o.x);
+  const pts = [from, ...path];
+  let last: Cell | null = null;
+  let crossed = false;
+  for (const q of pts) {
+    const s = side(a, b, q);
+    if (Math.abs(s) < 1e-9) continue;
+    if (last && Math.sign(side(a, b, last)) !== Math.sign(s) && side(last, q, a) * side(last, q, b) <= 0) crossed = true;
+    last = q;
+  }
+  if (!crossed) return;
+  const x = creatureOf(c.w, id);
+  const archer = creatureOf(c.w, z.casterId);
+  if (!x || !archer || !isHostile(archer, x) || x.ethereal || !isAlive(x) || x.death.dead) return;
+  const mark = zoneMark(c);
+  if (z.struck[id] === mark) return;
+  scene(c, { type: 'zone.struck', id: z.id, creatureId: id, mark });
+  dealDamage(c, z.casterId, id, rollDamage(c, x, [{ dice: '2d6', bonus: 0, type: 'piercing' }], false), false);
+  const after = creatureOf(c.w, id);
+  if (after && isAlive(after) && !after.death.dead && after.hp > 0 && !after.conditions.includes('prone'))
+    requestSave(c, after, 'dex', z.save.dc, 'Tripwire', z.casterId, { op: 'condition', condition: 'prone' });
+}
+
+/** A Tether holds its creature within its radius of the waymark: no step of a move may take it farther out than that (or than it stands now). */
+function tethered(c: Ctx, who: Creature, path: Cell[]) {
+  for (const z of c.w.scene.zones ?? []) {
+    if (z.shaft?.kind !== 'tether' || z.shaft.creatureId !== who.id || !z.at) continue;
+    const far = (p: Cell) => Math.hypot(p.x - z.at!.x, p.y - z.at!.y);
+    const limit = Math.max(z.radiusFt, far(who.pos)) + 1e-6;
+    if (path.some((p) => far(p) > limit)) fail('cannot_move', `${who.name} is tethered: no more than ${z.radiusFt} ft from the waymark`);
+  }
+}
+
+/* ---------------- the Executioner (fighter) ---------------- */
+
+/** Grim Tally: the marks of the Executioner `who` on `t`. */
+function tallyOf(t: Creature, who: CreatureRef): number {
+  const fx = t.effects.find((x) => x.mods.tally && x.caster.id === who.id && x.caster.sceneId === who.sceneId);
+  return fx?.mods.tally ?? 0;
+}
+
+/** Grim Tally: `n` more of the Executioner's marks on the target (one effect, replaced as it grows). */
+function addTally(c: Ctx, a: Creature, targetId: string, n: number) {
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || n < 1) return;
+  const me = refOf(c, a.id);
+  const old = t.effects.find((x) => x.mods.tally && x.caster.id === me.id && x.caster.sceneId === me.sceneId);
+  if (old) loseEffect(c, t.id, old.id, 'marked again', true);
+  const tally = (old?.mods.tally ?? 0) + n;
+  gainEffect(c, t.id, {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-tally`,
+    spellId: 'grim-tally',
+    name: `Grim Tally (${tally})`,
+    caster: me,
+    concentration: false,
+    conditions: [],
+    mods: { tally },
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: null,
+    tickOn: null,
+  });
+}
+
+/**
+ * After an Executioner's melee weapon hit: a mark on the target; Reap on a
+ * foe the hit left low; then, on a crit or a kill, Cleave's free strike at
+ * another foe in reach (the slain one's marks passing to it), and a kill's
+ * Momentum.
+ */
+function executionerHit(c: Ctx, attackerId: string, targetId: string, attackId: string, hpBefore: number, crit: boolean, type: DamageType) {
+  const a = creatureOf(c.w, attackerId);
+  const x = a?.traits?.executioner;
+  if (!a || !x || attackerId === targetId) return;
+  const t = creatureOf(c.w, targetId);
+  const killed = !!t && hpBefore > 0 && (t.hp === 0 || t.death.dead);
+  const marks = t ? tallyOf(t, refOf(c, a.id)) : 0;
+  if (t && !killed && isHostile(a, t)) addTally(c, a, t.id, 1);
+  const turn = c.w.scene.combat?.turns[attackerId];
+  if (!turn) return;
+  /* Reap: once a turn, a foe left at its limit or under saves or drops; three marks or more, it drops. */
+  const low = creatureOf(c.w, targetId);
+  if (
+    x.reap &&
+    low &&
+    !killed &&
+    isHostile(a, low) &&
+    isAlive(low) &&
+    !low.death.dead &&
+    low.hp > 0 &&
+    low.hp <= x.reap.hp &&
+    !(turn.usedOnce ?? []).includes('reap')
+  ) {
+    const sure = marks + 1 >= 3;
+    scene(c, { type: 'reap.struck', creatureId: a.id, targetId: low.id, sure });
+    if (sure) reap(c, a.id, low.id, type);
+    else requestSave(c, low, 'con', x.reap.dc, 'Reap', a.id, { op: 'reap', type });
+  }
+  const after = creatureOf(c.w, targetId);
+  const dropped = killed || (!!after && hpBefore > 0 && (after.hp === 0 || after.death.dead));
+  if (dropped && x.cleave) scene(c, { type: 'momentum.gained', creatureId: a.id, ft: 10 });
+  if (!x.cleave || !(crit || dropped) || (turn.usedOnce ?? []).includes('cleave')) return;
+  const now = creatureOf(c.w, a.id);
+  if (!now || !isAlive(now) || now.death.dead || now.hp === 0 || isIncapacitated(now)) return;
+  /* The next foe: the nearest in reach that the strike can be made at, the weakest of the nearest. */
+  const b = board(c);
+  /* The weapon that struck, or else its first melee weapon. */
+  const melee = now.attacks.find((w) => w.id === attackId && w.kind === 'melee') ?? now.attacks.find((w) => w.kind === 'melee' && !w.bonusAction);
+  if (!melee) return;
+  const next = Object.values(b.creatures)
+    .filter((o) => o.id !== targetId && o.id !== now.id && !o.ethereal && isHostile(now, o) && isAlive(o) && !o.death.dead && o.hp > 0)
+    .filter((o) => !standingFor(b, now, o.id))
+    .filter((o) => {
+      try {
+        attackContext(b, now.id, o.id, melee.id);
+        return true;
+      } catch (err) {
+        if (!(err instanceof RuleError)) throw err;
+        return false;
+      }
+    })
+    .sort((p, q) => distanceFt(now, p) - distanceFt(now, q) || p.hp - q.hp || p.id.localeCompare(q.id))[0];
+  if (!next) return;
+  scene(c, { type: 'cleave.struck', creatureId: now.id, fromId: targetId, targetId: next.id });
+  /* The slain foe's marks pass on. */
+  if (dropped && marks) addTally(c, now, next.id, marks + (killed ? 0 : 1));
+  resolveAttack(c, now.id, next.id, melee.id, false, undefined, 'cleave');
+}
+
+/** Reap: the creature drops to 0 hit points, as damage of the weapon's type that nothing lessens. */
+function reap(c: Ctx, attackerId: string, targetId: string, type: DamageType) {
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || t.hp === 0) return;
+  const amount = t.hp + t.tempHp;
+  dealDamage(c, attackerId, targetId, [{ type, dice: '', rolls: [], bonus: amount, raw: amount, applied: amount, modifier: 'none' }], false);
 }
 
 /** Noon Heat: an enemy starting its turn within 5 ft of a raging Sunforged takes its rage bonus in fire. */
@@ -2749,6 +3302,7 @@ function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
   for (const z of [...(c.w.scene.zones ?? [])]) {
     if (z.kind === 'growth') {
       thorns(c, z, id, from, path);
+      if (z.shaft?.kind === 'tripwire' && z.at && z.shaft.to) tripwire(c, z, id, from, path);
       continue;
     }
     /* A cloud catches those who start their turn in it, not those passing through. */
@@ -4237,6 +4791,7 @@ function balletMove(c: Ctx, who: Creature, path: Cell[]) {
 function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const who = view(c, moverId);
   if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
+  tethered(c, who, path);
   /* Ethereal: straight there, through anything, provoking nothing. */
   if (!pathfinding(c) || who.ethereal) return freeMove(c, who, path, true);
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged && !who.turn.ballet, ignore: asked });
@@ -5128,6 +5683,9 @@ const HANDLERS: Handlers = {
     const order = c.w.scene.combat!.order;
     for (const h of c.w.scene.helps ?? []) if (h.kind === 'attack') scene(c, { type: 'help.ended', helpId: h.id, reason: 'lapsed' });
     scene(c, { type: 'combat.ended' });
+    /* Grim Tally: the marks go with the fight. */
+    for (const id of c.w.scene.tokenOrder)
+      for (const fx of vitalsOf(c, id)?.effects ?? []) if (fx.mods.tally) loseEffect(c, id, fx.id, 'the fight ended', true);
     standOutOfCombat(c, order);
   },
 
@@ -5906,6 +6464,181 @@ const HANDLERS: Handlers = {
     }
   },
 
+  /* A marked shaft on the string, for the next bow shot this turn: a use, once a turn; nocked again, it changes the shot. The Fated Shaft takes two. */
+  'shaft.nock'(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'marked shafts are for a fight');
+    const a = acting(c, i.creatureId);
+    const fw = a.traits?.fletchwarden ?? fail('invalid', `${a.name} has no marked shafts`);
+    if (a.hp === 0 || isIncapacitated(a)) fail('incapacitated', `${a.name} cannot act`);
+    if (i.shot !== undefined && !SHOTS.includes(i.shot)) fail('invalid', `no shot "${String(i.shot).slice(0, 20)}"`);
+    const nocked = a.turn.nocked;
+    if (i.fated) {
+      if (!fw.fated) fail('invalid', `${a.name} has no Fated Shaft`);
+      if (nocked?.fated) fail('invalid', 'the Fated Shaft is already on the string');
+      if ((a.usesSpent?.['fated-shaft'] ?? 0) >= 1) fail('invalid', `${a.name} has no Fated Shaft left until a short rest`);
+      live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: 'fated-shaft', used: 1, reason: 'Fated Shaft' });
+      const shots = [...new Set([...(nocked?.shots ?? []), ...(i.shot ? [i.shot] : [])])].slice(-2);
+      scene(c, { type: 'shaft.nocked', creatureId: a.id, shots, fated: true, spent: true });
+      return;
+    }
+    const shot = i.shot ?? fail('invalid', 'pick a shot');
+    if (nocked?.fated) {
+      const shots = nocked.shots.includes(shot) ? nocked.shots : [...nocked.shots, shot].slice(-2);
+      scene(c, { type: 'shaft.nocked', creatureId: a.id, shots, fated: true, spent: false });
+      return;
+    }
+    if (nocked) {
+      scene(c, { type: 'shaft.nocked', creatureId: a.id, shots: [shot], spent: false });
+      return;
+    }
+    if ((a.turn.usedOnce ?? []).includes('marked-shaft')) fail('invalid', 'one marked shaft a turn');
+    const spent = a.usesSpent?.['marked-shafts'] ?? 0;
+    if (spent >= fw.uses) fail('invalid', `${a.name} has no marked shafts left until a short rest`);
+    live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: 'marked-shafts', used: spent + 1, reason: 'Marked Shafts' });
+    scene(c, { type: 'shaft.nocked', creatureId: a.id, shots: [shot], spent: true });
+  },
+
+  /* Storm of Shafts: the action; one attack roll against every foe within 30 ft of the target (or those picked), with no marked shot. */
+  'shaft.storm'(c, i) {
+    if (!engineOn(c)) fail('engine_off', 'the rules engine is off: roll to hit and damage instead');
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
+    const a = acting(c, i.creatureId);
+    if (!a.traits?.fletchwarden?.storm) fail('invalid', `${a.name} has no Storm of Shafts`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
+    const attack =
+      (i.attackId ? a.attacks.find((x) => x.id === i.attackId) : a.attacks.find((x) => shaftWeapon(x))) ??
+      fail('invalid', `${a.name} has no bow to loose a storm with`);
+    if (!shaftWeapon(attack)) fail('invalid', 'Storm of Shafts is loosed from a bow');
+    const centre = view(c, i.targetId);
+    const b = board(c);
+    const near = (x: Creature) => x.id === centre.id || Math.hypot(x.pos.x - centre.pos.x, x.pos.y - centre.pos.y) <= 30 + x.sizeFt / 2;
+    const picked = i.targetIds
+      ? [...new Set(i.targetIds)].map((id) => {
+          const x = view(c, id);
+          if (!near(x)) fail('out_of_range', `${x.name} is not within 30 ft of ${centre.name}`);
+          return x;
+        })
+      : c.w.scene.tokenOrder
+          .map((id) => b.creatures[id])
+          .filter((x): x is Creature => !!x && x.id !== a.id && !x.ethereal && isHostile(a, x) && isAlive(x) && !x.death.dead && near(x));
+    const targets = picked.filter((x) => canShoot(c, a.id, x.id, attack.id));
+    if (!targets.length) fail('out_of_range', `no one within 30 ft of ${centre.name} is in range`);
+    scene(c, { type: 'volley.loosed', creatureId: a.id, targetIds: targets.map((x) => x.id) });
+    const n = d20(c, a, 'normal').natural;
+    for (const x of targets) {
+      if (!canShoot(c, a.id, x.id, attack.id)) continue;
+      const { carry } = attackToHit(c, a.id, x.id, attack.id, false, undefined, 'volley', null, undefined, n);
+      if (carry) attackDamage(c, carry);
+    }
+  },
+
+  /* Waymarks: a bonus action links the waymarks nearest two points, within 30 ft of each other, as a tripwire or (from a staked creature's) a tether. */
+  'waymark.link'(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'waymarks are linked in a fight');
+    const a = acting(c, i.creatureId);
+    const fw = a.traits?.fletchwarden;
+    if (!fw?.waymarks) fail('invalid', `${a.name} cannot link waymarks`);
+    if (a.hp === 0 || isIncapacitated(a)) fail('incapacitated', `${a.name} cannot act`);
+    if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+    if (i.as !== 'tripwire' && i.as !== 'tether') fail('invalid', 'a link is a tripwire or a tether');
+    const marks = (c.w.scene.zones ?? []).filter((z) => z.shaft?.kind === 'waymark' && z.casterId === a.id && z.at);
+    const nearest = (p: Cell, not?: SpellZone) => {
+      if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') fail('invalid', 'pick two waymarks');
+      const z = marks.filter((m) => m !== not).sort((u, v) => Math.hypot(u.at!.x - p.x, u.at!.y - p.y) - Math.hypot(v.at!.x - p.x, v.at!.y - p.y))[0];
+      if (!z || Math.hypot(z.at!.x - p.x, z.at!.y - p.y) > 7.5) fail('invalid', 'no waymark of yours there');
+      return z!;
+    };
+    const from = nearest(i.from);
+    const to = nearest(i.to, from);
+    const dc = fw!.dc;
+    const endsAt = Math.min(from.endsAt ?? c.w.scene.clock + 60, to.endsAt ?? c.w.scene.clock + 60);
+    if (Math.hypot(from.at!.x - to.at!.x, from.at!.y - to.at!.y) > 30) fail('out_of_range', 'the waymarks are more than 30 ft apart');
+    if (i.as === 'tripwire') {
+      scene(c, { type: 'waymark.linked', creatureId: a.id, as: 'tripwire', zoneId: `${c.w.scene.id}/${c.w.scene.version + 2}-tripwire` });
+      shaftZone(c, a.id, 'Tripwire', from.at!, 0, dc, { kind: 'tripwire', to: { ...to.at! } }, { endsAt });
+      return;
+    }
+    /* A tether: from the waymark whose stake pins a creature, to the other, which holds it within 15 ft. */
+    const pinnedBy = (z: SpellZone) => {
+      const x = z.shaft?.pinnedId ? creatureOf(c.w, z.shaft.pinnedId) : null;
+      return x && x.pinned && isAlive(x) && !x.death.dead ? x : null;
+    };
+    const [stake, anchor] = pinnedBy(from)
+      ? [from, to]
+      : pinnedBy(to)
+        ? [to, from]
+        : fail('invalid', 'a tether needs a waymark whose stake still pins a creature');
+    const held = pinnedBy(stake)!;
+    for (const z of c.w.scene.zones ?? [])
+      if (z.shaft?.kind === 'tether' && z.shaft.creatureId === held.id) scene(c, { type: 'zone.removed', id: z.id, reason: 'tethered anew' });
+    scene(c, { type: 'waymark.linked', creatureId: a.id, as: 'tether', zoneId: `${c.w.scene.id}/${c.w.scene.version + 2}-tether` });
+    shaftZone(c, a.id, 'Tether', anchor.at!, 15, dc, { kind: 'tether', to: { ...stake.at! }, creatureId: held.id }, { endsAt });
+  },
+
+  /* A staked creature pulls free: its action and a Strength check against the stake's DC. */
+  'pin.pull'(c, i) {
+    const fight = c.w.scene.mode === 'combat';
+    const who = fight ? acting(c, i.creatureId) : view(c, i.creatureId);
+    if (!fight) control(c, who);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (fight && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
+    const stakes = who.effects.filter((fx) => fx.mods.pinned);
+    if (!stakes.length) fail('invalid', `${who.name} is not staked`);
+    const dc = Math.max(...stakes.map((fx) => fx.mods.pinned!));
+    const { bonus } = checkBonus(c, who, 'ability', 'str');
+    const total = d20(c, who, 'normal').natural + bonus;
+    const success = total >= dc;
+    scene(c, { type: 'pin.pulled', creatureId: who.id, total, dc, success });
+    if (success) for (const fx of stakes) loseEffect(c, who.id, fx.id, 'pulled free');
+  },
+
+  /* Kindle a sigil: a bonus action in a fight. Past its slots the oldest lit one goes dark, in a burst. */
+  'sigil.kindle'(c, i) {
+    const seen = view(c, i.creatureId);
+    const inFight = c.w.scene.mode === 'combat' && seen.inCombat;
+    const who = inFight ? acting(c, seen.id) : seen;
+    if (!inFight) {
+      noPending(c);
+      control(c, who);
+    }
+    const k = who.traits?.sigilKnight ?? fail('invalid', `${who.name} has no sigils`);
+    if (!SIGILS.includes(i.sigil)) fail('invalid', 'the sigils are ember, rime, storm and quake');
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (inFight && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    const lit = who.effects.filter((fx) => fx.mods.sigil);
+    if (lit.some((fx) => fx.mods.sigil === i.sigil)) fail('invalid', `the ${SIGIL_NAME[i.sigil]} sigil is already lit`);
+    scene(c, { type: 'sigil.kindled', creatureId: who.id, sigil: i.sigil, cost: inFight ? 'bonus' : 'none' });
+    for (const fx of lit.slice(0, Math.max(0, lit.length - k.slots + 1))) {
+      loseEffect(c, who.id, fx.id, 'went dark', true);
+      releaseSigil(c, view(c, who.id), fx.mods.sigil!);
+    }
+    gainEffect(c, who.id, sigilEffect(c, view(c, who.id), i.sigil));
+  },
+
+  /* Shield Bash: a bonus action in a fight; a foe within 5 ft makes a Strength save or is driven 10 ft back and knocked prone. */
+  'shield.bash'(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'a shield bash is for a fight');
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    const bash = who.traits?.defender?.bash ?? fail('invalid', `${who.name} has no Shield Bash`);
+    const t = view(c, i.targetId);
+    if (t.id === who.id) fail('invalid', `${who.name} cannot bash themselves`);
+    if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+    if (!isHostile(who, t)) fail('invalid', `${t.name} is not a foe`);
+    if (!withinFt(who, t, 5)) fail('out_of_reach', `${t.name} must be within 5 ft of ${who.name}`);
+    const holder = standingFor(board(c), who, t.id);
+    if (holder) fail('invalid', `${holder.name} makes a last stand: ${who.name} can strike no one else`);
+    scene(c, { type: 'bash.struck', creatureId: who.id, targetId: t.id });
+    requestSave(c, t, 'str', bash.dc, 'Shield Bash', who.id, {
+      op: 'spell',
+      damage: [],
+      half: false,
+      effect: null,
+      push: { from: { ...who.pos }, ft: 10 },
+      prone: true,
+    });
+  },
+
   /* Binding Chain: a bonus action and a Channel Divinity use; a Strength save or dragged 15 ft closer and restrained until the end of its next turn. */
   'chain.bind'(c, i) {
     const who = paladinActs(c, i.creatureId, 'bonus');
@@ -6157,6 +6890,9 @@ const HANDLERS: Handlers = {
     const a = acting(c, i.attackerId);
     if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
     if (a.bond?.familiar) fail('invalid', `${a.name} is a familiar and cannot attack`);
+    /* Last Stand: a Defender holding the line near the attacker draws every attack. */
+    const holder = standingFor(board(c), a, i.targetId);
+    if (holder) fail('invalid', `${holder.name} makes a last stand: ${a.name} can attack no one else`);
     const spent = (a.turn.attacksMade === 0 && a.turn.actionUsed) || a.turn.attacksMade >= a.attacksPerAction;
     /* Haste's extra action: one weapon attack, once the creature's own action is spent. */
     if (i.followThrough) return followThrough(c, a, i.targetId, i.attackId, spent);
@@ -6171,6 +6907,20 @@ const HANDLERS: Handlers = {
       view(c, i.targetId);
       if (waitForAttack(c, a, i.targetId, weak, 'offHand', mode)) return;
       resolveAttack(c, a.id, i.targetId, weak, false, undefined, 'offHand', mode);
+      return;
+    }
+    if (i.nock) {
+      /* Nock and Loose: one more bow shot, a bonus action after the Attack action, without the ability modifier on its damage. */
+      if (!a.traits?.fletchwarden?.nockAndLoose) fail('invalid', `${a.name} cannot nock and loose`);
+      if (a.turn.attacksMade === 0) fail('invalid', `${a.name} nocks and looses only after attacking with the Attack action`);
+      if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
+      const attack = a.attacks.find((x) => x.id === i.attackId) ?? fail('unknown_attack', `${a.name} has no attack "${i.attackId}"`);
+      if (!bowShot(attack)) fail('invalid', 'Nock and Loose is a bow shot');
+      const cut = attack.ability === undefined ? Math.max(0, abilityMod(a.abilities.dex)) : Math.max(0, abilityMod(a.abilities[attack.ability]));
+      const quick = { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus - cut } : d)) };
+      view(c, i.targetId);
+      if (waitForAttack(c, a, i.targetId, quick, 'nock', mode)) return;
+      resolveAttack(c, a.id, i.targetId, quick, false, undefined, 'nock', mode);
       return;
     }
     /* An attack the body makes as a bonus action (a brackan's bite): not part of the Attack action. */

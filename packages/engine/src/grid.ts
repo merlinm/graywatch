@@ -718,7 +718,14 @@ export function pushTo(
   const len = Math.hypot(dx, dy);
   /* Illuminated Bulwark: a conscious Radiant Star paladin holds its place. */
   /* Hold the Breach: a raging Siegebreaker is not moved either. */
-  const fixed = (!!c.traits?.illuminatedBulwark || (!!c.traits?.holdBreach && c.raging !== undefined)) && c.hp > 0 && !c.conditions.includes('unconscious');
+  /* Immovable: nor a Defender, nor a Sigil Knight with Quake lit. */
+  const fixed =
+    (!!c.traits?.illuminatedBulwark ||
+      !!c.traits?.defender?.immovable ||
+      !!c.sigils?.includes('quake') ||
+      (!!c.traits?.holdBreach && c.raging !== undefined)) &&
+    c.hp > 0 &&
+    !c.conditions.includes('unconscious');
   if (!len || ft <= 0 || fixed) return { to: { ...c.pos }, ft: 0, stoppedBy: null, into: null, hard: false };
   let at = c.pos;
   let stoppedBy: string | null = null;
