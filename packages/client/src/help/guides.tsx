@@ -919,6 +919,11 @@ const HOUSE_RULES: HelpGuide = {
             played with the GM: their rows say <i>ritual · with GM</i>, and casting one as a ritual needs no slot ticked.
           </li>
           <li>
+            <b>The School of Evocation</b> (wizard). <i>Sculpt Spells</i> works by itself: when your evocation spell asks a save of an area, creatures on your
+            own side in it, you first, then the others, up to one plus the spell&apos;s level, succeed and take no damage. Foes and neutral creatures are never
+            spared.
+          </li>
+          <li>
             <b>Druid.</b> <i>Wild Shape</i> is in the start menu (a list of the beasts your level allows) and on the sheet: an action and a use. The token
             becomes the beast, with its Strength, Dexterity, Constitution, size, AC, speed, attacks and hit points; your own mind, skills and features stay, and
             you cast no spells. Damage comes off the beast&apos;s hit points first; when they run out you are yourself again and the rest falls on you. Changing

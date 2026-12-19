@@ -1409,7 +1409,7 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
     case 'spell': {
       /* Evasion: a Dexterity save against damage that halves takes none on a success, half on a failure. */
       const evade = !!then.half && ability === 'dex' && !!t.traits?.evasion && !t.conditions.some((k) => INCAPACITATING.includes(k));
-      if (then.damage.length && isAlive(t) && !t.death.dead && !(success && (!then.half || evade))) {
+      if (then.damage.length && isAlive(t) && !t.death.dead && !(success && (!then.half || evade || then.sculpted))) {
         const parts = then.damage.map((d) => {
           const raw = success || evade ? Math.floor(d.raw / 2) : d.raw;
           return { ...d, raw, ...adjustDamage(t, { dice: d.dice, bonus: d.bonus, type: d.type }, raw) };
@@ -5025,13 +5025,28 @@ function castSpell(c: Ctx, asked: CastPlan) {
       case 'save': {
         const damage = st.damage ? spellDamage(c, st.damage, sp, slot, caster, plan.empower) : [];
         const fx = st.effect ? makeEffect(c, sp, caster, st.effect, { ability: st.ability, dc: saveDc }) : null;
+        /* Sculpt Spells: an evocation spares 1 + its level of the caster's own side caught in it, the caster first. */
+        const sculpted =
+          caster.traits?.sculptSpells && sp.school === 'evocation'
+            ? [...unique]
+                .filter((id) => {
+                  const x = creatureOf(c.w, id);
+                  return !!x && !isHostile(caster, x);
+                })
+                .sort((a, b) => (a === caster.id ? -1 : b === caster.id ? 1 : 0))
+                .slice(0, 1 + sp.level)
+            : [];
         for (const id of unique) {
           const x = creatureOf(c.w, id);
           if (!x || !isAlive(x) || x.death.dead) continue;
           /* Potent Cantrip: a cantrip's damage still halves on a success. */
           const half = st.half || (sp.level === 0 && !!caster.traits?.potentCantrip && damage.length > 0);
           const push = st.pushFt ? { push: { from: { ...(plan.glass?.pos ?? caster.pos) }, ft: st.pushFt } } : {};
-          const meta = { ...(plan.careful.includes(id) ? { careful: true } : {}), ...(plan.heightened === id ? { heightened: true } : {}) };
+          const meta = {
+            ...(plan.careful.includes(id) || sculpted.includes(id) ? { careful: true } : {}),
+            ...(sculpted.includes(id) ? { sculpted: true } : {}),
+            ...(plan.heightened === id ? { heightened: true } : {}),
+          };
           const cursed = damage.length ? [...damage, ...curseParts(c, caster.id)] : damage;
           requestSave(c, x, st.ability, saveDc, sp.name, caster.id, { op: 'spell', damage: cursed, half, effect: fx, ...push, ...meta });
         }

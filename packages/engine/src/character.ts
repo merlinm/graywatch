@@ -2446,6 +2446,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'lands-stride') traits.landsStride = true;
     if (f.id === 'primeval-awareness') traits.primevalAwareness = true;
     if (f.id === 'hide-in-plain-sight') traits.camouflage = true;
+    if (f.id === 'sculpt-spells') traits.sculptSpells = true;
     /* Wild Shape: the beasts allowed grow with the druid's level; it lasts half that level in hours. */
     const ws = f.data?.wildShape as FeatureData['wildShape'];
     if (ws) {

@@ -270,6 +270,8 @@ export interface CreatureTraits {
   healBonuses?: { bonus: number; plusSpellLevel?: boolean; spells?: string[]; school?: string; source: string }[];
   /** Its cantrips' damage still halves on a successful save (Potent Cantrip). */
   potentCantrip?: boolean;
+  /** Sculpt Spells: its evocation spells spare 1 + the spell's level of its allies caught in them (they succeed and take nothing). */
+  sculptSpells?: boolean;
   /** The Metamagic options it knows (a sorcerer); paid from its sorcery points. */
   metamagic?: Metamagic[];
   /** Elemental Affinity: the damage type it may spend a sorcery point to resist, casting a spell of it. */
@@ -1228,6 +1230,8 @@ export type SaveOutcome =
       /** Metamagic on this creature's save: Careful (it succeeds), Heightened (disadvantage). */
       careful?: boolean;
       heightened?: boolean;
+      /** Sculpt Spells (evocation): it succeeds, and takes nothing where it would take half. */
+      sculpted?: boolean;
     }
   /** Keep concentrating, or lose the effect. */
   | { op: 'concentration'; effectId: string }

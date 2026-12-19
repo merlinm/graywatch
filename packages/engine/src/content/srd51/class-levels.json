@@ -4893,8 +4893,8 @@
                   {
                     "id": "sculpt-spells",
                     "name": "Sculpt Spells",
-                    "summary": "When you cast an evocation spell that affects others you can see, choose 1 + the spell's level of them: they automatically succeed on their saves and take no damage where they would take half.",
-                    "automated": false
+                    "summary": "When you cast an evocation spell that affects others you can see, choose 1 + the spell's level of them: they automatically succeed on their saves and take no damage where they would take half. Your own side caught in it are spared, you first.",
+                    "automated": true
                   }
                 ]
               }
