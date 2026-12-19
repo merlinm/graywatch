@@ -1163,7 +1163,7 @@ Settled with the project owner (2026-12-11):
 | Starting combat | GM only |
 | Surprise | left to the GM (marked at combat start) |
 | Late arrivals | roll initiative and join the order |
-| Movement outside combat | free; the GM can lock it so only the GM moves tokens |
+| Movement outside combat | free; the GM can lock it so only the GM moves tokens (the lock holds in combat too) |
 | Levelling | milestone for now (an XP variant may come later); HP per level is a campaign setting (rolled, average or player-entered); multiclassing allowed (campaign setting, on by default) |
 | Reactions | pause and ask with a GM-set timeout, plus optional standing orders |
 | What players see | campaign setting; descriptive monster HP ("bloodied") by default |

@@ -1479,7 +1479,7 @@ export interface SceneState {
   name: string;
   status: 'new' | 'open';
   map: MapRef;
-  /** Locked: only the GM moves tokens outside combat. */
+  /** Locked: only the GM moves tokens, in combat or out of it. */
   locked: boolean;
   /**
    * Pathfinding off (false): every token, players' included, goes straight

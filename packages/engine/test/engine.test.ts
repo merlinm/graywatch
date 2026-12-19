@@ -175,6 +175,17 @@ describe('free movement (outside combat)', () => {
     expect(t.refuse({ type: 'scene.lock', locked: false }, ana)).toBe('forbidden');
   });
 
+  it('the GM lock stops players in a fight too, on their own turn', () => {
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.monster(goblin('g'), 7, 4);
+    t.do({ type: 'combat.start' }, [20, 1000, 1, 999]);
+    t.do({ type: 'scene.lock', locked: true });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(2, 1)] }, ana)).toBe('locked');
+    t.do({ type: 'scene.lock', locked: false });
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(2, 1)] }, [], ana);
+  });
+
   it('attacks need combat, and only the GM starts it', () => {
     const t = new Table();
     t.hero('ana', 2, 1);

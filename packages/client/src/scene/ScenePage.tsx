@@ -389,6 +389,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* The GM's passing screen effect (a shake, a flash), played as it happens and not on replay. */
   const [jolt, setJolt] = useState<{ kind: ScreenFx; n: number } | null>(null);
   const boardRef = useRef<RulesBoard | null>(null);
+  /** The GM has locked movement, and this viewer is a player: no move of theirs goes. */
+  const lockRef = useRef(false);
   /* The edges the cursor shows, by creature, for one world and one action (see edgeAt). */
   const edges = useRef<{ world: unknown; action: unknown; by: Map<string, Edge | null> }>({ world: null, action: null, by: new Map() });
   const targetLists = useRef<{
@@ -534,6 +536,8 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
   /* A token of an encounter still on its walk: it is given no other move until the walk is over. */
   const lockedWalking = (id: string) => {
     const now = Date.now();
+    /* The GM's lock stops every player's move at once. */
+    if (lockRef.current) return true;
     return !!boardRef.current?.creatures[id]?.inCombat && walksRef.current.some((w) => w.creatureId === id && now < w.start + w.duration);
   };
   /*
@@ -839,6 +843,7 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     [sight, lit, view, light, fogView] /* eslint-disable-line react-hooks/exhaustive-deps */,
   );
   boardRef.current = board;
+  lockRef.current = !!view?.scene.locked && !gm;
   fullRef.current = fullBoard;
   /* Walks over by the time the scene's state next changes: it has them where they got to, and the board draws them there itself. */
   useEffect(() => {

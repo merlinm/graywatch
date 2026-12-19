@@ -6086,6 +6086,8 @@ const HANDLERS: Handlers = {
   move(c, i) {
     const who = view(c, i.creatureId);
     if (!engineOn(c)) return handMove(c, who, i.path);
+    /* Locked: no player moves a token, in a fight or out of one. */
+    if (c.w.scene.locked && c.actor.role !== 'gm') fail('locked', 'the GM has locked movement');
     if (c.w.scene.mode === 'combat' && who.inCombat) {
       acting(c, who.id);
       combatMove(c, who.id, i.path, []);

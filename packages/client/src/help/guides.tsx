@@ -363,7 +363,9 @@ const GM_GUIDE: HelpGuide = {
                   <Glyph d={ICON.lock} />
                 </td>
                 <th>Lock movement</th>
-                <td>Players cannot move their tokens; you still can. For cut scenes, traps about to spring, and “wait, everyone stop”.</td>
+                <td>
+                  Players cannot move their tokens, in a fight or out of one; you still can. For cut scenes, traps about to spring, and “wait, everyone stop”.
+                </td>
               </tr>
               <tr>
                 <td>
