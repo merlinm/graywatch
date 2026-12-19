@@ -532,15 +532,24 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
     const rest = walkRest(was, now);
     return { ...w, cells: [...rest.cells, ...w.cells.slice(1)], start: now, duration: rest.ms + w.duration };
   };
-  /* Players' tokens still walking, and where they have got to: the lock stops them there. */
+  /* Players' tokens still walking, and the next square of each one's path: the lock stops them there. */
   const walkingPlayers = () => {
     const now = Date.now();
     return walksRef.current
       .filter((w) => now < w.start + w.duration && boardRef.current?.creatures[w.creatureId]?.controller != null)
-      .map((w) => {
-        const at = walkAt(w, now);
-        return { creatureId: w.creatureId, pos: { x: Math.round(at.x), y: Math.round(at.y) } };
-      });
+      .map((w) => ({ creatureId: w.creatureId, pos: walkRest(w, now).cells[1] ?? walkEnd(w) }));
+  };
+  /*
+   * A walk cut short by the lock: on along its own path to the square it stops on, at the pace it had (or straight there,
+   * where this viewer's token has already gone past it), then no further.
+   */
+  const stopWalk = (w: Walk, to: Cell, now: number): Walk => {
+    const rest = walkRest(w, now);
+    const k = rest.cells.findIndex((c, i) => i > 0 && c.x === to.x && c.y === to.y);
+    const cells = k > 0 ? rest.cells.slice(0, k + 1) : [rest.cells[0]!, to];
+    const len = (cs: Cell[]) => cs.slice(1).reduce((n, c, i) => n + Math.hypot(c.x - cs[i]!.x, c.y - cs[i]!.y), 0);
+    const pace = rest.ms / Math.max(0.01, len(rest.cells));
+    return { ...w, cells, start: now, duration: Math.max(200, Math.min(rest.ms, len(cells) * pace)) };
   };
   /* A token of an encounter still on its walk: it is given no other move until the walk is over. */
   const lockedWalking = (id: string) => {
@@ -611,12 +620,23 @@ export function ScenePage({ me, campaignId, sceneId }: { me: Me; campaignId: num
         s.steps.push({ run: () => show(b), at: s.busy });
       };
       for (const e of fresh) {
-        /* The GM's lock: players' tokens still walking stop where it caught them. */
-        const stops = e.type === 'scene.locked' ? (e.payload.stops as { creatureId: string }[] | undefined) : undefined;
+        /*
+         * The GM's lock: a player's token still walking goes on to the next square of its path, where the lock stops it,
+         * and stands there. What waited on the end of the walk as it was (the scene's state, the log) comes as it stops.
+         */
+        const stops = e.type === 'scene.locked' ? (e.payload.stops as { creatureId: string; pos: Cell }[] | undefined) : undefined;
         if (stops?.length) {
-          const ids = new Set(stops.map((x) => x.creatureId));
-          walksRef.current = walksRef.current.filter((x) => !ids.has(x.creatureId));
+          const now = Date.now();
+          walksRef.current = walksRef.current.map((x) => {
+            const stop = stops.find((y) => y.creatureId === x.creatureId);
+            const due = x.start + x.duration;
+            if (!stop || now >= due) return x;
+            const walk = stopWalk(x, stop.pos, now);
+            for (const step of s.steps) if (step.at === due) step.at = walk.start + walk.duration;
+            return walk;
+          });
           setWalks(walksRef.current);
+          s.busy = Math.max(now, ...walksRef.current.map((x) => x.start + x.duration));
         }
         const w = walkOf(e);
         if (!w) {
