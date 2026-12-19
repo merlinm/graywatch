@@ -145,6 +145,8 @@ export interface Attack {
   source?: string;
   /** Made as a weapon effect (WeaponEffectDef): its id, so a cancelled attack gives the use back. */
   weaponFx?: string;
+  /** Nothing gives it disadvantage (a weapon effect's Measured Strike). */
+  steady?: boolean;
 }
 
 /** Extra damage an attack deals only when its condition holds (Sneak Attack, Colossus Slayer, Divine Strike). */
@@ -969,6 +971,10 @@ export interface EffectMods {
   deathWard?: boolean;
   /** A creature within 5 ft that hits it with a melee attack takes this damage (Fire Shield). */
   retaliate?: { dice: string; type: DamageType };
+  /** Rattled (a weapon effect): its next attack roll has disadvantage, and uses this up. */
+  rattled?: boolean;
+  /** A wound that bleeds these dice, of this type, at the start of the holder's next turn, then closes (Twist the Blade). */
+  bleed?: { dice: string; type: DamageType };
 }
 
 export interface Concentration {
@@ -1766,6 +1772,8 @@ export interface Creature extends CreatureStats, Vitals {
   edge?: boolean;
   /** Shimmery Barbs: disadvantage on the next attack roll against it. */
   warded?: boolean;
+  /** Rattled (a weapon effect): disadvantage on its next attack roll. */
+  rattled?: boolean;
   /** A Sigil Knight's lit sigils, oldest first. */
   sigils?: Sigil[];
   /** Last Stand: a Defender holding the line; foes within 30 ft can attack no one else. */

@@ -1168,6 +1168,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.blurred) ? { blurred: true } : {}),
     ...(mods.some((m) => m.edge) ? { edge: true } : {}),
     ...(mods.some((m) => m.ward) ? { warded: true } : {}),
+    ...(mods.some((m) => m.rattled) ? { rattled: true } : {}),
     ...(mods.some((m) => m.lastStand) ? { lastStand: true } : {}),
     ...(pinned ? { pinned } : {}),
     ...(mods.some((m) => m.sigil) ? { sigils: mods.filter((m) => m.sigil).map((m) => m.sigil!) } : {}),

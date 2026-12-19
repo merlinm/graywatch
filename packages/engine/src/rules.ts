@@ -129,6 +129,7 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   if (t.outlined) adv.push('target outlined');
   if (t.guided) adv.push(`target lit by ${t.effects.find((fx) => fx.mods.guided)?.name ?? 'Guiding Bolt'}`);
   if (a.edge) adv.push('Shimmery Barbs');
+  if (a.rattled) dis.push('rattled');
   /* Reckless Attack: its own Strength melee attacks this turn; attacks on it until its next turn. */
   if (a.reckless && attack.kind === 'melee' && (attack.ability ?? 'str') === 'str') adv.push('reckless attack');
   if (t.exposed) adv.push('target attacking recklessly');
@@ -163,6 +164,8 @@ export function attackContext(board: Board, attackerId: string, targetId: string
     adv.push('pack tactics');
   if (t.turn.dodging && !isIncapacitated(t) && !(has(a, 'invisible') && !a.outlined && !a.glowing)) dis.push('target dodging');
 
+  /* Measured Strike: nothing gives it disadvantage. */
+  if (attack.steady) dis.length = 0;
   const mode = resolveMode(adv.length, dis.length);
   const autoCrit = near && (has(t, 'paralyzed') || has(t, 'unconscious'));
   /* Shooting or throwing down from higher ground: +2 to hit a level. Weapons only (a spell attack comes built, not by id). */

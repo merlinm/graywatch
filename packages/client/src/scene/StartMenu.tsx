@@ -211,7 +211,13 @@ export function StartMenu({
           .map((fx) => {
             const add = fx.weapons[a.source!.split('#')[0]!]!.damage ?? 0;
             const spent = (c.usesSpent?.[weaponEffectKey(fx.id)] ?? 0) >= 1;
-            const made = { ...a, damage: a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)) };
+            const made = {
+              ...a,
+              damage: [
+                ...a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)),
+                ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: a.damage[0]?.type ?? ('bludgeoning' as const) }] : []),
+              ],
+            };
             if (fx.cost === 'bonus')
               return {
                 key: `${a.id}:${fx.id}`,

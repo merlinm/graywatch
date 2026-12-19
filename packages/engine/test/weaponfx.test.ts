@@ -27,7 +27,7 @@ describe('Overdraw', () => {
     for (const id of ['shortbow', 'longbow', 'hand-crossbow', 'light-crossbow', 'heavy-crossbow'])
       expect(weaponEffectsOf(`srd51:weapon:${id}`).map((e) => e.id)).toEqual(['overdraw']);
     expect(weaponEffectsOf('srd51:weapon:longbow#2').map((e) => e.id)).toEqual(['overdraw']);
-    expect(weaponEffectsOf('srd51:weapon:longsword')).toEqual([]);
+    expect(weaponEffectsOf('srd51:weapon:longsword').map((e) => e.id)).toEqual(['measured-strike']);
     expect(weaponEffectsOf(undefined)).toEqual([]);
   });
 
@@ -122,5 +122,96 @@ describe('Parry', () => {
     expect(t.refuse({ ...parry, attackId: 'longsword', effect: 'overdraw' }, ana)).toBe('invalid');
     expect(t.c('ana').usesSpent?.['wfx:parry'] ?? 0).toBe(0);
     expect(t.c('ana').turn.bonusUsed).toBe(false);
+  });
+});
+
+describe('weapon effects on a hit', () => {
+  /** A weapon in hand as a character's sheet has it: Str 16 (+3), proficiency +2. */
+  const arm = (id: string): Attack => ({
+    ...weaponAttack(weapon(id)!, { abilities: ABIL, profBonus: 2, proficient: true }),
+    source: `srd51:weapon:${id}`,
+  });
+  function melee(id: string, o: { conditions?: ('poisoned' | 'prone')[]; foe?: string } = {}) {
+    const t = new Table();
+    t.hero('ana', 2, 1, { attacks: [arm(id)], sheet: { attacksPerAction: 2 }, ...(o.conditions ? { conditions: o.conditions } : {}) });
+    t.monster(monsterInit(monster(o.foe ?? 'goblin')!, { id: 'g', hp: 80 }), 3, 1);
+    t.start([15, 10]);
+    return t;
+  }
+  const use = (attackId: string, effect: string) => ({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId, effect }) as const;
+
+  it('Overdraw: a sling adds as a hand crossbow, +3', () => {
+    expect(weaponEffectsOf('srd51:weapon:sling').map((e) => e.id)).toEqual(['overdraw']);
+    const t = range([bow('sling')]);
+    t.do(overdraw('sling'), [15, 2], ana);
+    /* 1d4 2, +1 Dex, +3. */
+    expect(t.c('g').hp).toBe(74);
+  });
+
+  it('Measured Strike: +2 to hit, and nothing gives it disadvantage', () => {
+    const t = melee('longsword', { conditions: ['poisoned'] });
+    const r = t.do(use('longsword', 'measured-strike'), [8, 4], ana);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ toHit: 7, outcome: 'hit', roll: { mode: 'normal' } });
+    expect(t.c('g').hp).toBe(73);
+  });
+
+  it('Pierce Armor: +2 to hit and 1d6 more; Thump: 1d4 more', () => {
+    const pick = melee('war-pick');
+    pick.do(use('war-pick', 'pierce-armor'), [8, 4, 2], ana);
+    expect(pick.c('g').hp).toBe(80 - 9);
+    const club = melee('club');
+    club.do(use('club', 'thump'), [15, 2, 3], ana);
+    expect(club.c('g').hp).toBe(80 - 8);
+  });
+
+  it('Crushing Blow: 1d8 more and a push of 10 ft', () => {
+    const t = melee('maul');
+    const was = t.c('g').pos;
+    const r = t.do(use('maul', 'crushing-blow'), [15, 3, 3, 4], ana);
+    expect(t.c('g').hp).toBe(80 - 13);
+    expect(ev(r, 'pushed')).toMatchObject({ creatureId: 'g', ft: 10 });
+    expect(t.c('g').pos).not.toEqual(was);
+  });
+
+  it('Sweep: a Strength save against 8 + proficiency + Strength, or prone', () => {
+    const t = melee('glaive');
+    const r = t.do(use('glaive', 'sweep'), [15, 5, 5], ana);
+    expect(ev(r, 'save.rolled')).toMatchObject({ dc: 13 });
+    expect(t.c('g').conditions).toContain('prone');
+  });
+
+  it('Trip: a humanoid hit falls prone, no save; a beast does not', () => {
+    const t = melee('whip');
+    t.do(use('whip', 'trip'), [15, 2], ana);
+    expect(t.c('g').conditions).toContain('prone');
+    const w = melee('whip', { foe: 'wolf' });
+    w.do(use('whip', 'trip'), [19, 2], ana);
+    expect(w.c('g').conditions).not.toContain('prone');
+  });
+
+  it('Twist the Blade: 1d6 more, and 1d4 more at the start of its next turn', () => {
+    const t = melee('dagger');
+    t.do(use('dagger', 'twist-the-blade'), [15, 2, 3], ana);
+    expect(t.c('g').hp).toBe(80 - 8);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [2], ana);
+    expect(t.c('g').hp).toBe(80 - 10);
+    expect(t.c('g').effects.some((f) => f.mods.bleed)).toBe(false);
+  });
+
+  it("Rattle: the target's next attack roll has disadvantage, then it is spent", () => {
+    const t = melee('mace');
+    t.do(use('mace', 'rattle'), [15, 2], ana);
+    expect(t.c('g').effects.some((f) => f.mods.rattled)).toBe(true);
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    const r = t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: 'scimitar' }, [15, 3]);
+    expect(ev(r, 'attack.rolled')).toMatchObject({ roll: { mode: 'disadvantage' } });
+    expect(t.c('g').effects.some((f) => f.mods.rattled)).toBe(false);
+  });
+
+  it('Defensive Stance: a bonus action with a quarterstaff, +2 AC', () => {
+    const t = melee('quarterstaff');
+    const ac = t.c('ana').ac;
+    t.do({ type: 'weapon.effect', creatureId: 'ana', attackId: 'quarterstaff', effect: 'defensive-stance' }, [], ana);
+    expect(t.c('ana').ac).toBe(ac + 2);
   });
 });

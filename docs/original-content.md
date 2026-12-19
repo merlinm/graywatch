@@ -411,8 +411,17 @@ Taken in place of an ability score improvement, beside the SRD's Grappler. Every
 
 A weapon class can carry a special effect that every weapon of that class shares. You must be proficient with the weapon and have it in hand. Each effect has one use per character, however many weapons carry it, and comes back on a short rest (a long rest counts). The use is spent only when the effect goes off. An action-style effect is one attack of the Attack action, so Extra Attack still gives your other attacks.
 
-- **Overdraw** — all bows and crossbows. You haul the string past its limit for one shot at -3 to hit. A hit deals extra damage of the weapon's own type, which a critical hit does not double: hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12.
+- **Overdraw** — bows, crossbows and slings. You haul the string past its limit for one shot at -3 to hit. A hit deals extra damage of the weapon's own type, which a critical hit does not double: hand crossbow or sling +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12.
 - **Parry** — rapiers. A bonus action: you hold the point between you and every blow, +2 AC until the start of your next turn.
+- **Defensive Stance** — quarterstaffs. A bonus action: the staff held crosswise, +2 AC until the start of your next turn.
+- **Measured Strike** — longswords and battleaxes. One careful attack: +2 to hit, and nothing gives it disadvantage.
+- **Pierce Armor** — war picks. An attack at a seam in the armour: +2 to hit, and 1d6 more damage on a hit.
+- **Thump** — clubs. An attack with everything behind it: 1d4 more damage on a hit.
+- **Crushing Blow** — mauls, warhammers and greatclubs. On a hit, 1d8 more damage and the target driven 10 ft straight back.
+- **Sweep** — glaives, halberds and pikes. On a hit, a Strength save (DC 8 + proficiency + Strength modifier) or the target falls prone.
+- **Trip** — whips. On a hit, a humanoid falls prone, no save.
+- **Twist the Blade** — daggers and sickles. On a hit, 1d6 more damage, and the wound bleeds 1d4 more at the start of the target's next turn.
+- **Rattle** — maces, morningstars and flails. On a hit, the target's next attack roll before the end of its next turn has disadvantage.
 
 ## Spells
 

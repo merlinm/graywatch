@@ -719,14 +719,55 @@ bg('scribe', 'Chancery Scribe', 'You copied charters, writs and tax rolls in a l
 W = lambda n: f'srd51:weapon:{n}'
 WEAPON_EFFECTS = [{
     'id': 'overdraw', 'name': 'Overdraw', 'cost': 'attack', 'toHit': -3,
-    'weapons': {W('hand-crossbow'): {'damage': 3}, W('shortbow'): {'damage': 6}, W('light-crossbow'): {'damage': 6}, W('longbow'): {'damage': 8},
-                W('heavy-crossbow'): {'damage': 12}},
+    'weapons': {W('hand-crossbow'): {'damage': 3}, W('sling'): {'damage': 3}, W('shortbow'): {'damage': 6}, W('light-crossbow'): {'damage': 6},
+                W('longbow'): {'damage': 8}, W('heavy-crossbow'): {'damage': 12}},
     'summary': 'One attack of your Attack action: haul the string past its limit and loose one shot at -3 to hit. A hit deals extra damage by the weapon: '
-               'hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12. Once between short rests.',
+               'hand crossbow or sling +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12. Once between short rests.',
 }, {
     'id': 'parry', 'name': 'Parry', 'cost': 'bonus', 'ac': 2,
     'weapons': {W('rapier'): {}},
     'summary': 'Bonus action: you hold the blade point-first between you and every blow. +2 AC until the start of your next turn. Once between short rests.',
+}, {
+    'id': 'defensive-stance', 'name': 'Defensive Stance', 'cost': 'bonus', 'ac': 2,
+    'weapons': {W('quarterstaff'): {}},
+    'summary': 'Bonus action: the staff held crosswise, both ends guarding. +2 AC until the start of your next turn. Once between short rests.',
+}, {
+    'id': 'measured-strike', 'name': 'Measured Strike', 'cost': 'attack', 'toHit': 2, 'steady': True,
+    'weapons': {W('longsword'): {}, W('battleaxe'): {}},
+    'summary': 'One attack of your Attack action, taken with care: +2 to hit, and nothing gives it disadvantage. Once between short rests.',
+}, {
+    'id': 'pierce-armor', 'name': 'Pierce Armor', 'cost': 'attack', 'toHit': 2, 'dice': '1d6',
+    'weapons': {W('war-pick'): {}},
+    'summary': 'One attack of your Attack action, aimed at a seam in the armour: +2 to hit (as if its AC were 2 lower), and 1d6 more damage on a hit. '
+               'Once between short rests.',
+}, {
+    'id': 'thump', 'name': 'Thump', 'cost': 'attack', 'dice': '1d4',
+    'weapons': {W('club'): {}},
+    'summary': 'One attack of your Attack action, with everything behind it: 1d4 more damage on a hit. Once between short rests.',
+}, {
+    'id': 'crushing-blow', 'name': 'Crushing Blow', 'cost': 'attack', 'dice': '1d8', 'pushFt': 10,
+    'weapons': {W('maul'): {}, W('warhammer'): {}, W('greatclub'): {}},
+    'summary': 'One attack of your Attack action, swung from the heels: on a hit, 1d8 more damage and the target is driven 10 ft straight back. '
+               'Once between short rests.',
+}, {
+    'id': 'sweep', 'name': 'Sweep', 'cost': 'attack', 'prone': {'save': 'str'},
+    'weapons': {W('glaive'): {}, W('halberd'): {}, W('pike'): {}},
+    'summary': 'One attack of your Attack action, low across the legs: on a hit, the target makes a Strength save (DC 8 + your proficiency bonus + your '
+               'Strength modifier) or falls prone. Once between short rests.',
+}, {
+    'id': 'trip', 'name': 'Trip', 'cost': 'attack', 'prone': {'vs': ['humanoid']},
+    'weapons': {W('whip'): {}},
+    'summary': 'One attack of your Attack action, the lash round an ankle: a humanoid hit falls prone. Once between short rests.',
+}, {
+    'id': 'twist-the-blade', 'name': 'Twist the Blade', 'cost': 'attack', 'dice': '1d6', 'bleed': '1d4',
+    'weapons': {W('dagger'): {}, W('sickle'): {}},
+    'summary': 'One attack of your Attack action, the blade turned in the wound: on a hit, 1d6 more damage, and the wound bleeds 1d4 more at the start '
+               "of the target's next turn. Once between short rests.",
+}, {
+    'id': 'rattle', 'name': 'Rattle', 'cost': 'attack', 'rattle': True,
+    'weapons': {W('mace'): {}, W('morningstar'): {}, W('flail'): {}},
+    'summary': "One attack of your Attack action, ringing off the skull: on a hit, the target's next attack roll before the end of its next turn has "
+               'disadvantage. Once between short rests.',
 }]
 
 fmt.write(f'{ROOT}/original/spells.json', SPELLS)

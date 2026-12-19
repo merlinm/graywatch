@@ -1079,13 +1079,38 @@ const HOUSE_RULES: HelpGuide = {
             The crossed-blades switch by your weapons turns that off.
           </li>
           <li>
-            <b>Weapon effects</b> belong to a kind of weapon, so every weapon of that kind has them. <i>Overdraw</i> is on every bow and crossbow: one shot at
-            −3 to hit, and on a hit extra damage of the bow's own type (hand crossbow +3, shortbow or light crossbow +6, longbow +8, heavy crossbow +12; a
-            critical hit does not double it). <i>Parry</i> is on every rapier: a bonus action on your turn for +2 AC until the start of your next turn. Each
-            shows under its weapon's attack on your sheet and in the start menu, with a pip for its use. You need the weapon in hand and proficiency with it.
-            Each effect has one use, however many weapons carry it, and it comes back on a short rest. The use is spent only when the shot goes off: backing out
-            spends nothing. <b>House rule:</b> an effect that takes an action counts as one attack of your Attack action, so Extra Attack still gives you the
-            rest.
+            <b>Weapon effects</b> belong to a kind of weapon, so every weapon of that kind has them. Each shows beside its weapon's attack on your sheet and in
+            the start menu, with a pip for its use. You need the weapon in hand and proficiency with it. Each effect has one use, however many weapons carry it,
+            and it comes back on a short rest. The use is spent only when the effect goes off: backing out spends nothing. <b>House rule:</b> an effect that
+            takes an action counts as one attack of your Attack action, so Extra Attack still gives you the rest.
+            <ul>
+              <li>
+                <i>Overdraw</i> (bows, crossbows, slings): one shot at −3 to hit; a hit deals more of the weapon's own damage (hand crossbow or sling +3,
+                shortbow or light crossbow +6, longbow +8, heavy crossbow +12), not doubled on a critical hit.
+              </li>
+              <li>
+                <i>Parry</i> (rapier) and <i>Defensive Stance</i> (quarterstaff): a bonus action on your turn, +2 AC until the start of your next turn.
+              </li>
+              <li>
+                <i>Measured Strike</i> (longsword, battleaxe): +2 to hit, and nothing gives it disadvantage.
+              </li>
+              <li>
+                <i>Pierce Armor</i> (war pick): +2 to hit and 1d6 more damage. <i>Thump</i> (club): 1d4 more damage.
+              </li>
+              <li>
+                <i>Crushing Blow</i> (maul, warhammer, greatclub): 1d8 more damage and the target driven 10 ft back.
+              </li>
+              <li>
+                <i>Sweep</i> (glaive, halberd, pike): a Strength save (DC 8 + proficiency + Strength) or prone. <i>Trip</i> (whip): a humanoid falls prone, no
+                save.
+              </li>
+              <li>
+                <i>Twist the Blade</i> (dagger, sickle): 1d6 more damage, and 1d4 more at the start of the target's next turn.
+              </li>
+              <li>
+                <i>Rattle</i> (mace, morningstar, flail): the target's next attack roll before the end of its next turn has disadvantage.
+              </li>
+            </ul>
           </li>
           <li>
             <b>Magic weapons and armor</b> are made, not picked from a list: the gear beside an inventory row adjusts one weapon, armor or shield (taken from

@@ -866,7 +866,13 @@ export function Sheet({
                                 : null
                           : gone;
                     const fxOn = !bonus && !!on({ kind: 'attack', attackId: a.id, effect: fx.id });
-                    const made = { ...a, damage: a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)) };
+                    const made = {
+                      ...a,
+                      damage: [
+                        ...a.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + add } : d)),
+                        ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: a.damage[0]?.type ?? ('bludgeoning' as const) }] : []),
+                      ],
+                    };
                     return (
                       <div key={fx.id} className={`row atk-card atk-fx ${fxOn ? 'on' : ''} ${why ? 'spent' : ''}`}>
                         <span className="row-name">

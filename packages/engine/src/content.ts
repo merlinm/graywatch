@@ -87,6 +87,18 @@ export interface WeaponEffectDef {
   cost: 'attack' | 'bonus';
   toHit?: number;
   ac?: number;
+  /** More damage dice on a hit, of the weapon's own type. */
+  dice?: string;
+  /** Nothing gives the attack disadvantage (Measured Strike). */
+  steady?: boolean;
+  /** A hit drives the target this far straight back (Crushing Blow). */
+  pushFt?: number;
+  /** A hit knocks the target prone: after a failed save of this ability (DC 8 + proficiency + its modifier), or only creatures of these types. */
+  prone?: { save?: Ability; vs?: string[] };
+  /** The wound bleeds these dice more at the start of the target's next turn (Twist the Blade). */
+  bleed?: string;
+  /** The target's next attack roll before the end of its next turn has disadvantage (Rattle). */
+  rattle?: boolean;
   weapons: Record<string, { damage?: number }>;
   summary: string;
 }

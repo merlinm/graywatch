@@ -1822,6 +1822,8 @@ function attackToHit(
   /* Shimmery Barbs: each half is spent by its own roll, the attacker's edge and the target's ward. */
   spendHalf(c, attackerId, 'edge', 'its attack used it');
   spendHalf(c, targetId, 'ward', 'an attack against it used it');
+  /* Rattle: spent by the rattled creature's next attack roll. */
+  for (const fx of attacker.effects) if (fx.mods.rattled) loseEffect(c, attackerId, fx.id, 'its attack used it');
   /* Invisibility ends with the attack (a spell's attacks end it once the spell is cast). */
   if (!spellId) for (const fx of attacker.effects) if (fx.mods.untilActs) loseEffect(c, attackerId, fx.id, `${attacker.name} attacked`);
   /* An attack on a duplicate harms no one; a hit destroys the duplicate. */
@@ -2014,6 +2016,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
     const me = got ? creatureOf(c.w, attackerId) : undefined;
     if (me && got > me.tempHp) live(c, attackerId, { type: 'tempHp.gained', targetId: attackerId, before: me.tempHp, after: got, source: 'Life-stealing' });
   }
+  /* A weapon effect's hit: a push, a fall, a bleeding wound, a rattled foe. */
+  if (carry.attack.weaponFx && !spellId) weaponFxHit(c, attackerId, targetId, carry.attack);
   /* Wounding: the hit leaves a wound (once a turn). */
   if ((carry.attack.conditional ?? []).some((x) => x.wound && carry.extras.includes(x.id))) wound(c, attackerId, targetId);
   if (smite) brand(c, attackerId, targetId, smite);
@@ -2441,11 +2445,19 @@ function shaftWeapon(a: Attack): boolean {
  */
 function effectAttack(c: Ctx, a: Creature, attackId: string, effectId: string): Attack {
   const { fx, attack, with_ } = effectReady(c, a, attackId, effectId, 'attack');
+  const own = attack.damage[0]?.type ?? 'bludgeoning';
+  /* Sweep: a Strength save against 8 + proficiency + the wielder's Strength modifier, or prone. */
+  const save = fx.prone?.save;
   return {
     ...attack,
     name: `${attack.name}: ${fx.name}`,
     toHit: attack.toHit + (fx.toHit ?? 0),
-    damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + (with_.damage ?? 0) } : d)),
+    damage: [
+      ...attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + (with_.damage ?? 0) } : d)),
+      ...(fx.dice ? [{ dice: fx.dice, bonus: 0, type: own }] : []),
+    ],
+    ...(fx.steady ? { steady: true } : {}),
+    ...(save ? { onHit: { save: { ability: save, dc: 8 + a.profBonus + abilityMod(a.abilities[save]) }, condition: 'prone' as const } } : {}),
     weaponFx: fx.id,
   };
 }
@@ -3014,6 +3026,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     zonesAtTurnStart(c, id);
     heroismAtTurnStart(c, id);
     woundsAtTurnStart(c, id);
+    bleedAtTurnStart(c, id);
     songsAtTurnStart(c, id);
     weaveAtTurnStart(c, id);
     vigilAtTurnStart(c, id);
@@ -3555,6 +3568,51 @@ function zonesAtTurnStart(c: Ctx, id: string) {
   const x = creatureOf(c.w, id);
   if (!x) return;
   for (const z of [...(c.w.scene.zones ?? [])]) if (z.kind !== 'storm' && z.kind !== 'growth' && z.kind !== 'orb' && inZone(c, z, x)) zoneTouch(c, z, id);
+}
+
+/** What a weapon effect's hit does after its damage (WeaponEffectDef): Crushing Blow, Trip, Twist the Blade, Rattle. */
+function weaponFxHit(c: Ctx, attackerId: string, targetId: string, attack: Attack) {
+  const fx = weaponEffect(attack.weaponFx!);
+  const t = creatureOf(c.w, targetId);
+  if (!fx || !t || !isAlive(t) || t.death.dead) return;
+  const inFight = !!c.w.scene.combat && t.inCombat;
+  const mark = (name: string, mods: EffectMods, untilEnd: boolean) =>
+    gainEffect(c, targetId, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-wfx-${fx.id}`,
+      spellId: `wfx:${fx.id}`,
+      name,
+      caster: refOf(c, attackerId),
+      concentration: false,
+      conditions: [],
+      mods,
+      repeatSave: null,
+      endsOnDamage: false,
+      /* In a fight the bleed goes at its turn's start and the rattle with its turn's end; out of one, within the round. */
+      endsAt: inFight ? null : c.w.scene.clock + 6,
+      tickOn: null,
+      untilTurnEnd: inFight && untilEnd ? turnMark(c) : null,
+    });
+  if (fx.pushFt) {
+    const from = view(c, attackerId).pos;
+    const p = pushTo(board(c), t, from, fx.pushFt);
+    if (p.ft > 0 || p.stoppedBy) scene(c, { type: 'pushed', creatureId: targetId, from: { ...t.pos }, to: p.to, ft: p.ft, stoppedBy: p.stoppedBy });
+  }
+  /* Trip: no save, but only the kinds it names (a humanoid). */
+  if (fx.prone?.vs && fx.prone.vs.includes(view(c, targetId).creatureType) && !t.conditionImmune.includes('prone'))
+    addCondition(c, view(c, targetId), 'prone', attackerId);
+  if (fx.bleed) mark('Bleeding', { bleed: { dice: fx.bleed, type: attack.damage[0]?.type ?? 'piercing' } }, false);
+  if (fx.rattle) mark('Rattled', { rattled: true }, true);
+}
+
+/** Twist the Blade: the wound bleeds as the holder's turn starts, then closes. */
+function bleedAtTurnStart(c: Ctx, id: string) {
+  const x = creatureOf(c.w, id);
+  for (const fx of x?.effects.filter((f) => f.mods.bleed) ?? []) {
+    const now = creatureOf(c.w, id);
+    if (!now || !isAlive(now) || now.death.dead) return;
+    loseEffect(c, id, fx.id, 'the wound bled');
+    dealDamage(c, local(c, fx.caster), id, rollDamage(c, view(c, id), [{ dice: fx.mods.bleed!.dice, bonus: 0, type: fx.mods.bleed!.type }], false), false);
+  }
 }
 
 /** Wounding: one more wound on the target, all of them in one effect. */
