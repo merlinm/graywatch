@@ -2670,6 +2670,34 @@ export function Board(props: BoardProps) {
   const zoomer = useRef<HTMLDivElement>(null);
   const settle = useRef<number | null>(null);
   const viewed = useRef(false);
+  /*
+   * The zoom the moving layer was drawn at. The browser keeps drawing it at
+   * that size however far out the view goes, so zooming far out of a big
+   * map would want more of the graphics card than it has (and the page
+   * flashes white where it gives tiles up). Once the zoom is half that, the
+   * layer is let go for two frames, and the browser draws it again small.
+   */
+  const layerZoom = useRef(1);
+  const relayering = useRef(false);
+  const markMoving = (el: HTMLElement, z: number, nz: number, zooming = false) => {
+    if (relayering.current) return;
+    if (el.classList.contains('moving') && nz < layerZoom.current / 2) {
+      relayering.current = true;
+      el.classList.remove('moving', 'zooming');
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          relayering.current = false;
+          layerZoom.current = live.current.zoom;
+          /* Unless it has stopped meanwhile (and was drawn sharp again). */
+          if (settle.current !== null) el.classList.add('moving');
+        }),
+      );
+      return;
+    }
+    if (!el.classList.contains('moving')) layerZoom.current = z;
+    el.classList.add('moving');
+    if (zooming) el.classList.add('zooming');
+  };
   useEffect(() => {
     const el = zoomer.current;
     if (!el) return;
@@ -2677,7 +2705,7 @@ export function Board(props: BoardProps) {
       viewed.current = true;
       return;
     }
-    el.classList.add('moving');
+    markMoving(el, zoom, zoom);
     document.documentElement.classList.add('map-moving');
     if (settle.current !== null) clearTimeout(settle.current);
     settle.current = window.setTimeout(() => {
@@ -3493,7 +3521,7 @@ export function Board(props: BoardProps) {
        * only once the wheel stops. The viewport too: the 3D view's labels,
        * on a layer of their own, glide with the board.
        */
-      zoomer.current?.classList.add('moving', 'zooming');
+      if (zoomer.current) markMoving(zoomer.current, z, nz, true);
       document.documentElement.classList.add('map-moving');
       v.classList.add('zooming');
       if (quiet !== null) clearTimeout(quiet);
