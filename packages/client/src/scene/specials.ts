@@ -321,6 +321,19 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'storm.surge', creatureId: c.id },
     });
   }
+  /* The Hearth Domain: Hearthfire takes every enemy within 15 ft. */
+  const hearth = c.traits?.hearth;
+  if (hearth?.fire) {
+    const foes = Object.values(o.creatures ?? {}).filter((x) => x.id !== c.id && isHostile(c, x) && isAlive(x) && !x.death.dead && withinFt(c, x, 15));
+    out.push({
+      key: 'hearthfire',
+      name: 'Hearthfire',
+      cost: 'action',
+      title: `Channel Divinity (${divinityLeft} left): every enemy within 15 ft makes a DC ${hearth.dc} Dexterity save or takes ${hearth.fire} fire (half on a success)`,
+      why: action ?? (divinityLeft < 1 ? 'none left until a rest' : !foes.length ? 'no enemy within 15 ft' : null),
+      intent: { type: 'hearthfire', creatureId: c.id },
+    });
+  }
   const preserve = c.traits?.preserveLife;
   if (preserve)
     out.push({

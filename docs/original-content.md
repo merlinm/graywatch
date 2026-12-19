@@ -74,13 +74,13 @@ _Priests of the sea, who keep the harbour lights and call the waves to heel._
 
 _Keepers of the hearth-flame, the guest-right and the home that holds against the night._
 
-- **Level 1.** **Hearthkeeper** (auto): You train with heavy armor and always have Kindled Welcome and Sanctuary prepared. **Warm Hands** (auto): When a spell of yours restores hit points, the creature regains 2 + the spell's level more. Spells always ready: Kindled Welcome, Sanctuary. Also: armor: heavy.
-- **Level 2.** **Channel Divinity: Open Door** (*with the GM*): As an action, allies within 30 ft gain temporary hit points equal to your cleric level.
+- **Level 1.** **Hearthkeeper** (auto): You train with heavy armor and always have Kindled Welcome and Sanctuary prepared. **Hearth's Welcome** (auto): When a spell of yours restores hit points to a creature, it also gains temporary hit points equal to your Wisdom modifier (at least 1). Spells always ready: Kindled Welcome, Sanctuary. Also: armor: heavy.
+- **Level 2.** **Channel Divinity: Hearthfire** (auto): As an action, flame bursts out around you: every enemy within 15 ft makes a Dexterity save against your spell save DC, taking 2d10 fire damage (3d10 from 8th level) on a failure, or half on a success.
 - **Level 3.** Spells always ready: Aid, Warding Bond.
 - **Level 5.** Spells always ready: Cinder Bloom, Tiny Hut.
-- **Level 6.** **Banked Coals** (auto): You resist fire damage. Also: resist fire.
+- **Level 6.** **Banked Coals** (auto): While you are conscious, you and your allies within 10 ft of you resist fire damage and have +2 AC. Also: resist fire.
 - **Level 7.** Spells always ready: Guardian of Faith, Fire Shield.
-- **Level 8.** **Ember Strike** (auto): Your weapon attacks carry hearth-fire: 1d8 extra fire damage.
+- **Level 8.** **Shared Flame** (auto): Once on each of your turns, a weapon hit carries hearth-fire: 1d8 extra fire damage, and you gain 1d8 temporary hit points.
 - **Level 9.** Spells always ready: Mass Cure Wounds, Hallow.
 
 ### Crossroads Domain

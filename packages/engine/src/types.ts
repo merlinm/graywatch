@@ -332,6 +332,8 @@ export interface CreatureTraits {
   earthshaker?: { uses: number; dc: number };
   /** Tide Domain: Riptide (Channel Divinity, its cold dice) and Storm Surge, at the cleric's spell DC. */
   tide?: { dc: number; riptide?: string; surge?: boolean };
+  /** Hearth Domain: Hearth's Welcome (temporary hit points with spell healing), Hearthfire (Channel Divinity, its fire dice), Banked Coals (the 10-ft aura). */
+  hearth?: { dc: number; welcome?: number; fire?: string; guard?: boolean };
   /** Noon Heat (Sunforged): raging, it resists fire, sheds light like a torch, and enemies starting their turn within 5 ft take its rage bonus in fire. */
   noonHeat?: boolean;
   /** Sunstrike (Sunforged): once a turn, raging, a melee weapon hit sets the target glowing (no hiding unseen, the next attack on it with advantage). */
@@ -2154,6 +2156,7 @@ export type SceneIntent =
   | { type: 'riptide'; creatureId: string; targetIds: string[]; pull?: boolean }
   /** Storm Surge (Tide Domain): every creature within 10 ft, once a short rest. */
   | { type: 'storm.surge'; creatureId: string }
+  | { type: 'hearthfire'; creatureId: string }
   | { type: 'shield.bash'; creatureId: string; targetId: string }
   | { type: 'sigil.kindle'; creatureId: string; sigil: Sigil }
   | { type: 'sun.flare'; creatureId: string }

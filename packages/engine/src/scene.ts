@@ -1095,6 +1095,8 @@ export function creatureOf(w: World, id: string): Creature | null {
   const mods = active.map((fx) => fx.mods);
   const has = (k: 'outlined' | 'glowing' | 'slowed' | 'climbing' | 'guided' | 'weakened' | 'hasted' | 'lethargic' | 'stifled') => mods.some((m) => m[k]);
   /* Mage Armor: a better unarmored base, never over armor. Then flat bonuses (Haste). */
+  /* A paladin's auras (and a Hearth cleric's Banked Coals), over its own side within reach, while it is conscious. */
+  const aura = paladinAuras(w, t, body.sizeFt);
   let ac = body.ac;
   const base = Math.max(0, ...mods.map((m) => m.acBase ?? 0));
   if (base && !body.armored) ac = Math.max(ac, base + Math.floor((body.abilities.dex - 10) / 2) + (body.shielded ? 2 : 0));
@@ -1105,6 +1107,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* A Warding Glyph (an Abjurer's): its side standing in it, more AC and on saves. */
   const glyph = Math.max(0, ...(w.scene.zones ?? []).filter((z) => z.glyph && zoneHolds(w, z, t, body.sizeFt)).map((z) => z.glyph!));
   ac += glyph;
+  if (aura.hearth) ac += 2;
   /* Barkskin: a floor, whatever else it wears. */
   ac = Math.max(ac, ...mods.map((m) => m.acMin ?? 0));
   /* Longstrider adds first, so Haste doubles it too. */
@@ -1130,8 +1133,6 @@ export function creatureOf(w: World, id: string): Creature | null {
   const verses = [...new Set((w.scene.zones ?? []).filter((z) => z.verse && zoneHolds(w, z, t, body.sizeFt)).map((z) => z.verse!))];
   if (verses.includes('swiftness') && speedFt > 0) speedFt += 10;
   const advSaves = mods.flatMap((m) => m.saveAdvantage ?? []);
-  /* A paladin's auras, over its own side within reach, while it is conscious. */
-  const aura = paladinAuras(w, t, body.sizeFt);
   const wards = [...(mods.some((m) => m.heroism) || aura.courage ? (['frightened'] as const) : []), ...(aura.devotion ? (['charmed'] as const) : [])].filter(
     (k) => !body.conditionImmune.includes(k),
   );
@@ -1141,6 +1142,7 @@ export function creatureOf(w: World, id: string): Creature | null {
   const rage = mods.find((m) => m.rage !== undefined)?.rage;
   const mindless = rage !== undefined && !!body.traits?.mindlessRage;
   if (aura.shackled && !resist.includes('necrotic')) resist = [...resist, 'necrotic'];
+  if (aura.hearth && !resist.includes('fire')) resist = [...resist, 'fire'];
   /* Living Conductor: raging, the storm runs through it. */
   if (rage !== undefined && body.traits?.livingConductor) resist = [...new Set([...resist, 'lightning' as const, 'thunder' as const])];
   /* Noon Heat: raging, fire does not burn it. */
@@ -1276,8 +1278,12 @@ function defenders(w: World, t: Token, sizeFt: number): { wall: boolean; anchore
 }
 
 /** The auras of the paladins on a token's side whose reach it stands in: the best Aura of Protection, and whether Courage or Devotion covers it. */
-function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; courage: boolean; devotion: boolean; shackled: boolean; holy: boolean } {
-  const out = { save: 0, courage: false, devotion: false, shackled: false, holy: false };
+function paladinAuras(
+  w: World,
+  t: Token,
+  sizeFt: number,
+): { save: number; courage: boolean; devotion: boolean; shackled: boolean; holy: boolean; hearth: boolean } {
+  const out = { save: 0, courage: false, devotion: false, shackled: false, holy: false, hearth: false };
   if (t.side === 'neutral') return out;
   for (const id of w.scene.tokenOrder) {
     const p = w.scene.tokens[id];
@@ -1295,6 +1301,8 @@ function paladinAuras(w: World, t: Token, sizeFt: number): { save: number; coura
     if (tr.holyAura && withinFt(from, { pos: t.pos, sizeFt }, tr.holyAura.rangeFt)) out.holy = true;
     /* Aura of Shackles: the knight and its side within it resist necrotic. */
     if (tr.shackles && withinFt(from, { pos: t.pos, sizeFt }, tr.shackles.rangeFt)) out.shackled = true;
+    /* Banked Coals (Hearth Domain): the cleric and its side within 10 ft resist fire and have +2 AC. */
+    if (tr.hearth?.guard && withinFt(from, { pos: t.pos, sizeFt }, 10)) out.hearth = true;
   }
   return out;
 }

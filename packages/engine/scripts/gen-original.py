@@ -231,13 +231,13 @@ sub('cleric', 'tide', 'Tide Domain', 'Priests of the sea, who keep the harbour l
 sub('cleric', 'hearth', 'Hearth Domain', 'Keepers of the hearth-flame, the guest-right and the home that holds against the night.', {
     '1': G(armorProf=['heavy'], spells=sp('kindled-welcome', 'sanctuary'), features=[
         feat('hearthkeeper', 'Hearthkeeper', 'You train with heavy armor and always have Kindled Welcome and Sanctuary prepared.'),
-        feat('warm-hands', 'Warm Hands', 'When a spell of yours restores hit points, the creature regains 2 + the spell\'s level more.', data={'healBonus': 2})]),
-    '2': G(features=[feat('cd-open-door', 'Channel Divinity: Open Door', 'As an action, allies within 30 ft gain temporary hit points equal to your cleric level.', auto=False)]),
+        feat('hearths-welcome', "Hearth's Welcome", 'When a spell of yours restores hit points to a creature, it also gains temporary hit points equal to your Wisdom modifier (at least 1).', data={'hearth': 'welcome'})]),
+    '2': G(features=[feat('cd-hearthfire', 'Channel Divinity: Hearthfire', 'As an action, flame bursts out around you: every enemy within 15 ft makes a Dexterity save against your spell save DC, taking 2d10 fire damage (3d10 from 8th level) on a failure, or half on a success.', data={'hearth': 'fire'})]),
     '3': G(spells=sp('aid', 'warding-bond')),
     '5': G(spells=sp('cinder-bloom', 'tiny-hut')),
-    '6': G(resist=['fire'], features=[feat('banked-coals', 'Banked Coals', 'You resist fire damage.')]),
+    '6': G(resist=['fire'], features=[feat('banked-coals', 'Banked Coals', 'While you are conscious, you and your allies within 10 ft of you resist fire damage and have +2 AC.', data={'hearth': 'guard'})]),
     '7': G(spells=sp('guardian-of-faith', 'fire-shield')),
-    '8': G(features=[feat('ember-strike', 'Ember Strike', 'Your weapon attacks carry hearth-fire: 1d8 extra fire damage.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'fire'}))]),
+    '8': G(features=[feat('shared-flame', 'Shared Flame', 'Once on each of your turns, a weapon hit carries hearth-fire: 1d8 extra fire damage, and you gain 1d8 temporary hit points.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'fire', 'oncePerTurn': True}))]),
     '9': G(spells=sp('mass-cure-wounds', 'hallow')),
 })
 sub('cleric', 'crossroads', 'Crossroads Domain', 'Servants of the god at the fork in the road: travellers, luck, and the right choice made quickly.', {

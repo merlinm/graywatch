@@ -894,6 +894,11 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
+            <b>The Hearth Domain</b> (cleric). <i>Hearthfire</i> is in the start menu: every enemy within 15 ft makes the Dexterity save. <i>Banked Coals</i> is
+            an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth&apos;s Welcome</i> and <i>Shared Flame</i>{' '}
+            work by themselves.
+          </li>
+          <li>
             <b>The Tide Domain</b> (cleric). <i>Riptide</i> is in the start menu: pick <i>Pull them in</i> or <i>Push them out</i>, and every foe within 30 ft
             makes the Strength save. <i>Storm Surge</i> takes everyone within 10 ft, your friends too, so step clear of them first. <i>Crashing Wave</i> works
             by itself on your first weapon hit of each turn. <i>Tidal Flats</i> is Create or Destroy Water with no slot, once a short rest, played with the GM.

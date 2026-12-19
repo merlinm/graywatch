@@ -136,3 +136,59 @@ describe('Tide Domain', () => {
     expect(w.c('g').conditions).toContain('prone');
   });
 });
+
+/* Hearth Domain: Hearth's Welcome, Hearthfire, Banked Coals, Shared Flame. */
+
+describe('Hearth Domain', () => {
+  const hearth = (more: object) => ({ sheet: { traits: { hearth: { dc: 13, ...more } }, features: [DIVINITY] } as never });
+  const gob = (id: string) => monsterInit(monster('goblin')!, { id, hp: 40 });
+
+  it('Hearthfire: every enemy within 15 ft saves or burns, half on a success; friends and the far are spared', () => {
+    const t = new Table({ rows: ['##############', '#............#', '#............#', '##############'] });
+    t.hero('cl', 1, 1, hearth({ fire: '2d10' }));
+    t.hero('ally', 2, 1);
+    t.monster(gob('g'), 3, 1);
+    t.monster(gob('g2'), 4, 2);
+    t.monster(gob('far'), 9, 1);
+    /* 2d10 = 10; g fails (2), g2 succeeds (19). */
+    t.do({ type: 'hearthfire', creatureId: 'cl' }, [5, 5, 2, 19], cl);
+    expect(t.c('g').hp).toBe(30);
+    expect(t.c('g2').hp).toBe(35);
+    expect(t.c('far').hp).toBe(40);
+    expect(t.c('ally').hp).toBe(t.c('ally').maxHp);
+    expect(t.c('cl').usesSpent?.['channel-divinity']).toBe(1);
+  });
+
+  it('Banked Coals: the cleric and its side within 10 ft have +2 AC and resist fire; not past it', () => {
+    const t = new Table({ rows: ['##############', '#............#', '##############'] });
+    t.hero('ally', 3, 1);
+    t.hero('far', 8, 1);
+    const before = { ally: t.c('ally').ac, far: t.c('far').ac };
+    t.hero('cl', 1, 1, hearth({ guard: true }));
+    expect(t.c('ally').ac).toBe(before.ally + 2);
+    expect(t.c('ally').resist).toContain('fire');
+    expect(t.c('far').ac).toBe(before.far);
+    expect(t.c('far').resist).not.toContain('fire');
+  });
+
+  it("Hearth's Welcome: a healing spell also gives temporary hit points", () => {
+    const t = new Table();
+    t.hero('cl', 1, 1, { spellcasting: CLERIC, sheet: { traits: { hearth: { dc: 13, welcome: 3 } }, features: [] } as never });
+    t.hero('ally', 2, 1, { hp: 5 });
+    t.do({ type: 'cast', casterId: 'cl', spellId: 'cure-wounds', targets: ['ally'] }, [4], cl);
+    expect(t.c('ally').hp).toBe(9);
+    expect(t.c('ally').tempHp).toBe(3);
+  });
+
+  it('Shared Flame: once a turn the fire hit gives the striker 1d8 temporary hit points', () => {
+    const flame = { id: 'shared-flame', name: 'Shared Flame', dice: '1d8', type: 'fire' as const, oncePerTurn: true };
+    const t = new Table({ rows: ['######', '#....#', '######'] });
+    t.hero('cl', 1, 1);
+    t.w.characters.cl!.sheet!.attacks = t.w.characters.cl!.sheet!.attacks.map((a) => ({ ...a, conditional: [flame] }));
+    t.monster(gob('g'), 2, 1);
+    t.start([15, 10]);
+    const sword = t.c('cl').attacks.find((a) => a.kind === 'melee')!.id;
+    t.do({ type: 'attack', attackerId: 'cl', targetId: 'g', attackId: sword }, [15, 4, 5, 6], cl);
+    expect(t.c('cl').tempHp).toBe(6);
+  });
+});

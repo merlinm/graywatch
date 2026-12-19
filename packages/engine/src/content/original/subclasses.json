@@ -506,13 +506,11 @@
                 "automated": true
               },
               {
-                "id": "warm-hands",
-                "name": "Warm Hands",
-                "summary": "When a spell of yours restores hit points, the creature regains 2 + the spell's level more.",
+                "id": "hearths-welcome",
+                "name": "Hearth's Welcome",
+                "summary": "When a spell of yours restores hit points to a creature, it also gains temporary hit points equal to your Wisdom modifier (at least 1).",
                 "automated": true,
-                "data": {
-                  "healBonus": 2
-                }
+                "data": { "hearth": "welcome" }
               }
             ]
           }
@@ -521,10 +519,11 @@
           "grants": {
             "features": [
               {
-                "id": "cd-open-door",
-                "name": "Channel Divinity: Open Door",
-                "summary": "As an action, allies within 30 ft gain temporary hit points equal to your cleric level.",
-                "automated": false
+                "id": "cd-hearthfire",
+                "name": "Channel Divinity: Hearthfire",
+                "summary": "As an action, flame bursts out around you: every enemy within 15 ft makes a Dexterity save against your spell save DC, taking 2d10 fire damage (3d10 from 8th level) on a failure, or half on a success.",
+                "automated": true,
+                "data": { "hearth": "fire" }
               }
             ]
           }
@@ -546,8 +545,9 @@
               {
                 "id": "banked-coals",
                 "name": "Banked Coals",
-                "summary": "You resist fire damage.",
-                "automated": true
+                "summary": "While you are conscious, you and your allies within 10 ft of you resist fire damage and have +2 AC.",
+                "automated": true,
+                "data": { "hearth": "guard" }
               }
             ]
           }
@@ -561,16 +561,17 @@
           "grants": {
             "features": [
               {
-                "id": "ember-strike",
-                "name": "Ember Strike",
-                "summary": "Your weapon attacks carry hearth-fire: 1d8 extra fire damage.",
+                "id": "shared-flame",
+                "name": "Shared Flame",
+                "summary": "Once on each of your turns, a weapon hit carries hearth-fire: 1d8 extra fire damage, and you gain 1d8 temporary hit points.",
                 "automated": true,
                 "data": {
                   "weapon": {
                     "needs": ["simple", "martial"],
                     "extra": {
                       "dice": "1d8",
-                      "type": "fire"
+                      "type": "fire",
+                      "oncePerTurn": true
                     }
                   }
                 }

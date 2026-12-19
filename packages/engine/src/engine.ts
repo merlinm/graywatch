@@ -254,6 +254,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'earth.shake',
   'riptide',
   'storm.surge',
+  'hearthfire',
   'sun.flare',
   'stun.ready',
   'stillness',
@@ -326,6 +327,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'earth.shake',
   'riptide',
   'storm.surge',
+  'hearthfire',
   'sun.flare',
   'smite.ready',
   'stun.ready',
@@ -2122,6 +2124,13 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
       if (into && isAlive(into) && !into.death.dead)
         dealDamage(c, attackerId, into.id, rollDamage(c, into, [{ dice: '1d8', bonus: 0, type: 'bludgeoning' }], false), false);
     }
+  }
+  /* Shared Flame (Hearth Domain): the once-a-turn fire hit warms the striker with 1d8 temporary hit points. */
+  if (!spellId && carry.extras.includes('shared-flame')) {
+    const me = view(c, attackerId);
+    const n = rollDice('1d8', c.rng).total;
+    if (isAlive(me) && !me.death.dead && n > me.tempHp)
+      live(c, attackerId, { type: 'tempHp.gained', targetId: attackerId, before: me.tempHp, after: n, source: 'Shared Flame' });
   }
   /* Fire Shield: a melee hit from within 5 ft burns (or chills) the attacker back. */
   const shield = t.effects.find((fx) => fx.mods.retaliate && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
@@ -5352,6 +5361,11 @@ function castSpell(c: Ctx, asked: CastPlan) {
             const r = rollDice(dice, c.rng);
             heal(c, x, Math.max(0, r.total + bonus), { dice, rolls: keptRolls(r), bonus });
           }
+          /* Hearth's Welcome: the healed creature is warmed past its hit points too. */
+          const warm = caster.traits?.hearth?.welcome;
+          const y = view(c, id);
+          if (warm && isAlive(y) && !y.death.dead && warm > y.tempHp)
+            live(c, id, { type: 'tempHp.gained', targetId: id, before: y.tempHp, after: warm, source: "Hearth's Welcome" });
           for (const k of st.cures ?? []) if (view(c, id).conditions.includes(k)) live(c, id, { type: 'condition.removed', targetId: id, condition: k });
         }
         /* Blessed Healer: healing another with a slot heals the caster too, once a spell. */
@@ -8067,6 +8081,24 @@ const HANDLERS: Handlers = {
         effect: null,
         ...(x.sizeFt <= 10 ? { push: { from: { ...who.pos }, ft: 15, ...(i.pull ? { pull: true } : {}) } } : {}),
       });
+  },
+
+  /* Hearthfire (Hearth Domain): Channel Divinity, an action; every enemy within 15 ft makes a Dexterity save: fire, or half. */
+  hearthfire(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const hearth = who.traits?.hearth;
+    const dice = hearth?.fire ?? fail('invalid', `${who.name} cannot call up the hearthfire`);
+    const b = board(c);
+    const caught = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isHostile(who, x) && isAlive(x) && !x.death.dead && withinFt(who, x, 15));
+    if (!caught.length) fail('invalid', 'no enemy within 15 ft');
+    const spent = divinitySpent(who);
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'channel-divinity', used: spent + 1, reason: 'Hearthfire' });
+    scene(c, { type: 'divinity.channeled', creatureId: who.id, name: 'Hearthfire' });
+    const r = rollDice(dice, c.rng);
+    const damage: RolledDamage[] = [{ type: 'fire', dice, rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of caught) requestSave(c, x, 'dex', hearth!.dc, 'Hearthfire', who.id, { op: 'spell', damage, half: true, effect: null });
   },
 
   /* Storm Surge (Tide Domain): an action, once a short rest; every creature within 10 ft makes a Strength save: 3d6 bludgeoning and thrown 10 ft back, or half and stays. */
