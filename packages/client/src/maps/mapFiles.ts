@@ -1,5 +1,18 @@
 /* Map files and pictures as the browser reads them, for "Add a map" and the maps page. */
 
+import { isUvtt, MapFileError, uvttToMapFile } from '@graywatch/engine';
+
+/** What "From a map file…" offers: Graywatch map files, and Universal VTT maps (Dungeondraft's .dd2vtt and the like). */
+export const MAP_FILE_ACCEPT = '.json,.dd2vtt,.df2vtt,.uvtt,application/json';
+
+/** A map's name from its file's: without the extension, dashes and underscores as spaces. */
+export const mapNameOf = (fileName: string) =>
+  fileName
+    .replace(/(\.graywatch-map)?\.(json|dd2vtt|df2vtt|uvtt)$/i, '')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .slice(0, 80);
+
 /** A map file (GET /scenes/<c>/<s>/map-file) as read here; the server checks the rest. */
 export type MapFileData = {
   format: string;
@@ -53,6 +66,30 @@ export const fileOf = (p: { mime: string; data: string }) => {
   return new File([bytes], 'map', { type: p.mime });
 };
 
+/**
+ * A map file's own picture, ready to send: the server takes at most 10 MB
+ * and keeps at most 4096 px a side, so a bigger one (a Dungeondraft export
+ * at a fine grid) is drawn here at 4096 px as WebP first.
+ */
+export async function mapPictureOf(p: { mime: string; data: string }): Promise<File> {
+  const file = fileOf(p);
+  if (file.size <= 9 << 20) return file;
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+  const k = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.85));
+  return blob && blob.size < file.size ? new File([blob], 'map.webp', { type: blob.type }) : file;
+}
+
 /** Opens the file picker for one file of these types; null if cancelled. */
 export function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
@@ -71,9 +108,17 @@ export async function readMapFileData(f: File): Promise<MapFileData> {
   try {
     data = JSON.parse(await f.text()) as MapFileData;
   } catch {
-    throw new Error('That file is not a Graywatch map file.');
+    throw new Error('That file is not a Graywatch map file or a Universal VTT map (.dd2vtt).');
   }
-  if (data?.format !== 'graywatch-map') throw new Error('That file is not a Graywatch map file.');
+  if (isUvtt(data)) {
+    try {
+      return uvttToMapFile(data, mapNameOf(f.name)) as unknown as MapFileData;
+    } catch (err) {
+      if (err instanceof MapFileError) throw new Error(`That Universal VTT map cannot be read: ${err.message}.`);
+      throw err;
+    }
+  }
+  if (data?.format !== 'graywatch-map') throw new Error('That file is not a Graywatch map file or a Universal VTT map (.dd2vtt).');
   if (data.version !== 1 && data.version !== 2) throw new Error('That map file was made by a newer Graywatch: it cannot be read here yet.');
   return data;
 }

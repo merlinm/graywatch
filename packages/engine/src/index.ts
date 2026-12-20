@@ -18,6 +18,7 @@ export * from './status';
 export * from './tools';
 export * from './tokenArt';
 export * from './mapfile';
+export * from './uvtt';
 export * as mapEdit from './mapedit';
 export * from './logText';
 export * from './classfile';

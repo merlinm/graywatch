@@ -281,7 +281,9 @@ const GM_GUIDE: HelpGuide = {
             </li>
             <li>
               <b>Add a map.</b> On the campaign page, <b>Add a map…</b> offers the built-in maps, your own picture (you set its scale and crop it), or a map
-              file (see <a href="/map-format.html">the map format</a>). Each map you add becomes a scene of the campaign, with its own tokens, fog and clock.
+              file (see <a href="/map-format.html">the map format</a>). A Universal VTT map (Dungeondraft's <code>.dd2vtt</code>, or <code>.uvtt</code>) is a
+              map file too: it comes with its picture, walls, doors and lights. Each map you add becomes a scene of the campaign, with its own tokens, fog and
+              clock.
             </li>
             <li>
               <b>Open it and show it.</b> Players see only the map they are on. Open a map to set it up; when it is ready, <b>Show</b> (in the top bar) moves

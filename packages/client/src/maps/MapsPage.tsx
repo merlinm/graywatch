@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { api, storedMapPicture, type LibraryMap, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { MapIntake } from '../campaign/MapIntake';
-import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from './mapFiles';
+import { gridCrop, MAP_FILE_ACCEPT, mapNameOf, mapPictureOf, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from './mapFiles';
 
 const MAX_SQUARES = 80;
 const open = (m: { accountId: number; mapId: number }) => (location.hash = `#/map/${m.accountId}/${m.mapId}`);
@@ -39,15 +39,15 @@ function NewMap({ onError }: { onError: (m: string | null) => void }) {
   };
   const fromFile = () =>
     run(async () => {
-      const f = await pickFile('.json,application/json');
+      const f = await pickFile(MAP_FILE_ACCEPT);
       if (!f) return;
       const data = await readMapFileData(f);
       const pic = data.picture;
       const made = await api<StoredMapEntry>('POST', '/maps', {
-        name: String(data.name ?? '').trim() || f.name.replace(/(\.graywatch-map)?\.json$/i, '').replace(/[-_]+/g, ' '),
+        name: String(data.name ?? '').trim() || mapNameOf(f.name),
         mapFile: { ...data, picture: pic && 'builtin' in pic ? pic : null },
       });
-      if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, fileOf(pic));
+      if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, await mapPictureOf(pic));
       /* A file drawn over a picture (the authoring form's grid) asks for that picture, to cut it to the grid. */
       if (!pic && data.grid) setMode({ kind: 'filePicture', data, made });
       else open(made);

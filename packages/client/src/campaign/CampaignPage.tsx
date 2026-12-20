@@ -20,7 +20,7 @@ import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { classText, nameOf } from '../home/Home';
 import { DiscordSwitch } from './DiscordSwitch';
 import { MapIntake } from './MapIntake';
-import { fileOf, gridCrop, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
+import { gridCrop, MAP_FILE_ACCEPT, mapNameOf, mapPictureOf, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
 
 const MAX_SQUARES = 80;
 const clampSquares = (n: number) => Math.max(1, Math.min(MAX_SQUARES, Math.round(n) || 1));
@@ -334,11 +334,11 @@ function AddMap({
   };
   const chooseMapFile = () =>
     run(async () => {
-      const f = await pickFile('.json,application/json');
+      const f = await pickFile(MAP_FILE_ACCEPT);
       if (!f) return;
       const data = await readMapFileData(f);
       setStart({ kind: 'file', data, fileName: f.name });
-      setName((String(data.name ?? '').trim() || f.name.replace(/(\.graywatch-map)?\.json$/i, '').replace(/[-_]+/g, ' ')).slice(0, 80));
+      setName((String(data.name ?? '').trim() || mapNameOf(f.name)).slice(0, 80));
     });
   /*
    * New material (a picture, a map file, a blank floor) becomes a map in the
@@ -369,7 +369,7 @@ function AddMap({
           name: name.trim(),
           mapFile: { ...start.data, picture: pic && 'builtin' in pic ? pic : null },
         });
-        if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, fileOf(pic));
+        if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, await mapPictureOf(pic));
         else if (start.picture) {
           /* A picture given with the file: cut to the file's grid, so the squares line up; with no grid, stretched over the map. */
           const [w, h] = await imageSize(start.picture);
