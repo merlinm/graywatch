@@ -52,7 +52,8 @@ describe('Universal VTT maps', () => {
     const f = uvttToMapFile(DD, 'Cellar');
     expect([f.widthFt, f.heightFt, f.name, f.light]).toEqual([20, 15, 'Cellar', 'dark']);
     expect(f.picture).toEqual({ mime: 'image/png', data: DD.image });
-    expect(f.lights).toEqual([{ pos: { x: 17, y: 12 }, name: 'Light', brightFt: 15, dimFt: 15, lit: true }]);
+    /* The light stands in the pillar: it is moved to the nearest open foot. */
+    expect(f.lights).toEqual([{ pos: { x: 17, y: 9 }, name: 'Light', brightFt: 15, dimFt: 15, lit: true }]);
     const { map } = readMapFile(f);
     const at = (x: number, y: number) => map.terrain[y * map.width + x];
     /* The wall along y = 5 ft, the door in it from 5 to 10 ft. */
@@ -68,7 +69,7 @@ describe('Universal VTT maps', () => {
       for (let x = 0; x < 4; x++) if (at(x, y) === '#' && at(x + 1, y + 1) === '#') expect(at(x + 1, y) === '#' || at(x, y + 1) === '#').toBe(true);
   });
 
-  it('keeps each door its own: doors meeting at a corner, or open beside shut, do not run together', () => {
+  it('keeps each door its own (doors meeting at a corner do not run together); an open portal is a window', () => {
     const door = (a: [number, number], b: [number, number], closed = true) => ({
       position: { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 },
       bounds: [
@@ -84,7 +85,7 @@ describe('Universal VTT maps', () => {
           /* An L: across, then down from its end. */
           door([1, 2], [2, 2]),
           door([2, 2], [2, 3]),
-          /* Leaves along one wall: two shut (a double door), then one open. */
+          /* Leaves along one wall: two shut (a double door), then one open: a window. */
           door([1, 4], [2, 4]),
           door([2, 4], [3, 4]),
           door([3, 4], [4, 4], false),
@@ -98,8 +99,8 @@ describe('Universal VTT maps', () => {
       [5, 10, 5, 1],
       [10, 11, 1, 4],
       [5, 20, 10, 1],
-      [16, 20, 4, 1],
     ]);
+    expect([map.terrain[20 * map.width + 16], map.terrain[20 * map.width + 19]]).toEqual(['o', 'o']);
     /* Each still lets a medium creature through: 3 ft of footing. */
     for (const d of doors) expect(Math.max(d.w, d.h)).toBeGreaterThanOrEqual(3);
   });

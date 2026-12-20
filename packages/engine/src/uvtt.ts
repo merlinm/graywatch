@@ -3,8 +3,9 @@
  * Dungeon Alchemist and others) read as a Graywatch map file. Their walls
  * are lines in grid squares, drawn here into the feet they cross: a wall
  * a foot thick, closed around corners so neither sight nor a step slips
- * through diagonally. Doors (portals) are drawn last, over the walls, shut
- * or open as the file has them. Lights become the map's lights and the
+ * through diagonally. Portals are drawn last, over the walls: a shut one is
+ * a shut door, an open one a window (a way for light and sight, not for
+ * feet). Lights become the map's lights and the
  * picture goes with the map as it is: it covers the grid exactly.
  */
 
@@ -122,9 +123,8 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
   /*
    * Doors. Touching door feet make one door here, so each portal is kept a
    * door of its own: where it would touch another (doors meeting at a
-   * corner, or an open one beside a shut one), that foot is wall instead.
-   * Leaves side by side along one wall, both shut or both open, stay
-   * together: a double door.
+   * corner), that foot is wall instead. Leaves side by side along one wall
+   * stay together: a double door.
    */
   const doorAt = new Int32Array(W * H).fill(-1);
   const leaves: { code: string; along: string }[] = [];
@@ -137,7 +137,12 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
       const len = Math.hypot(ddx, ddy);
       const k = len > 0.1 ? 0.01 / len : 0;
       const feet = feetOf({ x: b[0].x + ddx * k, y: b[0].y + ddy * k }, { x: b[1].x - ddx * k, y: b[1].y - ddy * k });
-      const code = p.closed === false ? '/' : '+';
+      /* An open portal is a window (Dungeondraft writes its windows so): no way through, but light and sight pass. */
+      if (p.closed === false) {
+        for (const j of feet) if (doorAt[j]! < 0) t[j] = 'o';
+        continue;
+      }
+      const code = '+';
       /* Which wall line it stands in: a row across, a column down, or none (aslant). */
       const along =
         Math.abs(ddy) * 4 < Math.abs(ddx) ? `row ${cell(b[0].y, H)}` : Math.abs(ddx) * 4 < Math.abs(ddy) ? `col ${cell(b[0].x, W)}` : `slant ${leaves.length}`;
@@ -156,6 +161,26 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
       }
     }
 
+  /*
+   * Where a light stands: its own foot, or, where that is wall or a door (a
+   * torch hung on a wall, as Dungeondraft places them), the nearest open foot
+   * within 3 ft, on the side its exact place leans to. A light inside a wall
+   * would shine only through chinks, in thin beams.
+   */
+  const openFootNear = (at: Pt): Pt => {
+    const [cx, cy] = [cell(at.x, W), cell(at.y, H)];
+    const shut = (x: number, y: number) => '#+'.includes(t[y * W + x]!);
+    if (!shut(cx, cy)) return { x: cx, y: cy };
+    let best: Pt | null = null;
+    let bestD = Infinity;
+    for (let y = Math.max(0, cy - 3); y <= Math.min(H - 1, cy + 3); y++)
+      for (let x = Math.max(0, cx - 3); x <= Math.min(W - 1, cx + 3); x++) {
+        if (shut(x, y)) continue;
+        const d = (x + 0.5 - at.x) ** 2 + (y + 0.5 - at.y) ** 2;
+        if (d < bestD) [best, bestD] = [{ x, y }, d];
+      }
+    return best ?? { x: cx, y: cy };
+  };
   const lights: MapFile['lights'] = [];
   if (Array.isArray(x.lights))
     for (const l of (x.lights as Record<string, unknown>[]).slice(0, 200)) {
@@ -164,7 +189,7 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
       const reach = Math.min(120, Math.round(num(l?.range)) * 5);
       if (!at || !(reach >= 5) || at.x < 0 || at.y < 0 || at.x >= W || at.y >= H) continue;
       const bright = Math.round(reach / 10) * 5;
-      lights.push({ pos: { x: cell(at.x, W), y: cell(at.y, H) }, name: 'Light', brightFt: bright, dimFt: reach - bright, lit: true });
+      lights.push({ pos: openFootNear(at), name: 'Light', brightFt: bright, dimFt: reach - bright, lit: true });
     }
 
   /* The map's own light, from its ambient light where it has one. */
