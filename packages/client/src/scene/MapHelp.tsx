@@ -767,8 +767,17 @@ const PAD = 4;
 /** Where a part of the screen is, outlined with a little room; null when it is not showing. */
 function boxOfEl(el: Element | null | undefined): Box | null {
   const r = el?.getBoundingClientRect();
-  if (!r || !r.width || !r.height) return null;
-  return { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD };
+  if (!el || !r || !r.width || !r.height) return null;
+  /* Only what shows: cut to any scrolling box it sits in (the Quick action menu, scrolled on a short screen). */
+  let [x0, y0, x1, y1] = [r.left, r.top, r.right, r.bottom];
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p);
+    if (!/auto|scroll|hidden/.test(o.overflowX + o.overflowY)) continue;
+    const q = p.getBoundingClientRect();
+    [x0, y0, x1, y1] = [Math.max(x0, q.left), Math.max(y0, q.top), Math.min(x1, q.right), Math.min(y1, q.bottom)];
+  }
+  if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+  return { x: x0 - PAD, y: y0 - PAD, w: x1 - x0 + 2 * PAD, h: y1 - y0 + 2 * PAD };
 }
 const boxOf = (c: Part) => {
   if (c.free) return null;
@@ -880,6 +889,13 @@ export function MapHelp({
   /* Measured again once a pick has opened or folded a panel. */
   useLayoutEffect(() => {
     setM(measure(set));
+    /* And again once what opened has settled (a menu forced open, a panel's rows filled in). */
+    const later = [requestAnimationFrame(() => setM(measure(set)))];
+    const t = setTimeout(() => setM(measure(set)), 300);
+    return () => {
+      later.forEach(cancelAnimationFrame);
+      clearTimeout(t);
+    };
   }, [area, engineOff]); /* eslint-disable-line react-hooks/exhaustive-deps */
   useEffect(() => {
     /* Before the map screen's own keys (its Escape cancels what is being aimed). */
@@ -896,7 +912,19 @@ export function MapHelp({
   const areas = areaList.filter((a) => rings[a.key].length > 0);
   const open = area ? areaList.find((a) => a.key === area)! : null;
   const controls = (open?.controls ?? []).filter((c) => boxes[c.key]);
-  const parts = (open?.parts ?? []).filter((c) => inMode(c, engineOff) && has(c, boxes));
+  const foot = open?.key === 'bottom';
+  /* The foot's cards in the order of their buttons, left to right, so each card's number and line run straight down to its button. */
+  const quick = open?.key === 'quick';
+  /*
+   * The foot's cards in the order of their buttons, left to right; the
+   * Quick action menu's top to bottom, as its rows: so each card's number
+   * and line run straight to its part, crossing no other.
+   */
+  const at = (c: Part) => {
+    const b = boxes[c.key];
+    return !b ? Infinity : foot ? b.x + b.w / 2 : quick ? b.y + b.h / 2 : 0;
+  };
+  const parts = (open?.parts ?? []).filter((c) => inMode(c, engineOff) && has(c, boxes)).sort((a, b) => at(a) - at(b));
 
   /* Where the opened area's cards go: the top's in a grid below it; a side's in a column beside it; the foot's in a row above it. */
   const areaBox = open ? union(rings[open.key]) : null;
@@ -908,12 +936,15 @@ export function MapHelp({
       return { left: (size.w - width) / 2, top: 120, width, height: size.h - 120 - 130, kind: 'mid' };
     }
     /* The Quick action menu: its cards in a column beside it, clear of the foot. */
-    if (open.key === 'quick') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 64 - 120, kind: 'column' };
+    if (open.key === 'quick') {
+      const left = areaBox.x + areaBox.w + 56;
+      return { left, top: 64, width: Math.max(300, Math.min(612, size.w - left - 80)), height: size.h - 64 - 130, kind: 'column' };
+    }
     if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 64 - 120, kind: 'column' };
     if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: 64, width: 300, height: size.h - 128, kind: 'column' };
     if (open.key === 'bottom') {
       const width = Math.min(size.w - 40, 960);
-      return { left: (size.w - width) / 2, top: 128, width, height: areaBox.y - 40 - 128, kind: 'row' };
+      return { left: (size.w - width) / 2, top: 128, width, height: Math.min(areaBox.y - 40, size.h - 144) - 128, kind: 'row' };
     }
     /* The top: as before, clear of the view rail, and of the left panel while there is room. */
     const right = (boxes.view ? boxes.view.x : size.w) - 14;
@@ -924,6 +955,18 @@ export function MapHelp({
     const top = Math.max(squeeze > 2 ? badges : Math.max(128, badges), order);
     return { left, top, width: right - left, height: size.h - 120 - top, kind: 'grid' };
   })();
+  /*
+   * The foot's and the Quick action menu's cards: as many columns as fit
+   * (a card 200 px at the least), filled one by one, each as wide as the
+   * width allows.
+   */
+  const footGrid =
+    (foot && cardsAt?.kind === 'row') || (quick && cardsAt)
+      ? (() => {
+          const columns = Math.max(1, Math.min(parts.length, Math.floor((cardsAt.width + 12) / 212)));
+          return { rows: Math.ceil(parts.length / columns), cardW: Math.min(280, Math.floor((cardsAt.width - 12 * (columns - 1)) / columns)) };
+        })()
+      : null;
   const cols = cardsAt?.kind === 'grid' ? Math.max(1, Math.min(squeeze > 2 ? 6 : 4, Math.floor((cardsAt.width + 10) / (squeeze > 2 ? 190 : 240)))) : 1;
 
   /* Lines from each part's card to the part, once the cards are laid out; and the top's cards squeezed until they fit. */
@@ -995,6 +1038,19 @@ export function MapHelp({
             <circle className="map-help-dot" cx={b.x} cy={b.y} r={3.5} />
           </g>
         ))}
+        {/* The foot's buttons numbered like their cards, above each. */}
+        {foot &&
+          parts.map((c, i) => {
+            const b = boxes[c.key]!;
+            return (
+              <g key={c.key} className="map-help-badge">
+                <circle cx={b.x + b.w / 2} cy={b.y - 11} r={9} />
+                <text x={b.x + b.w / 2} y={b.y - 7}>
+                  {controls.length + i + 1}
+                </text>
+              </g>
+            );
+          })}
         {controls.map((c, i) => {
           const b = boxes[c.key]!;
           return (
@@ -1047,7 +1103,7 @@ export function MapHelp({
       <div
         className="map-help-head"
         /* Beside the Quick action menu, not over its foot. */
-        style={open?.key === 'quick' && cardsAt ? { left: cardsAt.left } : undefined}
+        style={quick && cardsAt ? { left: cardsAt.left } : foot ? { bottom: 80 } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         {open && (
@@ -1078,7 +1134,7 @@ export function MapHelp({
       </div>
       {open && cardsAt && (
         <div
-          className={`map-help-cards ${cardsAt.kind} ${compact ? 'compact' : ''}`}
+          className={`map-help-cards ${cardsAt.kind} ${compact || (footGrid && footGrid.cardW < 240) ? 'compact' : ''}`}
           onClick={(e) => e.stopPropagation()}
           style={{ left: cardsAt.left, top: cardsAt.top, width: cardsAt.width, height: cardsAt.height }}
         >
@@ -1095,7 +1151,12 @@ export function MapHelp({
               {squeeze < 2 && <div className="map-help-row">{partCards}</div>}
             </>
           ) : (
-            <div className="map-help-list">{partCards}</div>
+            <div
+              className={`map-help-list ${footGrid ? 'flow' : ''}`}
+              style={footGrid ? { gridTemplateRows: `repeat(${footGrid.rows}, auto)`, gridAutoColumns: `${footGrid.cardW}px` } : undefined}
+            >
+              {partCards}
+            </div>
           )}
         </div>
       )}

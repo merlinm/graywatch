@@ -2282,6 +2282,34 @@ table.pointbuy td.bonus-choice button {
   font-size: 14px;
   font-style: italic;
 }
+/* A critical's burst after its number, as on the attack buttons. */
+.fx-crit-icon {
+  fill: #e0892e;
+  stroke: #fff;
+  stroke-width: 3px;
+}
+.fx-float-3d .fx-crit svg,
+.strip-float.fx-crit svg,
+.log-crit svg {
+  width: 0.95em;
+  height: 0.95em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  fill: #e0892e;
+  stroke: #7a2410;
+  stroke-width: 1.2px;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px #fff);
+}
+.log-crit {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.log-crit svg {
+  width: 0.85em;
+  height: 0.85em;
+  margin: 0 3px 0 0;
+}
 @keyframes fx-rise {
   0% {
     opacity: 0;
@@ -15940,7 +15968,8 @@ a.hm-name:hover {
 .map-help-cards.row {
   justify-content: flex-start;
 }
-.map-help-cards.column {
+.map-help-cards.column,
+.map-help-cards.row {
   overflow: auto;
 }
 /* Help's switch: the sheet, the Quick action menu and the foot shown with the rules engine on or off. */
@@ -15962,15 +15991,25 @@ a.hm-name:hover {
   flex-direction: column;
   gap: 12px;
 }
+/* The foot's: column by column, left to right as their buttons are, so the lines down to them do not cross. */
 .map-help-cards.row .map-help-list {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-end;
   margin-top: auto;
 }
-.map-help-cards.row .map-help-card {
-  width: 280px;
+.map-help-list.flow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 280px;
+  justify-content: center;
+  align-items: end;
+}
+.map-help-cards.column .map-help-list.flow {
+  justify-content: start;
+  align-items: start;
+  /* Down by the menu, its cards beside the rows they tell of. */
+  margin-top: auto;
+}
+.map-help-list.flow .map-help-card {
+  width: auto;
 }
 /* A player's map: its cards in the middle of it, wrapping, from the top. */
 .map-help-cards.mid {

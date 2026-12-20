@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StoredEvent } from '../api';
 import { logLine, type LogContext } from '@graywatch/engine';
 import { SharedFeature, SharedSpell } from '../spellText';
+import { ATK_ICONS, AtkIcon } from './Sheet';
 
 export function RightPanel({
   log,
@@ -101,13 +102,30 @@ function Entry({
   const secret = e.type === 'dice.rolled' && e.payload.secret;
   return (
     <li className={e.type === 'dice.rolled' || e.type === 'roll.revealed' ? `roll ${secret ? 'secret' : ''}` : ''}>
-      {secret && <span className="chip">secret</span>} {text}
+      {secret && <span className="chip">secret</span>} {critMarked(text)}
       {secret && gm && secretIds.has(e.payload.rollId) && (
         <button className="link" onClick={() => submit({ type: 'roll.reveal', rollId: e.payload.rollId })}>
           reveal
         </button>
       )}
     </li>
+  );
+}
+
+/* A critical in a log line ("CRITICAL HIT", "(critical)") gets the critical burst before it, as on the attack buttons. */
+const CRIT_RE = /(CRITICAL HIT|\(critical\))/;
+function critMarked(text: string) {
+  const parts = text.split(CRIT_RE);
+  if (parts.length === 1) return text;
+  return parts.map((t, i) =>
+    i % 2 ? (
+      <span key={i} className="log-crit">
+        <AtkIcon d={ATK_ICONS.crit} />
+        {t}
+      </span>
+    ) : (
+      t
+    ),
   );
 }
 

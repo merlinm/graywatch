@@ -66,6 +66,8 @@ const asName = (s: string) =>
     .slice(0, 80) || 'Graywatch';
 /** The game's lines are plain text: Discord would read * _ ~ ` | > as markup. */
 const plain = (s: string) => s.replace(/([*_~`|>\\])/g, '\\$1');
+/* A critical gets the burst the map shows, as an emoji: Discord takes text. */
+const crits = (s: string) => s.replace(/CRITICAL HIT|\(critical\)/g, (m) => (m === 'CRITICAL HIT' ? '💥 CRITICAL HIT' : '(💥 critical)'));
 const MAX = 2000;
 
 export interface DiscordRelay {
@@ -173,8 +175,8 @@ export function createDiscordRelay(pool: pg.Pool, post: DiscordPost = fetchPost,
       }
       const line = logLine(e, ctx);
       if (!line) continue;
-      if (e.type === 'dice.rolled') add(speaker(String(p.by)), `🎲 ${plain(line)}`);
-      else add(game, plain(line));
+      if (e.type === 'dice.rolled') add(speaker(String(p.by)), `🎲 ${crits(plain(line))}`);
+      else add(game, crits(plain(line)));
     }
     return out;
   };

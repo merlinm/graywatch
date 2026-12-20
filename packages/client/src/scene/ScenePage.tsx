@@ -138,7 +138,7 @@ import { START_OPEN, StartMenu } from './StartMenu';
 import { Upcast } from './Upcast';
 import { MetaChips, castStart, metaFor } from './MetaChips';
 import { FloatChat } from './FloatChat';
-import { Sheet, WieldBar } from './Sheet';
+import { ATK_ICONS, AtkIcon, Sheet, WieldBar } from './Sheet';
 import { attackOptions, attackTargets, castMenu, dryRun, edgeOf, followThroughNow, provocation, spellOptions, type Edge, type Option } from './targeting';
 import { ask } from '../dialog';
 
@@ -3757,6 +3757,7 @@ function StripFloats({ fx, strip, box }: { fx: Fx[]; strip: RefObject<HTMLDivEle
             style={{ left: x, top: s.bottom - b.top + 20 + f.rise, animationDelay: `${f.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}
           >
             {f.text}
+            {f.tone === 'crit' && <AtkIcon d={ATK_ICONS.crit} />}
           </span>
         );
       })}

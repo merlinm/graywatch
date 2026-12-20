@@ -764,7 +764,7 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
         break;
       }
       case 'damage.dealt':
-        float(p.targetId, p.crit ? `−${p.total}!` : `−${p.total}`, p.crit ? 'crit' : 'damage');
+        float(p.targetId, `−${p.total}`, p.crit ? 'crit' : 'damage');
         break;
       case 'effect.gained': {
         const t = board.creatures[p.targetId];

@@ -60,6 +60,7 @@ import {
 } from './effects';
 import { statusIconUrl, statusLine } from '../status';
 import { buildRaised, FACE_BUDGET, groundZ, rampZ, runsPath, WALL_CODES, type Face, type Raised, type RaisedLimit } from './raised';
+import { ATK_ICONS, AtkIcon } from './Sheet';
 import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
@@ -2522,21 +2523,23 @@ function swapPicture(b: Blob | null, set: (f: (was: string | null) => string | n
   });
 }
 
-/** A number rising from a creature: damage, healing or a miss. */
+/** A number rising from a creature: damage, healing or a miss; a critical with its burst after it. */
 function Floater({ fx, turn }: { fx: Extract<Fx, { kind: 'float' }>; turn?: string }) {
-  /* The rise is a CSS transform on the text, so the turn goes on a group round it. */
+  /* The rise is a CSS transform on the text (and the burst), so the turn goes on a group round it. */
+  const crit = fx.tone === 'crit';
+  const x = cpx(fx.at.x);
+  const y = cpx(fx.at.y) - 16 - fx.rise;
+  const style = { animationDelay: `${fx.delay}ms`, animationDuration: `${FLOAT_MS}ms` };
   return (
-    <g transform={turn}>
-      <text
-        x={cpx(fx.at.x)}
-        y={cpx(fx.at.y) - 16 - fx.rise}
-        textAnchor="middle"
-        className={`fx-float fx-${fx.tone}`}
-        style={{ animationDelay: `${fx.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}
-        pointerEvents="none"
-      >
+    <g transform={turn} pointerEvents="none">
+      <text x={crit ? x + 2 : x} y={y} textAnchor={crit ? 'end' : 'middle'} className={`fx-float fx-${fx.tone}`} style={style}>
         {fx.text}
       </text>
+      {crit && (
+        <g transform={`translate(${x + 3} ${y - 21}) scale(0.95)`}>
+          <path d={ATK_ICONS.crit} className="fx-float fx-crit-icon" style={style} />
+        </g>
+      )}
     </g>
   );
 }
@@ -4710,6 +4713,7 @@ export function Board(props: BoardProps) {
       >
         <span className={`fx-float fx-${f.tone}`} style={{ animationDelay: `${f.delay}ms`, animationDuration: `${FLOAT_MS}ms` }}>
           {f.text}
+          {f.tone === 'crit' && <AtkIcon d={ATK_ICONS.crit} />}
         </span>
       </div>
     );
