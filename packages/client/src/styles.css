@@ -16272,6 +16272,11 @@ a.hm-name:hover {
   z-index: 5;
   pointer-events: none;
 }
+.float-chat.top {
+  /* Up top: under the turn order and the top bar's notes, the foot left clear. */
+  top: 150px;
+  bottom: auto;
+}
 .float-chat .logtab {
   height: 100%;
   display: flex;

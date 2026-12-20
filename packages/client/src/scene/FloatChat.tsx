@@ -2,15 +2,16 @@
  * The log and chat floating over the map, with the right panel folded away:
  * its lines fade out upward. Its button, at the map's foot opposite the start
  * menu, steps through small, medium, large (a quarter, half, three quarters of
- * the map's height) and off; off to begin with.
+ * the map's height), up top (at the map's top right, under the turn order,
+ * clear of the foot) and off; off to begin with.
  */
 
 import { useEffect, useState, type ComponentProps } from 'react';
 import { LogTab } from './RightPanel';
 
-const SIZES = ['small', 'medium', 'large', 'off'] as const;
+const SIZES = ['small', 'medium', 'large', 'top', 'off'] as const;
 type Size = (typeof SIZES)[number];
-const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%', off: '0' };
+const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%', top: '35%', off: '0' };
 
 /** `dumped`: no room for it at the map's foot (the window too narrow): only its button stays. */
 export function FloatChat({ dumped = false, onSize, ...props }: ComponentProps<typeof LogTab> & { dumped?: boolean; onSize?: () => void }) {
@@ -50,7 +51,7 @@ export function FloatChat({ dumped = false, onSize, ...props }: ComponentProps<t
               x="7"
               y={size === 'small' ? 11 : size === 'medium' ? 9 : 7}
               width="10"
-              height={size === 'small' ? 2 : size === 'medium' ? 4 : 6}
+              height={size === 'small' ? 2 : size === 'medium' ? 4 : size === 'top' ? 2 : 6}
             />
           )}
         </svg>

@@ -141,6 +141,8 @@ export interface FeatureText {
   text: string;
   /** Settled at the table with the GM. */
   gm?: boolean;
+  /** What else it is or does, each by name (a weapon's properties, a brand, a weapon effect). */
+  notes?: { name: string; text: string }[];
   /** Posts it to the table's chat; or `why` it cannot. */
   onShare?: (() => void) | undefined;
   why?: string | undefined;
@@ -165,6 +167,12 @@ export function FeatureTextModal({ f, onClose }: { f: FeatureText; onClose(): vo
           </div>
         )}
         <p>{f.text}</p>
+        {f.notes?.map((n) => (
+          <p key={n.name}>
+            <b>{n.name}</b>
+            {n.text ? `: ${n.text}` : ''}
+          </p>
+        ))}
         <div className="hp-buttons">
           <button
             type="button"

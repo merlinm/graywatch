@@ -1533,7 +1533,7 @@ export function ScenePage({
     const button = area.querySelector<HTMLElement>('.float-chat-button');
     const beside = button ? W - 10 - button.offsetWidth - GAP : W;
     /* Its box counts whether or not it is shown now (gone for want of room, it must not come straight back). */
-    const chat = !!button && !button.classList.contains('off');
+    const chat = !!button && !button.classList.contains('off') && !button.classList.contains('top');
     const chatLeft = chat ? W - 64 - 340 - GAP : beside;
     const l = W / 2 - E / 2;
     const r = W / 2 + E / 2;

@@ -248,7 +248,8 @@ const PLAYER_GUIDE: HelpGuide = {
             damage numbers rise (on the map or on the turn order); who rolls your dice, where the campaign leaves it to you; and the welcome window.
           </li>
           <li>
-            <b>The chat button</b> at the map's foot shows the log over the map, small, medium or large, while the right panel is folded away.
+            <b>The chat button</b> at the map's foot shows the log over the map, small, medium or large at its foot or up top under the turn order (each click
+            the next, then off), while the right panel is folded away.
           </li>
           <li>
             <b>Help</b> in the top bar has these guides, the welcome window and a demo battle to practise in.

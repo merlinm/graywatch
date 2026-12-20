@@ -248,7 +248,7 @@ const AREAS: Area[] = [
         key: 'chat',
         sel: '.float-chat-button',
         title: 'Chat over the map',
-        what: 'the log and chat in a window over the map, small, medium or large.',
+        what: 'the log and chat in a window over the map: small, medium or large at its foot, or up top under the turn order; each click the next.',
         why: 'keep talking with the side panel folded away.',
       },
     ],
@@ -741,7 +741,7 @@ const PLAYER_AREAS: Area[] = [
         key: 'chat',
         sel: '.float-chat-button',
         title: 'Chat over the map',
-        what: 'the log and chat in a window over the map, small, medium or large.',
+        what: 'the log and chat in a window over the map: small, medium or large at its foot, or up top under the turn order; each click the next.',
         why: 'keep talking with the side panel folded away.',
       },
     ],
@@ -863,6 +863,8 @@ export function MapHelp({
   const [lines, setLines] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } }[]>([]);
   const partRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const pickRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  /* The first step's cards' heights, as last drawn: to keep them apart. */
+  const [pickH, setPickH] = useState<Record<string, number>>({});
   const gridRef = useRef<HTMLDivElement | null>(null);
   /* When the top bar's cards would not all fit: 1 smaller cards, 2 also over the left panel, 3 also more columns. */
   const [squeeze, setSqueeze] = useState(0);
@@ -982,7 +984,11 @@ export function MapHelp({
       const b = nearest(target, a.x, a.y);
       if (Math.hypot(a.x - b.x, a.y - b.y) > 3) out.push({ a, b });
     }
-    /* Picking: a line from a side's card to the button its panel folded away behind. */
+    /* Picking: the cards' heights (again only if they changed), and a line from a side's card to the button its panel folded away behind. */
+    if (!open) {
+      const hs = Object.fromEntries(Object.entries(pickRefs.current).flatMap(([k, el]) => (el ? [[k, Math.round(el.offsetHeight)]] : [])));
+      if (Object.entries(hs).some(([k, h]) => pickH[k] !== h)) setPickH(hs);
+    }
     if (!open)
       for (const ar of areaList) {
         const el = pickRefs.current[ar.key];
@@ -995,7 +1001,7 @@ export function MapHelp({
     setLines(out);
     const g = gridRef.current;
     if (g && open?.key === 'top' && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
-  }, [m, area, squeeze]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  }, [m, area, squeeze, pickH]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
   const shown = open ? [...controls, ...parts].flatMap((c) => (boxes[c.key] ? [boxes[c.key]!] : [])) : areas.flatMap((a) => rings[a.key]);
   const partCards = parts.map((c, i) => (
@@ -1018,11 +1024,36 @@ export function MapHelp({
     const mid = areas.some((x) => x.key === 'map') ? 130 : 0;
     if (a.key === 'map') return { left: size.w / 2 - w / 2, top: size.h / 2 - 50 };
     if (a.key === 'top') return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.min(size.h / 2 - 120, b.y + b.h + 16) };
-    if (a.key === 'left') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: size.h / 2 - 40 };
+    /* The sheet's card and the Quick action menu's share the left: the sheet's above, clear of the other. */
+    const quickToo = areas.some((x) => x.key === 'quick');
+    if (a.key === 'left') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: size.h / 2 - (quickToo ? 130 : 40) };
     if (a.key === 'right') return { left: Math.max(b.x - w - 24, size.w / 2 + 20 + mid), top: size.h / 2 - 40 };
-    if (a.key === 'quick') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: Math.max(size.h / 2 + 40, b.y - 150) };
+    if (a.key === 'quick')
+      return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: Math.max(size.h / 2 + 20, Math.min(b.y - 150, size.h - 250)) };
     return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.max(size.h / 2 + 70, b.y - 120) };
   };
+
+  /*
+   * The first step's cards, kept apart: one that would cover another beside
+   * it goes below it (by the heights last measured), and a stack that runs
+   * off the foot is pushed back up.
+   */
+  const pickPos = (() => {
+    const W = 260 + 12;
+    const cards = areas.map((a) => ({ key: a.key, ...pickAt(a), h: (pickH[a.key] ?? 120) + 12 })).sort((x, y) => x.top - y.top);
+    const beside = (x: { left: number }, y: { left: number }) => Math.abs(x.left - y.left) < W;
+    cards.forEach((c, i) => {
+      for (const d of cards.slice(0, i)) if (beside(c, d) && c.top < d.top + d.h && c.top + c.h > d.top) c.top = d.top + d.h;
+    });
+    const floor = size.h - 110;
+    for (let i = cards.length - 1; i >= 0; i--) {
+      const c = cards[i]!;
+      const below = cards.slice(i + 1).filter((d) => beside(c, d));
+      const limit = Math.min(floor, ...below.map((d) => d.top));
+      if (c.top + c.h > limit) c.top = Math.max(8, limit - c.h);
+    }
+    return Object.fromEntries(cards.map((c) => [c.key, { left: c.left, top: c.top }])) as Record<AreaKey, { left: number; top: number }>;
+  })();
 
   return (
     <div className={`map-help ${open ? 'opened' : 'picking'}`} role="dialog" aria-label="Help: the map screen" onClick={back}>
@@ -1084,7 +1115,7 @@ export function MapHelp({
                 pickRefs.current[a.key] = el;
               }}
               className="map-help-card map-help-pick"
-              style={pickAt(a)}
+              style={pickPos[a.key]}
               onClick={(e) => {
                 e.stopPropagation();
                 pick(a.key);

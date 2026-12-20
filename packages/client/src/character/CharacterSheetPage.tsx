@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ABILITIES,
   SRD_CONTENT,
+  attackNotes,
   brandWords,
   deriveSheet,
   playable,
@@ -205,6 +206,13 @@ function Sheet({
     }
   };
   const spend = (resource: ResourceKey, used: number) => act({ type: 'character.resource', resource, used });
+  /* An attack's pop-out: its weapon (properties, kind), then its brands and weapon effects, each by name. */
+  const attackAbout = (a: CharacterSheet['attacks'][number]) => {
+    const item = a.source ? sheet.items.find((x) => x.id === a.source) : undefined;
+    const w = item ? SRD_CONTENT.weapons.find((x) => x.id === (item.base ?? item.id)) : undefined;
+    const weapon = w ? [{ name: 'Weapon', text: `${[...w.properties, w.category].join(', ')}.` }] : [];
+    return [...weapon, ...attackNotes(a, sheet.items)];
+  };
   /* A feature's uses, ticked on its row in Attacks & Features. */
   const UsesOf = ({ f }: { f: CharacterSheet['features'][number] }) =>
     f.uses ? (
@@ -695,7 +703,15 @@ function Sheet({
                     {a.id !== 'unarmed' && (
                       <AboutFeature
                         name={a.name}
-                        onOpen={() => setAboutOf({ name: a.name, text: attackLine(a, fmt), onShare: shareAttack(a), why: shareWhy })}
+                        onOpen={() =>
+                          setAboutOf({
+                            name: a.name,
+                            text: `${fmt(a.toHit)} to hit · ${attackLine(a, fmt)}`,
+                            notes: attackAbout(a),
+                            onShare: shareAttack(a),
+                            why: shareWhy,
+                          })
+                        }
                       />
                     )}
                   </div>
