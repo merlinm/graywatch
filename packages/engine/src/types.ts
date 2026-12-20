@@ -336,6 +336,25 @@ export interface CreatureTraits {
   hearth?: { dc: number; welcome?: number; fire?: string; guard?: boolean };
   /** Crossroads Domain: Wrong Turn (Channel Divinity, its psychic dice) and Crossing, at the cleric's spell DC. */
   crossroads?: { dc: number; turn?: string; crossing?: boolean };
+  /**
+   * Druid circles, at the druid's spell DC (`dc`), spell attack bonus (`hit`), Wisdom modifier and druid level. Ash: Green After Fire,
+   * Phoenix Seed. Stone: Stonefall, Unmoved. Wild Heart: Aspect of the Wild (`aspects` held at once), Primal Roar. Hive: Call the Swarm
+   * (`swarms` called), Royal Jelly.
+   */
+  circle?: {
+    dc: number;
+    hit: number;
+    wis: number;
+    level: number;
+    green?: boolean;
+    phoenix?: boolean;
+    stonefall?: boolean;
+    unmoved?: boolean;
+    aspects?: number;
+    roar?: boolean;
+    swarms?: number;
+    jelly?: boolean;
+  };
   /** Noon Heat (Sunforged): raging, it resists fire, sheds light like a torch, and enemies starting their turn within 5 ft take its rage bonus in fire. */
   noonHeat?: boolean;
   /** Sunstrike (Sunforged): once a turn, raging, a melee weapon hit sets the target glowing (no hiding unseen, the next attack on it with advantage). */
@@ -641,6 +660,7 @@ export type Sigil = 'ember' | 'rime' | 'storm' | 'quake';
 export const SIGILS: readonly Sigil[] = ['ember', 'rime', 'storm', 'quake'];
 export const SIGIL_ELEMENT: Record<Sigil, DamageType> = { ember: 'fire', rime: 'cold', storm: 'lightning', quake: 'thunder' };
 export const SIGIL_NAME: Record<Sigil, string> = { ember: 'Ember', rime: 'Rime', storm: 'Storm', quake: 'Quake' };
+export const ASPECT_NAMES: Record<Aspect, string> = { talons: "Hawk's Talons", hide: "Bear's Hide", legs: "Hare's Legs" };
 
 /** A Fletchwarden's marked shots. */
 export type Shot = 'ricochet' | 'skewer' | 'stake' | 'flare';
@@ -797,6 +817,8 @@ export interface CreatureStats {
    * nothing, and others pass through it.
    */
   ethereal?: boolean;
+  /** A swarm (Circle of the Hive): it shares spaces, others pass through it, and its enemies find its ground hard going. */
+  swarm?: boolean;
   /** It sings a dryad's songs, as its action (`dryad.sing`). */
   singer?: boolean;
 }
@@ -893,7 +915,12 @@ export interface CreatureEffect {
 }
 
 /** What lasting effects do to a creature, beyond conditions. */
+/** Aspect of the Wild: the part of a beast a Wild Heart druid takes on. */
+export type Aspect = 'talons' | 'hide' | 'legs';
+
 export interface EffectMods {
+  /** Hawk's Talons (Aspect of the Wild): a talon attack, at the druid's spell attack bonus, 1d8 + its Wisdom modifier slashing. */
+  talons?: { toHit: number; bonus: number };
   /** The song a dryad is singing (Song of the Dryad): it works on friends within 30 ft of it. */
   song?: Song;
   /** Dice added to the holder's attack rolls and saves (Bless: 1d4; Bane: -1d4). */
@@ -2162,6 +2189,12 @@ export type SceneIntent =
   | { type: 'wrong.turn'; creatureId: string }
   /** Crossing (Crossroads Domain): swap places with the willing creature `targetId`. */
   | { type: 'crossing'; creatureId: string; targetId: string }
+  /** Stonefall (Circle of Stone): a Wild Shape use, the ground heaves around the druid. */
+  | { type: 'stonefall'; creatureId: string }
+  /** Aspect of the Wild (Circle of the Wild Heart): a Wild Shape use, the aspects taken (as many as the druid holds at once). */
+  | { type: 'aspect'; creatureId: string; aspects: Aspect[] }
+  /** Call the Swarm (Circle of the Hive): a Wild Shape use, a swarm at each point. */
+  | { type: 'swarm.call'; creatureId: string; points: Cell[] }
   | { type: 'shield.bash'; creatureId: string; targetId: string }
   | { type: 'sigil.kindle'; creatureId: string; sigil: Sigil }
   | { type: 'sun.flare'; creatureId: string }
@@ -2635,6 +2668,13 @@ export type SceneEvent =
   | { type: 'reap.struck'; creatureId: string; targetId: string; sure: boolean }
   | { type: 'sun.flared'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'crossing.taken'; creatureId: string; targetId: string; cost: 'bonus' | 'none' }
+  | { type: 'green.grown'; creatureId: string; targetId: string }
+  | { type: 'phoenix.rose'; creatureId: string }
+  | { type: 'stone.fell'; creatureId: string; cost: 'action' | 'none' }
+  | { type: 'aspect.taken'; creatureId: string; aspects: Aspect[]; cost: 'bonus' | 'none' }
+  | { type: 'swarm.called'; creatureId: string; swarms: string[]; cost: 'bonus' | 'none' }
+  /** A swarm has acted this turn; the bonus action that commands one commands them all. */
+  | { type: 'swarm.commanded'; creatureId: string; swarmId: string }
   | { type: 'healing.denied'; targetId: string; byId: string }
   /** Lay on Hands: `amount` from the pool healed `targetId`, or 5 cured its poison. */
   | { type: 'hands.laid'; creatureId: string; targetId: string; amount: number; cured: boolean }

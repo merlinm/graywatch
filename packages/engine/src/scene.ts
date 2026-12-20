@@ -589,9 +589,21 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'crossing.taken':
+    case 'aspect.taken':
+    case 'swarm.called':
     case 'sun.flared': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      break;
+    }
+    case 'green.grown': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'green'];
+      break;
+    }
+    case 'swarm.commanded': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'hive', `hive:${e.swarmId}`];
       break;
     }
     case 'cleave.struck':
@@ -629,6 +641,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'sigil.released':
+    case 'phoenix.rose':
     case 'stand.taken':
     case 'wounds.shared':
       break;
@@ -641,6 +654,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'storm.surged':
+    case 'stone.fell':
     case 'earth.shaken': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn && e.cost === 'action') turn.actionUsed = true;
@@ -821,7 +835,9 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
         const loads = (combat().singleLoaded ??= {});
         loads[e.attackerId] = [...(loads[e.attackerId] ?? []), e.doubleLoaded];
       }
-      const turn = combat().turns[e.attackerId]!;
+      /* A summon (a bee swarm) has no turn of its own: its strikes spend nothing here. */
+      const turn = combat().turns[e.attackerId];
+      if (!turn) break;
       if (e.extras?.length) turn.usedOnce = [...(turn.usedOnce ?? []), ...e.extras];
       if (!e.reaction && !(turn.targets ?? []).includes(e.targetId)) turn.targets = [...(turn.targets ?? []), e.targetId];
       if (e.shots) delete turn.nocked;
@@ -1096,6 +1112,17 @@ export function creatureOf(w: World, id: string): Creature | null {
   const mods = active.map((fx) => fx.mods);
   const has = (k: 'outlined' | 'glowing' | 'slowed' | 'climbing' | 'guided' | 'weakened' | 'hasted' | 'lethargic' | 'stifled') => mods.some((m) => m[k]);
   /* Mage Armor: a better unarmored base, never over armor. Then flat bonuses (Haste). */
+  const talonMod = mods.find((m) => m.talons)?.talons;
+  const talons: Creature['attacks'][number] | null = talonMod
+    ? {
+        id: 'talons',
+        name: "Hawk's Talons",
+        kind: 'melee',
+        toHit: talonMod.toHit,
+        reachFt: 5,
+        damage: [{ dice: '1d8', bonus: talonMod.bonus, type: 'slashing' }],
+      }
+    : null;
   /* A paladin's auras (and a Hearth cleric's Banked Coals), over its own side within reach, while it is conscious. */
   const aura = paladinAuras(w, t, body.sizeFt);
   let ac = body.ac;
@@ -1210,6 +1237,8 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.ward) ? { warded: true } : {}),
     ...(mods.some((m) => m.rattled) ? { rattled: true } : {}),
     ...(mods.some((m) => m.lastStand) ? { lastStand: true } : {}),
+    /* Hawk's Talons: a talon attack beside its own. */
+    ...(talons ? { attacks: [...body.attacks, talons] } : {}),
     ...(pinned ? { pinned } : {}),
     ...(mods.some((m) => m.sigil) ? { sigils: mods.filter((m) => m.sigil).map((m) => m.sigil!) } : {}),
     ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),

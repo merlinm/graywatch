@@ -5,7 +5,7 @@
  */
 
 import { spell, spellEntry } from './spells';
-import { METAMAGIC_NAMES, OVERFLOW_NAMES, SHOT_NAME, SIGIL_NAME, type Metamagic, type Shot, type Sigil } from './types';
+import { ASPECT_NAMES, METAMAGIC_NAMES, OVERFLOW_NAMES, SHOT_NAME, SIGIL_NAME, type Aspect, type Metamagic, type Shot, type Sigil } from './types';
 
 /** An event as stored: its type, the stream it is on, and what it says. */
 export interface LogEvent {
@@ -427,6 +427,18 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.targetId)} glows with ${name(p.creatureId)}'s sunlight (Sunstrike)`;
     case 'sun.flared':
       return `${name(p.creatureId)} flares like the noon sun (Solar Flare)`;
+    case 'green.grown':
+      return `the green comes after ${name(p.creatureId)}'s fire: ${name(p.targetId)} is mended (Green After Fire)`;
+    case 'phoenix.rose':
+      return `${name(p.creatureId)} bursts into flame and rises again (Phoenix Seed)`;
+    case 'stone.fell':
+      return `the ground heaves around ${name(p.creatureId)} (Stonefall)`;
+    case 'aspect.taken':
+      return `${name(p.creatureId)} takes on ${(p.aspects as Aspect[]).map((a) => ASPECT_NAMES[a]).join(' and ')} (Aspect of the Wild)`;
+    case 'swarm.called':
+      return `${name(p.creatureId)} calls ${p.swarms.length === 1 ? 'a swarm' : `${p.swarms.length} swarms`} of bees (Call the Swarm)`;
+    case 'swarm.commanded':
+      return null;
     case 'crossing.taken':
       return `${name(p.creatureId)} and ${name(p.targetId)} trade places (Crossing)`;
     case 'storm.surged':

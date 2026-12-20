@@ -385,7 +385,7 @@ describe("Graywatch's own subclasses", () => {
       } else if (classId === C('cleric')) {
         expect(subs.map((s) => s.id)).toEqual(['tide', 'hearth', 'crossroads', 'fate']);
       } else if (classId === C('druid')) {
-        expect(subs.map((s) => s.id)).toEqual(['ash', 'stone', 'hive', 'primeval-forest']);
+        expect(subs.map((s) => s.id)).toEqual(['ash', 'stone', 'hive', 'wild-heart', 'primeval-forest']);
       } else if (classId === C('fighter')) {
         expect(subs.map((s) => s.id)).toEqual(['executioner', 'defender', 'sigil-knight', 'fletchwarden']);
       } else {
@@ -515,8 +515,9 @@ describe("Graywatch's own subclasses", () => {
     expect(dancer.features.some((f) => f.id === 'style-dueling' || f.id === 'style-two-weapon')).toBe(true);
     expect(dancer.attacksPerAction).toBe(2);
     expect(dancer.traits?.dances).toEqual({ armored: false });
-    /* The Hive circle's guard of bees: +2 AC on the same druid. */
-    expect(autoBuild(C('druid'), 10, 'hive').sheet.ac.value).toBe(autoBuild(C('druid'), 10, 'land-forest').sheet.ac.value + 2);
+    /* The Hive circle: two swarms at 10th, fed from by Royal Jelly; a Wild Heart holds two aspects from 6th and roars at 10th. */
+    expect(autoBuild(C('druid'), 10, 'hive').sheet.traits?.circle).toMatchObject({ swarms: 2, jelly: true, level: 10 });
+    expect(autoBuild(C('druid'), 10, 'wild-heart').sheet.traits?.circle).toMatchObject({ aspects: 2, roar: true });
     /* Wizard schools: a necromancer resists necrotic and adds Intelligence to necrotic spell damage; a diviner is never surprised; an illusionist knows Minor Illusion. */
     const necro = autoBuild(C('wizard'), 2, 'necromancy');
     expect(necro.sheet.resist).toContain('necrotic');

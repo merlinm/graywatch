@@ -261,31 +261,39 @@ sub('druid', 'ash', 'Circle of Ash', 'Druids of the burn and the green after it:
              data={'acFormula': {'base': 11, 'add': ['dex', 'wis']}})]),
     '3': G(spells=sp('cinder-bloom', 'flaming-sphere')),
     '5': G(spells=sp('fireball', 'plant-growth')),
-    '6': G(features=[feat('green-after-fire', 'Green After Fire', 'When a spell of yours deals fire damage, one creature you can see regains hit points equal to your Wisdom modifier.', auto=False)]),
+    '6': G(features=[feat('green-after-fire', 'Green After Fire', 'Once on each of your turns, when you deal fire damage, the most hurt of you and your allies within 30 ft regains hit points equal to your Wisdom modifier (at least 1).', data={'circle': 'green'})]),
     '7': G(spells=sp('wall-of-fire', 'fire-shield')),
     '9': G(spells=sp('flame-strike', 'mass-cure-wounds')),
-    '10': G(features=[feat('phoenix-seed', 'Phoenix Seed', 'Once per long rest, when you drop to 0 hit points you burst into flame and rise with half your hit points instead.', auto=False, uses={'max': 1, 'per': 'long'})]),
+    '10': G(features=[feat('phoenix-seed', 'Phoenix Seed', 'Once per long rest, when you drop to 0 hit points without being killed outright, you burst into flame and rise with half your hit points instead, and every enemy within 10 ft of you takes 2d8 fire damage.', uses={'max': 1, 'per': 'long'}, data={'circle': 'phoenix'})]),
 })
 sub('druid', 'stone', 'Circle of Stone', 'Druids of the mountain\'s heart, patient as granite and as hard to move.', {
     '2': G(hpPerLevel=1, armorProf=['heavy'], spells=sp('stone-fist'), features=[
         feat('granite-heart', 'Granite Heart', 'Your hit point maximum rises by 1 per level, you can wear heavy armor (of stone and bone, never metal), and you always have Stone Fist prepared.')]),
     '3': G(spells=sp('barkskin', 'spike-growth')),
     '5': G(spells=sp('tremor-ring', 'meld-into-stone')),
-    '6': G(resist=['bludgeoning'], features=[feat('weathered', 'Weathered', 'You resist bludgeoning damage.')]),
+    '6': G(features=[feat('stonefall', 'Stonefall', 'As an action, spend a use of Wild Shape: the ground heaves around you, and every enemy within 10 ft makes a Strength save against your spell save DC, taking 2d8 bludgeoning damage and falling prone on a failure, or half the damage on a success.', data={'circle': 'stonefall'})]),
     '7': G(spells=sp('stoneskin', 'stone-shape')),
     '9': G(spells=sp('wall-of-stone', 'passwall')),
-    '10': G(features=[feat('mountains-patience', "Mountain's Patience", 'Add your Wisdom modifier to initiative; you are never caught off balance.', data={'initiative': 'wis'})]),
+    '10': G(resist=['bludgeoning'], features=[feat('unmoved', 'Unmoved', 'You resist bludgeoning damage, and nothing but your own will can push you, pull you or knock you prone.', data={'circle': 'unmoved'})]),
 })
 sub('druid', 'hive', 'Circle of the Hive', 'Druids who keep the great meadow-hives and speak the dance-language of bees.', {
     '2': G(spells=sp('healing-word', 'swarm-sting'), features=[
-        feat('honeyed-words', 'Honeyed Words', 'You always have Healing Word and Swarm Sting prepared; your healing tastes faintly of clover.'),
-        feat('hive-mind', 'Hive Mind', 'Add your Wisdom modifier to initiative: the swarm warns you.', data={'initiative': 'wis'})]),
+        feat('call-the-swarm', 'Call the Swarm', 'As a bonus action, spend a use of Wild Shape to call a swarm of bees to a point within 30 ft for 1 minute. The swarm has AC 12 and hit points equal to five times your druid level; it shares spaces with other creatures, and its space is difficult terrain for your enemies. It takes no turn of its own: as a bonus action on your turn, you move it up to 30 ft and it stings a creature within 5 ft of it (a melee spell attack, 1d8 + your Wisdom modifier piercing damage; 2d8 from 10th level). You also always have Healing Word and Swarm Sting prepared.', data={'circle': 'swarm'})]),
     '3': G(spells=sp('aid', 'enhance-ability')),
     '5': G(spells=sp('mass-healing-word', 'stinking-cloud')),
-    '6': G(resist=['poison'], features=[feat('royal-jelly', 'Royal Jelly', 'You resist poison damage.')]),
+    '6': G(resist=['poison'], features=[feat('royal-jelly', 'Royal Jelly', 'You resist poison damage. When you command your swarm, you can send it to an ally (or yourself) instead of an enemy: it feeds them, and they regain 1d8 + your Wisdom modifier hit points.', data={'circle': 'jelly'})]),
     '7': G(spells=sp('giant-insect', 'freedom-of-movement')),
     '9': G(spells=sp('insect-plague', 'mass-cure-wounds')),
-    '10': G(features=[feat('stinging-guard', 'Stinging Guard', 'A guard of bees circles you: +2 AC.', data={'acBonus': {'value': 2}})]),
+    '10': G(features=[feat('the-hive-answers', 'The Hive Answers', 'Call the Swarm calls two swarms. One bonus action commands both, each moving and acting once.', data={'circle': 'hive'})]),
+})
+sub('druid', 'wild-heart', 'Circle of the Wild Heart', "Druids who keep the beast close under the skin, borrowing a hawk's grip, a bear's hide or a hare's speed without leaving their own shape.", {
+    '2': G(features=[feat('aspect-of-the-wild', 'Aspect of the Wild', "As a bonus action, spend a use of Wild Shape to take on one aspect of a beast for 1 minute, staying yourself and able to cast spells: Hawk's Talons (a talon attack at your spell attack bonus, 1d8 + your Wisdom modifier slashing damage), Bear's Hide (+2 AC) or Hare's Legs (+15 ft walking speed). Taking a new aspect ends the old.", data={'circle': 'aspect'})]),
+    '3': G(spells=sp('enhance-ability', 'animal-messenger')),
+    '5': G(spells=sp('conjure-animals', 'haste')),
+    '6': G(features=[feat('twin-aspects', 'Twin Aspects', 'Aspect of the Wild gives you two different aspects at once.', data={'circle': 'twin'})]),
+    '7': G(spells=sp('polymorph', 'dominate-beast')),
+    '9': G(spells=sp('awaken', 'commune-with-nature')),
+    '10': G(features=[feat('primal-roar', 'Primal Roar', 'When you take on your aspects, every enemy within 15 ft makes a Wisdom save against your spell save DC or is frightened of you until the end of your next turn.', data={'circle': 'roar'})]),
 })
 
 # ---------------------------------------------------------------- fighter (3, 7, 10)

@@ -126,6 +126,7 @@ import {
   type Shot,
   SIGIL_ELEMENT,
   SIGIL_NAME,
+  ASPECT_NAMES,
   type SaveThreat,
   type Encounter,
   type GmSetFields,
@@ -257,6 +258,9 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'hearthfire',
   'wrong.turn',
   'crossing',
+  'stonefall',
+  'aspect',
+  'swarm.call',
   'sun.flare',
   'stun.ready',
   'stillness',
@@ -332,6 +336,9 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'hearthfire',
   'wrong.turn',
   'crossing',
+  'stonefall',
+  'aspect',
+  'swarm.call',
   'sun.flare',
   'smite.ready',
   'stun.ready',
@@ -623,6 +630,8 @@ function addCondition(c: Ctx, target: Creature, condition: Condition, sourceId: 
   /* Illuminated Bulwark: no one else knocks a conscious Radiant Star paladin down. */
   if (condition === 'prone' && target.traits?.illuminatedBulwark && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious'))
     return;
+  /* Unmoved (Circle of Stone): nor a Stone druid. */
+  if (condition === 'prone' && target.traits?.circle?.unmoved && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious')) return;
   /* Immovable: nor a Defender. */
   if (condition === 'prone' && target.traits?.defender?.immovable && sourceId !== target.id && target.hp > 0 && !target.conditions.includes('unconscious'))
     return;
@@ -820,7 +829,17 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
   /* Last Stand: a Defender's drop to 0 stops at 1, a use spent. */
   const standing = t.traits?.defender?.lastStand ?? 0;
   const stand = !ward && hpBefore > 0 && toHp >= hpBefore && standing > (t.usesSpent?.['last-stand'] ?? 0);
-  const hpAfter = ward || stand ? 1 : Math.max(0, hpBefore - toHp);
+  /* Phoenix Seed (Circle of Ash): a drop to 0 that does not kill outright rises in flame with half its hit points, a use spent. */
+  const phoenix =
+    !ward &&
+    !stand &&
+    t.kind === 'character' &&
+    !!t.traits?.circle?.phoenix &&
+    hpBefore > 0 &&
+    toHp >= hpBefore &&
+    toHp - hpBefore < t.maxHp &&
+    (t.usesSpent?.['phoenix-seed'] ?? 0) < 1;
+  const hpAfter = ward || stand ? 1 : phoenix ? Math.max(1, Math.floor(t.maxHp / 2)) : Math.max(0, hpBefore - toHp);
   const overflow = toHp - hpBefore;
   live(c, t.id, {
     type: 'damage.dealt',
@@ -836,6 +855,7 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
   });
   if (ward) return loseEffect(c, t.id, ward.id, `${t.name} held on at 1 hit point`);
   if (stand) return lastStand(c, t);
+  if (phoenix) return phoenixRises(c, t);
   if (toHp <= 0) return;
 
   if (t.kind === 'monster') {
@@ -2244,6 +2264,19 @@ function woundSharer(c: Ctx, src: Creature, targetId: string): Creature | undefi
 }
 
 /** Last Stand: held at 1 hit point, a use spent; until its next turn ends, foes within 30 ft can attack no one else. */
+/** Phoenix Seed: the druid rises in flame, a use spent; every enemy within 10 ft takes 2d8 fire. */
+function phoenixRises(c: Ctx, t: Creature) {
+  live(c, t.id, { type: 'uses.spent', targetId: t.id, featureId: 'phoenix-seed', used: (t.usesSpent?.['phoenix-seed'] ?? 0) + 1, reason: 'Phoenix Seed' });
+  scene(c, { type: 'phoenix.rose', creatureId: t.id });
+  const me = view(c, t.id);
+  const b = board(c);
+  for (const id of c.w.scene.tokenOrder) {
+    const x = b.creatures[id];
+    if (!x || x.id === me.id || x.ethereal || !isHostile(me, x) || !isAlive(x) || x.death.dead || !withinFt(me, x, 10)) continue;
+    dealDamage(c, me.id, x.id, rollDamage(c, x, [{ dice: '2d8', bonus: 0, type: 'fire' }], false), false);
+  }
+}
+
 function lastStand(c: Ctx, t: Creature) {
   live(c, t.id, { type: 'uses.spent', targetId: t.id, featureId: 'last-stand', used: (t.usesSpent?.['last-stand'] ?? 0) + 1, reason: 'Last Stand' });
   scene(c, { type: 'stand.taken', creatureId: t.id });
@@ -3049,6 +3082,32 @@ function afterHurting(c: Ctx, src: Creature, parts: DamageRecord[], total: numbe
   const hunger = src.traits?.fireHunger;
   if (hunger && parts.some((p) => p.type === 'fire' && p.applied > 0) && isAlive(src) && !src.death.dead && hunger.amount > src.tempHp)
     live(c, src.id, { type: 'tempHp.gained', targetId: src.id, before: src.tempHp, after: hunger.amount, source: hunger.source });
+  /* Green After Fire (Circle of Ash): once a turn, fire it deals mends the most hurt of its side within 30 ft. */
+  const green = src.traits?.circle?.green ? src.traits.circle : null;
+  if (green && parts.some((p) => p.type === 'fire' && p.applied > 0) && isAlive(src) && !src.death.dead && !(src.turn.usedOnce ?? []).includes('green')) {
+    const b = board(c);
+    const hurt = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter(
+        (x): x is Creature =>
+          !!x &&
+          !x.ethereal &&
+          !x.summon &&
+          x.side === src.side &&
+          !isHostile(src, x) &&
+          isAlive(x) &&
+          !x.death.dead &&
+          x.hp < x.maxHp &&
+          x.creatureType !== 'undead' &&
+          x.creatureType !== 'construct' &&
+          withinFt(src, x, 30),
+      )
+      .sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+    if (hurt) {
+      scene(c, { type: 'green.grown', creatureId: src.id, targetId: hurt.id });
+      heal(c, view(c, hurt.id), Math.max(1, green.wis));
+    }
+  }
 }
 
 /** A drawing touch (Vampiric Touch): the caster regains half the hit points the target lost, temporary ones included. */
@@ -3057,6 +3116,14 @@ function drain(c: Ctx, casterId: string, before: Creature) {
   const lost = before.hp + before.tempHp - (after ? after.hp + after.tempHp : 0);
   const me = view(c, casterId);
   if (lost >= 2 && isAlive(me) && !me.death.dead) heal(c, me, Math.floor(lost / 2));
+}
+
+/** Spends one of a druid's Wild Shape uses on a circle feature; refused when none is left. */
+function wildShapeUse(c: Ctx, who: Creature, reason: string) {
+  const ws = who.traits?.wildShape ?? fail('invalid', `${who.name} has no Wild Shape`);
+  const spent = who.usesSpent?.['wild-shape'] ?? 0;
+  if (spent >= ws.uses) fail('invalid', `${who.name} has no Wild Shape left until a rest`);
+  live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'wild-shape', used: spent + 1, reason });
 }
 
 /** Divine Smite, readied for this hit: a melee weapon hit, with a slot of its level still left. 2d8, 1d8 a level above 1st, at most 5d8; 1d8 more on undead and fiends. */
@@ -6416,7 +6483,10 @@ const HANDLERS: Handlers = {
     if (who.hp === 0 || isIncapacitated(who) || who.lethargic) fail('incapacitated', `${who.name} cannot act`);
     /* A spell's weapon: the bonus action; a companion: what its class says (moving alone is free). */
     const strikes = i.targetId !== undefined;
-    const cost = !inFight ? 'none' : link.pet ? (strikes ? (link.cost ?? 'none') : 'none') : 'bonus';
+    /* A Hive druid's swarms: one bonus action commands them all, each once a turn. */
+    const once = who.turn.usedOnce ?? [];
+    if (w.swarm && inFight && once.includes(`hive:${w.id}`)) fail('invalid', `${w.name} has acted this turn`);
+    const cost = !inFight ? 'none' : link.pet ? (strikes ? (link.cost ?? 'none') : 'none') : w.swarm && once.includes('hive') ? 'none' : 'bonus';
     if (cost === 'bonus' && who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
     if (cost === 'action' && who.turn.actionUsed) fail('no_action', `${who.name} has already used their action`);
     if (i.point === undefined && i.targetId === undefined) fail('invalid', `move ${w.name}, strike with it, or both`);
@@ -6425,14 +6495,23 @@ const HANDLERS: Handlers = {
       if (!isCell(i.point) || !onMap(c, i.point)) fail('invalid', 'that point is off the map');
       if (Math.hypot(i.point.x - w.pos.x, i.point.y - w.pos.y) > link.moveFt + 1e-9) fail('out_of_range', `${w.name} moves at most ${link.moveFt} ft`);
       if (!fits(board(c).map, i.point, w.sizeFt)) fail('blocked', 'that space is not open floor');
-      if (occupantsAt(board(c), i.point, w.sizeFt, w.id).length) fail('occupied', 'that space is taken');
+      if (!w.swarm && occupantsAt(board(c), i.point, w.sizeFt, w.id).length) fail('occupied', 'that space is taken');
       to = { x: i.point.x, y: i.point.y };
     }
     const attack =
       i.targetId !== undefined
         ? ((i.attackId !== undefined ? w.attacks.find((x) => x.id === i.attackId) : w.attacks[0]) ?? fail('invalid', `${w.name} cannot strike`))
         : null;
-    if (i.targetId !== undefined && attack) {
+    /* Royal Jelly: a swarm sent to a friend feeds it instead of stinging. */
+    const feeds = !!w.swarm && i.targetId !== undefined && !isHostile(who, view(c, i.targetId));
+    if (feeds) {
+      const t = view(c, i.targetId!);
+      if (!who.traits?.circle?.jelly) fail('invalid', `${w.name} stings only enemies`);
+      if (t.id === w.id || t.summon) fail('invalid', `${w.name} cannot feed that`);
+      if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
+      if (!withinFt({ pos: to, sizeFt: w.sizeFt }, t, 5)) fail('out_of_range', `${t.name} is not within 5 ft of ${w.name}`);
+    }
+    if (i.targetId !== undefined && attack && !feeds) {
       const t = view(c, i.targetId);
       if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
       if (t.id === w.id || t.id === who.id) fail('invalid', `${w.name} cannot strike that`);
@@ -6441,7 +6520,14 @@ const HANDLERS: Handlers = {
       if (charmedBy(who).includes(t.id)) fail('charmed', `${who.name} is charmed by ${t.name} and cannot attack them`);
     }
     scene(c, { type: 'summon.acted', summonId: w.id, casterId: who.id, cost, from: { ...w.pos }, to });
-    if (i.targetId !== undefined && attack) resolveAttack(c, w.id, i.targetId, attack, false, link.pet ? undefined : spellOfSummon(c, link));
+    if (w.swarm && inFight) scene(c, { type: 'swarm.commanded', creatureId: who.id, swarmId: w.id });
+    if (feeds) {
+      const r = rollDice('1d8', c.rng);
+      const bonus = who.traits!.circle!.wis;
+      heal(c, view(c, i.targetId!), Math.max(0, r.total + bonus), { dice: '1d8', rolls: keptRolls(r), bonus });
+      return;
+    }
+    if (i.targetId !== undefined && attack) resolveAttack(c, w.id, i.targetId, attack, false, link.pet || w.swarm ? undefined : spellOfSummon(c, link));
   },
 
   'zone.clear'(c, i) {
@@ -8175,6 +8261,162 @@ const HANDLERS: Handlers = {
     const here = { ...who.pos };
     scene(c, { type: 'teleported', creatureId: who.id, from: here, to: { ...other.pos } });
     scene(c, { type: 'teleported', creatureId: other.id, from: { ...other.pos }, to: here });
+  },
+
+  /* Stonefall (Circle of Stone): an action and a Wild Shape use; every enemy within 10 ft makes a Strength save: 2d8 bludgeoning and prone, or half and stays up. */
+  stonefall(c, i) {
+    const who = paladinActs(c, i.creatureId);
+    const ci = who.traits?.circle;
+    if (!ci?.stonefall) fail('invalid', `${who.name} cannot bring the stone down`);
+    if (who.form) fail('invalid', `${who.name} must be in their own shape`);
+    wildShapeUse(c, who, 'Stonefall');
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    scene(c, { type: 'stone.fell', creatureId: who.id, cost: inFight ? 'action' : 'none' });
+    const b = board(c);
+    const caught = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== who.id && !x.ethereal && isHostile(who, x) && isAlive(x) && !x.death.dead && withinFt(who, x, 10));
+    if (!caught.length) return;
+    const r = rollDice('2d8', c.rng);
+    const damage: RolledDamage[] = [{ type: 'bludgeoning', dice: '2d8', rolls: keptRolls(r), bonus: 0, raw: r.total }];
+    for (const x of caught) requestSave(c, x, 'str', ci!.dc, 'Stonefall', who.id, { op: 'spell', damage, half: true, effect: null, prone: true });
+  },
+
+  /* Aspect of the Wild (Circle of the Wild Heart): a bonus action and a Wild Shape use; the aspects held for a minute. Primal Roar: enemies within 15 ft save or are frightened. */
+  aspect(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    const ci = who.traits?.circle;
+    const most = ci?.aspects ?? fail('invalid', `${who.name} has no Aspect of the Wild`);
+    if (who.form) fail('invalid', `${who.name} must be in their own shape`);
+    const picked = [...new Set(Array.isArray(i.aspects) ? i.aspects : [])];
+    if (!picked.length || picked.some((a) => !(a in ASPECT_NAMES))) fail('invalid', 'pick an aspect: talons, hide or legs');
+    if (picked.length > most) fail('invalid', most === 1 ? 'one aspect at a time' : `at most ${most} aspects at once`);
+    wildShapeUse(c, who, 'Aspect of the Wild');
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    for (const fx of who.effects.filter((x) => x.spellId === 'aspect-of-the-wild')) loseEffect(c, who.id, fx.id, 'a new aspect', true);
+    scene(c, { type: 'aspect.taken', creatureId: who.id, aspects: picked, cost: inFight ? 'bonus' : 'none' });
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-aspect`,
+      spellId: 'aspect-of-the-wild',
+      name: `Aspect of the Wild (${picked.map((a) => ASPECT_NAMES[a]).join(', ')})`,
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: {
+        ...(picked.includes('talons') ? { talons: { toHit: ci!.hit, bonus: ci!.wis } } : {}),
+        ...(picked.includes('hide') ? { acBonus: 2 } : {}),
+        ...(picked.includes('legs') ? { speedBonus: 15 } : {}),
+      },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 60,
+      tickOn: null,
+      untilTurnEnd: null,
+    });
+    if (!ci!.roar) return;
+    const b = board(c);
+    for (const id of c.w.scene.tokenOrder) {
+      const x = b.creatures[id];
+      if (!x || x.id === who.id || x.ethereal || !isHostile(who, x) || !isAlive(x) || x.death.dead || !withinFt(who, x, 15)) continue;
+      const fight = !!c.w.scene.combat && x.inCombat;
+      const effect: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-roar-${x.id}`,
+        spellId: 'primal-roar',
+        name: 'Primal Roar',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: ['frightened'],
+        mods: {},
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: fight ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: fight ? turnMark(c) : null,
+        ...(fight ? { untilTurnEndOf: who.id } : {}),
+      };
+      requestSave(c, x, 'wis', ci!.dc, 'Primal Roar', who.id, { op: 'spell', damage: [], half: false, effect });
+    }
+  },
+
+  /* Call the Swarm (Circle of the Hive): a bonus action and a Wild Shape use; a swarm of bees at each point within 30 ft, for a minute. */
+  'swarm.call'(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    const ci = who.traits?.circle;
+    const n = ci?.swarms ?? fail('invalid', `${who.name} cannot call a swarm`);
+    if (who.form) fail('invalid', `${who.name} must be in their own shape`);
+    if (!Array.isArray(i.points) || i.points.length !== n) fail('invalid', n === 1 ? 'place the swarm' : `place ${n} swarms`);
+    for (const p of i.points) {
+      if (!isCell(p) || !onMap(c, p)) fail('invalid', 'that point is off the map');
+      if (!withinFt(who, { pos: p, sizeFt: 5 }, 30)) fail('out_of_range', 'a swarm appears within 30 ft');
+      if (!fits(board(c).map, p, 5)) fail('blocked', 'that space is not open floor');
+    }
+    wildShapeUse(c, who, 'Call the Swarm');
+    /* The old swarms go home. */
+    for (const fx of who.effects.filter((x) => x.spellId === 'call-the-swarm')) loseEffect(c, who.id, fx.id, 'a new swarm', true);
+    const ids: string[] = [];
+    i.points.forEach((p, k) => {
+      let id = `m${c.w.scene.version + 1}s${k}`;
+      while (c.w.scene.tokens[id] || c.w.characters[id] || ids.includes(id)) id += 'x';
+      ids.push(id);
+    });
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    scene(c, { type: 'swarm.called', creatureId: who.id, swarms: ids, cost: inFight ? 'bonus' : 'none' });
+    const hp = 5 * ci!.level;
+    const sting = { dice: ci!.level >= 10 ? '2d8' : '1d8', bonus: ci!.wis, type: 'piercing' as const };
+    i.points.forEach((p, k) => {
+      const id = ids[k]!;
+      const fx: CreatureEffect = {
+        id: `${c.w.scene.id}/${id}-swarm`,
+        spellId: 'call-the-swarm',
+        name: 'Call the Swarm',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { summon: id },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: c.w.scene.clock + 60,
+        tickOn: null,
+        untilTurnEnd: null,
+      };
+      const monster: Monster = {
+        id,
+        sourceRef: null,
+        name: uniqueName(c, 'Bee Swarm'),
+        creatureType: 'beast',
+        sizeFt: 5,
+        ac: 12,
+        maxHp: hp,
+        speedFt: 0,
+        abilities: { str: 3, dex: 14, con: 10, int: 1, wis: 10, cha: 2 },
+        profBonus: who.profBonus,
+        saveProfs: [],
+        initiativeBonus: 0,
+        attacksPerAction: 1,
+        attacks: [{ id: 'sting', name: 'Sting', kind: 'melee', toHit: ci!.hit, reachFt: 5, damage: [sting] }],
+        resist: [],
+        immune: [],
+        vulnerable: [],
+        conditionImmune: [...CONDITIONS],
+        spellcasting: null,
+        controller: who.controller,
+        hp,
+        tempHp: 0,
+        conditions: [],
+        death: freshDeath(),
+        slotsUsed: freshSlots(),
+        effects: [],
+        concentration: null,
+        swarm: true,
+        summon: { casterId: who.id, effectId: fx.id, moveFt: 30 },
+      };
+      scene(c, {
+        type: 'token.placed',
+        token: { id, kind: 'monster', pos: { x: p.x, y: p.y }, side: who.side, hidden: false, art: 'builtin/swarm.svg' },
+        monster,
+      });
+      gainEffect(c, who.id, fx);
+    });
   },
 
   /* Storm Surge (Tide Domain): an action, once a short rest; every creature within 10 ft makes a Strength save: 3d6 bludgeoning and thrown 10 ft back, or half and stays. */

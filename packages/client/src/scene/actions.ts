@@ -43,8 +43,8 @@ export type Action =
   | { kind: 'summon'; summonId: string }
   /** Waymarks (a Fletchwarden): two of its waymarks clicked one after the other (`from`: the first), linked as a tripwire or a tether. */
   | { kind: 'link'; name: string; as: 'tripwire' | 'tether'; from: Cell | null }
-  /** Song of the Dryad: where each dryad appears (`count` of them), clicked one after another. */
-  | { kind: 'dryad'; points: Cell[]; count: number }
+  /** Song of the Dryad (or Call the Swarm, with `swarm`): where each dryad or swarm appears (`count` of them), clicked one after another. */
+  | { kind: 'dryad'; points: Cell[]; count: number; swarm?: boolean }
   /**
    * A creature to click: a mark moved (Hunter's Mark), a touch made again (Vampiric Touch), an inspiration die given; or, with `send`, that
    * intent with the creature as its targetId (a partner for Pas de Deux).

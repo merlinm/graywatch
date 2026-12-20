@@ -899,6 +899,12 @@ const HOUSE_RULES: HelpGuide = {
             turn.
           </li>
           <li>
+            <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the start menu;{' '}
+            <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the start menu, then the aspect (or pair); Hawk&apos;s Talons adds a
+            talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in the start
+            menu: click an enemy to sting it, a friend to feed it (Royal Jelly), or a place to move it. Swarms share spaces and are hard going for your enemies.
+          </li>
+          <li>
             <b>The Hearth Domain</b> (cleric). <i>Hearthfire</i> is in the start menu: every enemy within 15 ft makes the Dexterity save. <i>Banked Coals</i> is
             an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth&apos;s Welcome</i> and <i>Shared Flame</i>{' '}
             work by themselves.

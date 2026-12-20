@@ -4,6 +4,7 @@
  * that each new one shows in both.
  */
 import {
+  ASPECT_NAMES,
   charmedBy,
   FAMILIAR,
   isAlive,
@@ -19,6 +20,7 @@ import {
   wildShapeBeasts,
   weaveCharge,
   withinFt,
+  type Aspect,
   type Creature,
   type SheetCompanion,
   type Shot,
@@ -236,6 +238,54 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
           intent: { type: 'wild.shape', creatureId: c.id, monsterId: m.id },
         })),
     });
+  }
+  /* The druid circles: Stonefall (Stone), Aspect of the Wild (Wild Heart) and Call the Swarm (Hive), each a Wild Shape use. */
+  const circle = c.traits?.circle;
+  if (circle && ws) {
+    const left = ws.uses - (c.usesSpent?.['wild-shape'] ?? 0);
+    const noUse = c.form ? 'in your own shape only' : left < 1 ? 'no Wild Shape left until a rest' : null;
+    if (circle.stonefall)
+      out.push({
+        key: 'stonefall',
+        name: 'Stonefall',
+        cost: 'action',
+        title: `A Wild Shape use (${left} left): every enemy within 10 ft makes a DC ${circle.dc} Strength save or takes 2d8 bludgeoning and falls prone (half and stays up on a success)`,
+        why: action ?? noUse,
+        intent: { type: 'stonefall', creatureId: c.id },
+      });
+    if (circle.aspects) {
+      const sets: Aspect[][] =
+        circle.aspects >= 2
+          ? [
+              ['talons', 'hide'],
+              ['talons', 'legs'],
+              ['hide', 'legs'],
+            ]
+          : [['talons'], ['hide'], ['legs']];
+      const what: Record<Aspect, string> = { talons: `a claw attack, +${circle.hit} to hit, 1d8+${circle.wis} slashing`, hide: '+2 AC', legs: '+15 ft speed' };
+      out.push({
+        key: 'aspect',
+        name: 'Aspect of the Wild',
+        cost: 'bonus',
+        title: `A Wild Shape use (${left} left): ${circle.aspects >= 2 ? "two beasts' gifts" : "a beast's gift"} for a minute${circle.roar ? `; Primal Roar: enemies within 15 ft make a DC ${circle.dc} Wisdom save or are frightened until the end of your next turn` : ''}`,
+        why: bonus ?? noUse,
+        choices: sets.map((set) => ({
+          key: set.join('-'),
+          name: set.map((a) => ASPECT_NAMES[a]).join(' + '),
+          title: set.map((a) => `${ASPECT_NAMES[a]}: ${what[a]}`).join('; '),
+          intent: { type: 'aspect', creatureId: c.id, aspects: set },
+        })),
+      });
+    }
+    if (circle.swarms)
+      out.push({
+        key: 'swarm-call',
+        name: 'Call the Swarm',
+        cost: 'bonus',
+        title: `A Wild Shape use (${left} left): ${circle.swarms === 1 ? 'a bee swarm comes' : `${circle.swarms} bee swarms come`} within 30 ft for a minute, ending any you called before. Click where.`,
+        why: (inCombat ? bonus : null) ?? noUse,
+        pick: { kind: 'dryad', points: [], count: circle.swarms, swarm: true },
+      });
   }
   /* The cleric's call: percentile dice, answered at or under the cleric's level (the GM says how). */
   if (c.traits?.divineIntervention) {
@@ -968,16 +1018,30 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
   out.push(...petActs(c, o, action, bonus));
   /* A spell's weapon, or a companion acting in its owner's turn (creatures with turns of their own act on them). */
   for (const fx of c.effects.filter((x) => x.mods.summon && x.spellId !== 'song-of-the-dryad' && !o.creatures?.[x.mods.summon]?.bond)) {
-    const link = o.creatures?.[fx.mods.summon!]?.summon;
-    const cost = link?.pet ? (link.cost ?? 'none') : 'bonus';
+    const it = o.creatures?.[fx.mods.summon!];
+    const link = it?.summon;
+    /* A bee swarm: once the hive has answered this turn, the next swarm's command is free; each acts once a turn. */
+    const used = t.usedOnce ?? [];
+    const cost = link?.pet ? (link.cost ?? 'none') : it?.swarm && used.includes('hive') ? 'none' : 'bonus';
     out.push({
       key: `summon-${fx.id}`,
       name: `Use ${fx.name}`,
       cost: cost === 'none' ? 'free' : cost,
-      title: link?.pet
-        ? `Click a creature to strike it${cost === 'none' ? '' : ` (your ${cost === 'bonus' ? 'bonus action' : 'action'})`}, or a place to move it (up to ${link.moveFt} ft)`
-        : 'Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it',
-      why: inCombat ? (cost === 'bonus' ? bonus : cost === 'action' ? action : offTurn) : null,
+      title: it?.swarm
+        ? `Click an enemy to sting it, ${c.traits?.circle?.jelly ? 'a friend to feed it (Royal Jelly), ' : ''}or a place to move it (up to ${link?.moveFt ?? 30} ft)`
+        : link?.pet
+          ? `Click a creature to strike it${cost === 'none' ? '' : ` (your ${cost === 'bonus' ? 'bonus action' : 'action'})`}, or a place to move it (up to ${link.moveFt} ft)`
+          : 'Click a creature to strike it (the weapon flies up to 20 ft to reach it), or a place to move it',
+      why:
+        it?.swarm && inCombat && used.includes(`hive:${it.id}`)
+          ? 'it has acted this turn'
+          : inCombat
+            ? cost === 'bonus'
+              ? bonus
+              : cost === 'action'
+                ? action
+                : offTurn
+            : null,
       pick: { kind: 'summon', summonId: fx.mods.summon! },
     });
   }

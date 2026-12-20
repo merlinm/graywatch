@@ -213,6 +213,8 @@ export interface FeatureData {
   hearth?: 'welcome' | 'fire' | 'guard';
   /** Crossroads Domain: CreatureTraits.crossroads (Wrong Turn, Crossing). */
   crossroads?: 'turn' | 'crossing';
+  /** Druid circles: CreatureTraits.circle (Ash, Stone, Wild Heart, Hive). */
+  circle?: 'green' | 'phoenix' | 'stonefall' | 'unmoved' | 'aspect' | 'twin' | 'roar' | 'swarm' | 'jelly' | 'hive';
   /** Executioner: CreatureTraits.executioner (Grim Tally with Heavy Hand, Cleave, Finishing Blow, Reap). */
   grimTally?: boolean;
   cleave?: boolean;
@@ -2423,6 +2425,15 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       const way = (traits.crossroads ??= { dc: 8 + prof + mods.wis });
       if (f.data.crossroads === 'turn') way.turn = levelFor(f.id) >= 8 ? '3d8' : '2d8';
       if (f.data.crossroads === 'crossing') way.crossing = true;
+    }
+    if (f.data?.circle) {
+      const ci = (traits.circle ??= { dc: 8 + prof + mods.wis, hit: prof + mods.wis, wis: mods.wis, level: levelFor(f.id) });
+      const k = f.data.circle;
+      if (k === 'green' || k === 'phoenix' || k === 'stonefall' || k === 'unmoved' || k === 'roar' || k === 'jelly') ci[k] = true;
+      if (k === 'aspect') ci.aspects = Math.max(ci.aspects ?? 0, 1);
+      if (k === 'twin') ci.aspects = 2;
+      if (k === 'swarm') ci.swarms = Math.max(ci.swarms ?? 0, 1);
+      if (k === 'hive') ci.swarms = 2;
     }
     if (f.data?.earthshaker) traits.earthshaker = { uses: Math.max(1, mods.con), dc: 8 + prof + mods.str };
     if (f.data?.grimTally || f.data?.cleave || f.data?.finishingBlow || f.data?.reap) {

@@ -1441,7 +1441,7 @@ export function ScenePage({
     castSpell && actor && rangeOf(castSpell) > 0
       ? { at: actor.pos, ft: rangeOf(castSpell) + actor.sizeFt / 2 }
       : action?.kind === 'dryad' && actor
-        ? { at: actor.pos, ft: 60 + actor.sizeFt / 2 }
+        ? { at: actor.pos, ft: (action.swarm ? 30 : 60) + actor.sizeFt / 2 }
         : action?.kind === 'pet' && actor
           ? { at: actor.pos, ft: 30 + actor.sizeFt / 2 }
           : action?.kind === 'spot' && actor
@@ -1743,7 +1743,8 @@ export function ScenePage({
       /* One click a dryad; the last sends them all. */
       const points = [...action.points, snap(p, 5)];
       if (points.length < action.count) return setAction({ ...action, points });
-      if (await submit({ type: 'dryad.summon', creatureId: actor.id, points })) setAction(null);
+      if (await submit(action.swarm ? { type: 'swarm.call', creatureId: actor.id, points } : { type: 'dryad.summon', creatureId: actor.id, points }))
+        setAction(null);
       else setAction({ ...action, points: [] });
     } else if (action.kind === 'cast' && castSpell && (aimsAtPoint(castSpell.target) || aimsToward(castSpell.target))) {
       /* Put it there (or turn it that way); the Cast button casts it. */
@@ -2387,6 +2388,8 @@ export function ScenePage({
       /* Picked on the sheet, the attack is settled on the map (a click or right click on the foe), with no list to choose from. */
       return null;
     }
+    if (action.kind === 'dryad' && action.swarm)
+      return `Call the Swarm: click where ${action.count === 1 ? 'the swarm comes' : action.points.length ? 'the second swarm comes' : 'the first swarm comes'} (within 30 ft).`;
     if (action.kind === 'dryad')
       return `Song of the Dryad: click where ${action.count === 1 ? 'the dryad appears' : action.points.length ? 'the second dryad appears' : 'the first dryad appears'} (within 60 ft).`;
     if (action.kind === 'pet') return `${action.name}: click where it comes (within 30 ft).`;

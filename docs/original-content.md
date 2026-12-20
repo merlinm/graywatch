@@ -118,10 +118,10 @@ _Druids of the burn and the green after it: fire that clears, ash that feeds the
 - **Level 2.** **Ashbark** (auto): Your skin hardens like charred bark: without armor, AC 11 + Dexterity + Wisdom. You resist fire and always have Burning Hands prepared. Spells always ready: Burning Hands. Also: resist fire.
 - **Level 3.** Spells always ready: Cinder Bloom, Flaming Sphere.
 - **Level 5.** Spells always ready: Fireball, Plant Growth.
-- **Level 6.** **Green After Fire** (*with the GM*): When a spell of yours deals fire damage, one creature you can see regains hit points equal to your Wisdom modifier.
+- **Level 6.** **Green After Fire** (auto): Once on each of your turns, when you deal fire damage, the most hurt of you and your allies within 30 ft regains hit points equal to your Wisdom modifier (at least 1).
 - **Level 7.** Spells always ready: Wall of Fire, Fire Shield.
 - **Level 9.** Spells always ready: Flame Strike, Mass Cure Wounds.
-- **Level 10.** **Phoenix Seed** (*with the GM*): Once per long rest, when you drop to 0 hit points you burst into flame and rise with half your hit points instead.
+- **Level 10.** **Phoenix Seed** (auto): Once per long rest, when you drop to 0 hit points without being killed outright, you burst into flame and rise with half your hit points instead, and every enemy within 10 ft of you takes 2d8 fire damage.
 
 ### Circle of Stone
 
@@ -130,22 +130,34 @@ _Druids of the mountain's heart, patient as granite and as hard to move._
 - **Level 2.** **Granite Heart** (auto): Your hit point maximum rises by 1 per level, you can wear heavy armor (of stone and bone, never metal), and you always have Stone Fist prepared. Spells always ready: Stone Fist. Also: armor: heavy; +1 hp per level.
 - **Level 3.** Spells always ready: Barkskin, Spike Growth.
 - **Level 5.** Spells always ready: Tremor Ring, Meld into Stone.
-- **Level 6.** **Weathered** (auto): You resist bludgeoning damage. Also: resist bludgeoning.
+- **Level 6.** **Stonefall** (auto): As an action, spend a use of Wild Shape: the ground heaves around you, and every enemy within 10 ft makes a Strength save against your spell save DC, taking 2d8 bludgeoning damage and falling prone on a failure, or half the damage on a success.
 - **Level 7.** Spells always ready: Stoneskin, Stone Shape.
 - **Level 9.** Spells always ready: Wall of Stone, Passwall.
-- **Level 10.** **Mountain's Patience** (auto): Add your Wisdom modifier to initiative; you are never caught off balance.
+- **Level 10.** **Unmoved** (auto): You resist bludgeoning damage, and nothing but your own will can push you, pull you or knock you prone. Also: resist bludgeoning.
 
 ### Circle of the Hive
 
 _Druids who keep the great meadow-hives and speak the dance-language of bees._
 
-- **Level 2.** **Honeyed Words** (auto): You always have Healing Word and Swarm Sting prepared; your healing tastes faintly of clover. **Hive Mind** (auto): Add your Wisdom modifier to initiative: the swarm warns you. Spells always ready: Healing Word, Swarm Sting.
+- **Level 2.** **Call the Swarm** (auto): As a bonus action, spend a use of Wild Shape to call a swarm of bees to a point within 30 ft for 1 minute. The swarm has AC 12 and hit points equal to five times your druid level; it shares spaces with other creatures, and its space is difficult terrain for your enemies. It takes no turn of its own: as a bonus action on your turn, you move it up to 30 ft and it stings a creature within 5 ft of it (a melee spell attack, 1d8 + your Wisdom modifier piercing damage; 2d8 from 10th level). You also always have Healing Word and Swarm Sting prepared. Spells always ready: Healing Word, Swarm Sting.
 - **Level 3.** Spells always ready: Aid, Enhance Ability.
 - **Level 5.** Spells always ready: Mass Healing Word, Stinking Cloud.
-- **Level 6.** **Royal Jelly** (auto): You resist poison damage. Also: resist poison.
+- **Level 6.** **Royal Jelly** (auto): You resist poison damage. When you command your swarm, you can send it to an ally (or yourself) instead of an enemy: it feeds them, and they regain 1d8 + your Wisdom modifier hit points. Also: resist poison.
 - **Level 7.** Spells always ready: Giant Insect, Freedom of Movement.
 - **Level 9.** Spells always ready: Insect Plague, Mass Cure Wounds.
-- **Level 10.** **Stinging Guard** (auto): A guard of bees circles you: +2 AC.
+- **Level 10.** **The Hive Answers** (auto): Call the Swarm calls two swarms. One bonus action commands both, each moving and acting once.
+
+### Circle of the Wild Heart
+
+_Druids who keep the beast close under the skin, borrowing a hawk's grip, a bear's hide or a hare's speed without leaving their own shape._
+
+- **Level 2.** **Aspect of the Wild** (auto): As a bonus action, spend a use of Wild Shape to take on one aspect of a beast for 1 minute, staying yourself and able to cast spells: Hawk's Talons (a talon attack at your spell attack bonus, 1d8 + your Wisdom modifier slashing damage), Bear's Hide (+2 AC) or Hare's Legs (+15 ft walking speed). Taking a new aspect ends the old.
+- **Level 3.** Spells always ready: Enhance Ability, Animal Messenger.
+- **Level 5.** Spells always ready: Conjure Animals, Haste.
+- **Level 6.** **Twin Aspects** (auto): Aspect of the Wild gives you two different aspects at once.
+- **Level 7.** Spells always ready: Polymorph, Dominate Beast.
+- **Level 9.** Spells always ready: Awaken, Commune with Nature.
+- **Level 10.** **Primal Roar** (auto): When you take on your aspects, every enemy within 15 ft makes a Wisdom save against your spell save DC or is frightened of you until the end of your next turn.
 
 ## Fighter
 

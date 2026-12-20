@@ -795,8 +795,9 @@
               {
                 "id": "green-after-fire",
                 "name": "Green After Fire",
-                "summary": "When a spell of yours deals fire damage, one creature you can see regains hit points equal to your Wisdom modifier.",
-                "automated": false
+                "summary": "Once on each of your turns, when you deal fire damage, the most hurt of you and your allies within 30 ft regains hit points equal to your Wisdom modifier (at least 1).",
+                "automated": true,
+                "data": { "circle": "green" }
               }
             ]
           }
@@ -817,12 +818,13 @@
               {
                 "id": "phoenix-seed",
                 "name": "Phoenix Seed",
-                "summary": "Once per long rest, when you drop to 0 hit points you burst into flame and rise with half your hit points instead.",
-                "automated": false,
+                "summary": "Once per long rest, when you drop to 0 hit points without being killed outright, you burst into flame and rise with half your hit points instead, and every enemy within 10 ft of you takes 2d8 fire damage.",
+                "automated": true,
                 "uses": {
                   "max": 1,
                   "per": "long"
-                }
+                },
+                "data": { "circle": "phoenix" }
               }
             ]
           }
@@ -861,13 +863,13 @@
         },
         "6": {
           "grants": {
-            "resist": ["bludgeoning"],
             "features": [
               {
-                "id": "weathered",
-                "name": "Weathered",
-                "summary": "You resist bludgeoning damage.",
-                "automated": true
+                "id": "stonefall",
+                "name": "Stonefall",
+                "summary": "As an action, spend a use of Wild Shape: the ground heaves around you, and every enemy within 10 ft makes a Strength save against your spell save DC, taking 2d8 bludgeoning damage and falling prone on a failure, or half the damage on a success.",
+                "automated": true,
+                "data": { "circle": "stonefall" }
               }
             ]
           }
@@ -884,15 +886,14 @@
         },
         "10": {
           "grants": {
+            "resist": ["bludgeoning"],
             "features": [
               {
-                "id": "mountains-patience",
-                "name": "Mountain's Patience",
-                "summary": "Add your Wisdom modifier to initiative; you are never caught off balance.",
+                "id": "unmoved",
+                "name": "Unmoved",
+                "summary": "You resist bludgeoning damage, and nothing but your own will can push you, pull you or knock you prone.",
                 "automated": true,
-                "data": {
-                  "initiative": "wis"
-                }
+                "data": { "circle": "unmoved" }
               }
             ]
           }
@@ -909,19 +910,11 @@
             "spells": ["srd51:spell:healing-word", "original:spell:swarm-sting"],
             "features": [
               {
-                "id": "honeyed-words",
-                "name": "Honeyed Words",
-                "summary": "You always have Healing Word and Swarm Sting prepared; your healing tastes faintly of clover.",
-                "automated": true
-              },
-              {
-                "id": "hive-mind",
-                "name": "Hive Mind",
-                "summary": "Add your Wisdom modifier to initiative: the swarm warns you.",
+                "id": "call-the-swarm",
+                "name": "Call the Swarm",
+                "summary": "As a bonus action, spend a use of Wild Shape to call a swarm of bees to a point within 30 ft for 1 minute. The swarm has AC 12 and hit points equal to five times your druid level; it shares spaces with other creatures, and its space is difficult terrain for your enemies. It takes no turn of its own: as a bonus action on your turn, you move it up to 30 ft and it stings a creature within 5 ft of it (a melee spell attack, 1d8 + your Wisdom modifier piercing damage; 2d8 from 10th level). You also always have Healing Word and Swarm Sting prepared.",
                 "automated": true,
-                "data": {
-                  "initiative": "wis"
-                }
+                "data": { "circle": "swarm" }
               }
             ]
           }
@@ -943,8 +936,9 @@
               {
                 "id": "royal-jelly",
                 "name": "Royal Jelly",
-                "summary": "You resist poison damage.",
-                "automated": true
+                "summary": "You resist poison damage. When you command your swarm, you can send it to an ally (or yourself) instead of an enemy: it feeds them, and they regain 1d8 + your Wisdom modifier hit points.",
+                "automated": true,
+                "data": { "circle": "jelly" }
               }
             ]
           }
@@ -963,15 +957,77 @@
           "grants": {
             "features": [
               {
-                "id": "stinging-guard",
-                "name": "Stinging Guard",
-                "summary": "A guard of bees circles you: +2 AC.",
+                "id": "the-hive-answers",
+                "name": "The Hive Answers",
+                "summary": "Call the Swarm calls two swarms. One bonus action commands both, each moving and acting once.",
                 "automated": true,
-                "data": {
-                  "acBonus": {
-                    "value": 2
-                  }
-                }
+                "data": { "circle": "hive" }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "wild-heart",
+      "label": "Circle of the Wild Heart",
+      "summary": "Druids who keep the beast close under the skin, borrowing a hawk's grip, a bear's hide or a hare's speed without leaving their own shape.",
+      "levels": {
+        "2": {
+          "grants": {
+            "features": [
+              {
+                "id": "aspect-of-the-wild",
+                "name": "Aspect of the Wild",
+                "summary": "As a bonus action, spend a use of Wild Shape to take on one aspect of a beast for 1 minute, staying yourself and able to cast spells: Hawk's Talons (a talon attack at your spell attack bonus, 1d8 + your Wisdom modifier slashing damage), Bear's Hide (+2 AC) or Hare's Legs (+15 ft walking speed). Taking a new aspect ends the old.",
+                "automated": true,
+                "data": { "circle": "aspect" }
+              }
+            ]
+          }
+        },
+        "3": {
+          "grants": {
+            "spells": ["srd51:spell:enhance-ability", "srd51:spell:animal-messenger"]
+          }
+        },
+        "5": {
+          "grants": {
+            "spells": ["srd51:spell:conjure-animals", "srd51:spell:haste"]
+          }
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "twin-aspects",
+                "name": "Twin Aspects",
+                "summary": "Aspect of the Wild gives you two different aspects at once.",
+                "automated": true,
+                "data": { "circle": "twin" }
+              }
+            ]
+          }
+        },
+        "7": {
+          "grants": {
+            "spells": ["srd51:spell:polymorph", "srd51:spell:dominate-beast"]
+          }
+        },
+        "9": {
+          "grants": {
+            "spells": ["srd51:spell:awaken", "srd51:spell:commune-with-nature"]
+          }
+        },
+        "10": {
+          "grants": {
+            "features": [
+              {
+                "id": "primal-roar",
+                "name": "Primal Roar",
+                "summary": "When you take on your aspects, every enemy within 15 ft makes a Wisdom save against your spell save DC or is frightened of you until the end of your next turn.",
+                "automated": true,
+                "data": { "circle": "roar" }
               }
             ]
           }

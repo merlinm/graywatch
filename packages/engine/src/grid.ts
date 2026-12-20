@@ -472,7 +472,7 @@ export function meleeReach(c: Creature): number | null {
  */
 export function occupantsAt(board: Board, pos: Cell, d: number, selfId?: string, side?: Side): Creature[] {
   return Object.values(board.creatures)
-    .filter((o) => o.id !== selfId && !o.ethereal && isAlive(o) && o.side !== side && crowds({ pos, sizeFt: d }, o))
+    .filter((o) => o.id !== selfId && !o.ethereal && !o.swarm && isAlive(o) && o.side !== side && crowds({ pos, sizeFt: d }, o))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -591,6 +591,11 @@ export const onGround = (map: GridMap, at: Cell, radiusFt: number, p: Cell): boo
   (p.x - at.x) ** 2 + (p.y - at.y) ** 2 <= radiusFt ** 2 && groundCells(map, at, radiusFt).has(p.y * map.width + p.x);
 
 /** Overgrown ground (Plant Growth, Spike Growth) the point is on: what a foot there costs on top of itself. */
+/** The swarms hostile to a creature (Circle of the Hive), whose ground is difficult for it. */
+function swarmsAgainst(board: Board, c: Creature): Creature[] {
+  return Object.values(board.creatures).filter((o) => o.swarm && o.id !== c.id && isAlive(o) && isHostile(c, o));
+}
+
 export function growthAt(board: Board, p: Cell): number {
   let n = 0;
   for (const z of board.zones ?? []) if (z.kind === 'growth' && z.at && z.costFt && onGround(board.map, z.at, z.radiusFt, p)) n = Math.max(n, z.costFt);
@@ -723,6 +728,7 @@ export function pushTo(
     (!!c.traits?.illuminatedBulwark ||
       !!c.traits?.defender?.immovable ||
       !!c.sigils?.includes('quake') ||
+      !!c.traits?.circle?.unmoved ||
       (!!c.traits?.holdBreach && c.raging !== undefined)) &&
     c.hp > 0 &&
     !c.conditions.includes('unconscious');
@@ -740,7 +746,9 @@ export function pushTo(
     else if (wall) [stoppedBy, hard] = [wall.name, true];
     else if (straddles(board, p, c.sizeFt) || !heightStepOk(board, at, p)) stoppedBy = 'a drop';
     else {
-      const other = Object.values(board.creatures).find((o) => o.id !== c.id && !o.ethereal && isAlive(o) && crowds({ pos: p, sizeFt: c.sizeFt }, o));
+      const other = Object.values(board.creatures).find(
+        (o) => o.id !== c.id && !o.ethereal && !o.swarm && isAlive(o) && crowds({ pos: p, sizeFt: c.sizeFt }, o),
+      );
       if (other) [stoppedBy, into, hard] = [other.name, other.id, true];
     }
     if (stoppedBy) break;
@@ -823,6 +831,9 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
   /* In reach, and not across a ledge (no melee between levels but from a ramp). */
   const inReach = (p: Cell, o: Creature) => withinFt({ pos: p, sizeFt: c.sizeFt }, o, meleeReach(o)!) && meleeAcross(board, p, o.pos);
   const crawl = c.conditions.includes('prone') ? 1 : 0;
+  /* A hostile swarm's ground (Circle of the Hive) is difficult, as the map's own: the dearer counts, they do not add up. */
+  const swarms = swarmsAgainst(board, c);
+  const extra = (b: Board, p: Cell) => Math.max(extraAt(b, p), swarms.some((o) => crowds({ pos: p, sizeFt: c.sizeFt }, o)) ? 1 : 0);
   const provoked = new Set<string>();
   let firstLeave: LeavePoint | null = null;
   let from = c.pos;
@@ -850,7 +861,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
           throw new RuleError('blocked', `a ledge at ${p.x},${p.y} is in the way: heights change only by a ramp, entered at its ends, or a ladder`);
       }
       stuck &&= blocked !== null;
-      mults += 1 + extraAt(ground, p) + crawl;
+      mults += 1 + extra(ground, p) + crawl;
       const climb = ladderStep(ground, prev, p);
       flat += climb;
       const leaves = threats.filter((o) => inReach(prev, o) && !inReach(p, o)).map((o) => o.id);
@@ -858,7 +869,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
       if (leaves.length && !firstLeave) {
         const travelled = [...path.slice(0, w).map((q) => ({ x: q.x, y: q.y }))];
         if (k > 0) travelled.push({ x: prev.x, y: prev.y });
-        const partial = total + flat - climb + (segLen * (mults - (1 + extraAt(board, p) + crawl))) / pts.length;
+        const partial = total + flat - climb + (segLen * (mults - (1 + extra(board, p) + crawl))) / pts.length;
         firstLeave = {
           leaves,
           travelled,
@@ -1058,7 +1069,7 @@ function walking(board: Board, c: Creature, ground = climbs(board, c)) {
   /* Points where a hostile's base would be in the way (overlapping by more than CROWD_FT, as occupantsAt): marked once, around each hostile. */
   const foe = new Uint8Array(width * height);
   for (const o of Object.values(board.creatures)) {
-    if (o.id === c.id || o.ethereal || c.tumbling || !isAlive(o) || !isHostile(c, o)) continue;
+    if (o.id === c.id || o.ethereal || o.swarm || c.tumbling || !isAlive(o) || !isHostile(c, o)) continue;
     const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
     for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
       for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)
@@ -1071,6 +1082,14 @@ function walking(board: Board, c: Creature, ground = climbs(board, c)) {
     if (z.kind !== 'growth' || !z.at || !z.costFt) continue;
     if (slow === g.slow) slow = Uint8Array.from(g.slow);
     for (const i of groundCells(board.map, z.at, z.radiusFt)) slow[i] = Math.max(slow[i]!, z.costFt);
+  }
+  /* A hostile swarm's ground (Circle of the Hive): hard going. */
+  for (const o of swarmsAgainst(board, c)) {
+    if (slow === g.slow) slow = Uint8Array.from(g.slow);
+    const r = Math.ceil((c.sizeFt + o.sizeFt) / 2);
+    for (let y = Math.max(0, o.pos.y - r); y <= Math.min(height - 1, o.pos.y + r); y++)
+      for (let x = Math.max(0, o.pos.x - r); x <= Math.min(width - 1, o.pos.x + r); x++)
+        if (crowds({ pos: { x, y }, sizeFt: c.sizeFt }, o)) slow[y * width + x] = Math.max(slow[y * width + x]!, 1);
   }
   return { g, foe, slow, crawl };
 }
