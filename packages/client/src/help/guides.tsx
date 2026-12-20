@@ -1176,6 +1176,23 @@ const HOUSE_RULES: HelpGuide = {
       ),
     },
     {
+      id: 'darkvision',
+      title: 'No darkvision (an experiment)',
+      body: (
+        <>
+          <p>
+            Characters do not see in the dark, whatever their race or lineage: in the dark, everyone needs a light. Where a race or lineage would have given
+            darkvision, it gives <b>Dark-Adapted Eyes</b> instead: advantage on saving throws against being blinded. Sheets show it among the race&apos;s
+            traits, and the engine rolls those saves with advantage.
+          </p>
+          <p>
+            Only races and lineages change. Monsters keep their darkvision, and so do spells, class features and magic that grant it. In standard fifth edition,
+            many races see 60 ft (some 120 ft) in darkness as if it were dim light.
+          </p>
+        </>
+      ),
+    },
+    {
       id: 'weapons',
       title: 'Weapons and hands',
       body: (

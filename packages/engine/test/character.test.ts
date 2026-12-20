@@ -30,6 +30,7 @@ import {
   withGear,
 } from '../src';
 import { GM, sq, Table } from './helpers';
+import { saveContext } from '../src/rules';
 
 const dwarfFighter = (): CharacterBuild => ({
   race: 'srd51:race:dwarf',
@@ -97,10 +98,12 @@ describe('deriveSheet', () => {
     const archer = halfElfRogue();
     archer.equipped = { weapons: ['srd51:weapon:shortbow'] };
     expect(deriveSheet(archer).sheet.attacks.find((a) => a.name === 'Shortbow')!.conditional).toHaveLength(1);
-    expect(rogue.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'charmed' })]);
+    /* Half-elf: Fey Ancestry, and (house rule) dark-adapted eyes in place of darkvision. */
+    expect(rogue.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'charmed' }), expect.objectContaining({ vs: 'blinded' })]);
+    expect(rogue.darkvisionFt).toBe(0);
     expect(rogue.traits?.noMagicSleep).toBe(true);
     const dwarf = deriveSheet(dwarfFighter()).sheet;
-    expect(dwarf.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'poison' })]);
+    expect(dwarf.traits?.saveAdvantage).toEqual([expect.objectContaining({ vs: 'poison' }), expect.objectContaining({ vs: 'blinded' })]);
   });
 
   it("Graywatch's own backgrounds are well formed, and each finishes a character", () => {
@@ -1356,7 +1359,11 @@ describe("Graywatch's own subraces", () => {
     /* In armor the rime does nothing; without it, +1. */
     expect(deriveSheet(leather(as('tiefling', 'frostmantle-tiefling'))).sheet.ac.value).toBe(deriveSheet(leather(as('tiefling', null))).sheet.ac.value);
     expect(deriveSheet(bare(as('tiefling', 'frostmantle-tiefling'))).sheet.ac.value).toBe(deriveSheet(bare(as('tiefling', null))).sheet.ac.value + 1);
-    expect(deriveSheet(as('dwarf', 'deepdelver-dwarf')).sheet.darkvisionFt).toBe(120);
+    /* House rule: no darkvision from race or lineage; once dark-adapted eyes, however many grants spoke of it. */
+    const delver = deriveSheet(as('dwarf', 'deepdelver-dwarf')).sheet;
+    expect(delver.darkvisionFt).toBe(0);
+    expect(delver.features.filter((f) => f.id === 'dark-eyes')).toHaveLength(1);
+    expect(deriveSheet(as('human', null)).sheet.features.some((f) => f.id === 'dark-eyes')).toBe(false);
     expect(deriveSheet(as('dragonborn', 'hoardsworn-dragonborn')).sheet.initiative).toBe(deriveSheet(as('dragonborn', null)).sheet.initiative + 2);
   });
 });
@@ -1704,5 +1711,16 @@ describe('multiclassing', () => {
       [CLERIC, ['srd51:spell:guiding-bolt']],
       [WIZARD, ['srd51:spell:magic-missile', 'srd51:spell:shield']],
     ]);
+  });
+});
+
+describe('house rule: no racial darkvision', () => {
+  it('dark-adapted eyes give advantage on a save against being blinded, and only that', () => {
+    const dwarf = deriveSheet(dwarfFighter()).sheet;
+    const c = { traits: dwarf.traits, conditions: [], effects: [], abilities: dwarf.abilities, saveProfs: [], profBonus: 2 } as unknown as Parameters<
+      typeof saveContext
+    >[0];
+    expect(saveContext(c, 'con', ['blinded']).mode).toBe('advantage');
+    expect(saveContext(c, 'con', ['magic']).mode).not.toBe('advantage');
   });
 });

@@ -1421,6 +1421,7 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome, sourceId: string
   if (conditions.includes('poisoned')) out.add('poison');
   if (conditions.includes('charmed')) out.add('charmed');
   if (conditions.includes('frightened')) out.add('frightened');
+  if (conditions.includes('blinded')) out.add('blinded');
   if (then.op === 'concentration') out.add('concentration');
   if (then.op === 'spell' && then.careful) out.add('careful');
   if (then.op === 'spell' && then.heightened) out.add('heightened');

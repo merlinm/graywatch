@@ -116,6 +116,15 @@ export type HuntFeature =
   | 'grey-stride'
   | 'ghost-shot';
 
+/* House rule: what a race's darkvision becomes. */
+export const DARK_EYES: FeatureGrant = {
+  id: 'dark-eyes',
+  name: 'Dark-Adapted Eyes',
+  summary: 'House rule: no darkvision. Eyes made for the deep places are hard to dazzle or put out: advantage on saving throws against being blinded.',
+  automated: true,
+  data: { saveAdvantage: { vs: 'blinded' } },
+};
+
 const HUNT_KEY = {
   'giant-killer': 'giantKiller',
   'horde-breaker': 'hordeBreaker',
@@ -1757,6 +1766,17 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     const flexAmounts = everyOne ? [2, 1] : amounts;
     const noBonus = (g: Grants): Grants => (flexible ? { ...g, abilityBonus: {} } : g);
     const keep = (c: ChoiceDef) => !flexible || c.kind !== 'ability';
+    /*
+     * House rule: no darkvision from race or lineage. Where one would give it, the eyes it came with are hard to
+     * blind instead: advantage on saves against being blinded (once, however many grants spoke of darkvision).
+     */
+    let darkEyes = false;
+    const darkless = (g: Grants): Grants => {
+      if (!g.darkvisionFt) return g;
+      const first = !darkEyes;
+      darkEyes = true;
+      return { ...g, darkvisionFt: 0, features: [...(g.features ?? []), ...(first ? [DARK_EYES] : [])] };
+    };
     /* A lineage may take the place of some of the race's own traits. */
     const gone = sub?.replaces ?? {};
     const raceGrants: Grants = {
@@ -1764,7 +1784,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       features: race.grants.features?.filter((f) => !gone.features?.includes(f.id)),
       resist: race.grants.resist?.filter((r) => !gone.resist?.includes(r)),
     };
-    grant(noBonus(raceGrants), 'race');
+    grant(noBonus(darkless(raceGrants)), 'race');
     for (const c of race.choices.filter(keep).filter((c) => !gone.choices?.includes(c.id))) choose(c, `race/${c.id}`);
     if (race.subraces.length) {
       if (!build.subrace) {
@@ -1772,7 +1792,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       } else if (!sub) errors.push({ path: 'subrace', message: `"${build.subrace}" is not a ${race.name} subrace` });
       if (sub) {
         subraceName = sub.name;
-        grant(noBonus(sub.grants), 'subrace');
+        grant(noBonus(darkless(sub.grants)), 'subrace');
         for (const c of (sub.choices ?? []).filter(keep)) choose(c, `subrace/${c.id}`);
       }
     }

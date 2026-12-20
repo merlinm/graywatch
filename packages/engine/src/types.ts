@@ -635,7 +635,7 @@ export interface KengoTraits {
 /** What a save is against, for advantages that only count against some things. */
 /** What a save is against, for features that give advantage on some ('concentration': keeping a spell up after damage). */
 /** `careful`: Careful Spell, the save is made at once; `heightened`: Heightened Spell, it is made with disadvantage. */
-export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'concentration' | 'careful' | 'heightened' | 'foreseen';
+export type SaveThreat = 'magic' | 'poison' | 'charmed' | 'frightened' | 'blinded' | 'concentration' | 'careful' | 'heightened' | 'foreseen';
 
 /** A wizard's school acts: Flicker, Read the Foe, Alchemic Shift, Unravel, Doorstep, Compelled Step, Puppet's String, Decoy, Bone Servant. */
 export type SchoolAct = 'flicker' | 'read' | 'shift' | 'unravel' | 'doorstep' | 'compel' | 'puppet' | 'decoy' | 'bone';
