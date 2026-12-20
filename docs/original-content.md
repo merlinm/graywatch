@@ -287,6 +287,7 @@ _Killers who carry a case of small vials: poison for the blade, tinctures for th
 _Blades for hire who fight in the open: half duelist, half soldier, paid by the job._
 
 - **Level 3.** **Blade for Hire** (auto): You train with martial weapons (still light armor only) and take a fighting style: Dueling, Great Weapon Fighting or Archery. **Guarded Stance** (auto): In a fight, as a bonus action with a melee weapon in hand: +2 AC until the start of your next turn. Choice: fighting style (Dueling, Great Weapon Fighting or Archery). Also: weapon proficiency: martial.
+- **Level 4.** **Action Surge** (auto): Once per short or long rest, on your turn, take one more action.
 - **Level 6.** **Second Contract** (auto): You attack twice when you take the Attack action.
 
 ## Sorcerer

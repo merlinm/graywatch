@@ -441,6 +441,7 @@ sub('rogue', 'sellsword', 'Sellsword', 'Blades for hire who fight in the open: h
     '3': G(weaponProf=['martial'], features=[
         feat('blade-for-hire', 'Blade for Hire', 'You train with martial weapons (still light armor only) and take a fighting style: Dueling, Great Weapon Fighting or Archery.'),
         feat('guarded-stance', 'Guarded Stance', 'In a fight, as a bonus action with a melee weapon in hand: +2 AC until the start of your next turn.')]),
+    '4': G(features=[feat('action-surge', 'Action Surge', 'Once per short or long rest, on your turn, take one more action.', uses={'max': 1, 'per': 'short'})]),
     '6': G(features=[feat('second-contract', 'Second Contract', 'You attack twice when you take the Attack action.', data={'attacksPerAction': 2})]),
 })
 # The Sellsword's fighting-style choice at 3rd (Dueling, Great Weapon Fighting or Archery) was added by hand to subclasses.json.

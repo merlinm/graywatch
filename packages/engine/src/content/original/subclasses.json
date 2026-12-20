@@ -2428,6 +2428,22 @@
             }
           ]
         },
+        "4": {
+          "grants": {
+            "features": [
+              {
+                "id": "action-surge",
+                "name": "Action Surge",
+                "summary": "Once per short or long rest, on your turn, take one more action.",
+                "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "short"
+                }
+              }
+            ]
+          }
+        },
         "6": {
           "grants": {
             "features": [

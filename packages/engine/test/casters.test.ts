@@ -526,6 +526,9 @@ describe("Graywatch's own subclasses", () => {
     const sell = autoBuild(C('rogue'), 6, 'sellsword').sheet;
     expect(sell.attacksPerAction).toBe(2);
     expect(sell.traits?.guardedStance).toBe(true);
+    /* Action Surge from 4th level, once a short rest. */
+    expect(autoBuild(C('rogue'), 3, 'sellsword').sheet.traits?.actionSurge).toBeUndefined();
+    expect(autoBuild(C('rogue'), 4, 'sellsword').sheet.traits?.actionSurge).toMatchObject({ featureId: 'action-surge', uses: 1 });
     const dancer = autoBuild(C('bard'), 6, 'starlight').sheet;
     expect(dancer.features.map((f) => f.id)).toEqual(expect.arrayContaining(['dances', 'extra-attack']));
     expect(dancer.features.some((f) => f.id === 'style-dueling' || f.id === 'style-two-weapon')).toBe(true);
