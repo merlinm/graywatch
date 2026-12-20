@@ -15056,7 +15056,7 @@ a.hm-name:hover {
 /* A player's own dice: a small box a die, and for damage, or the total. */
 .dice-boxes {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 4px;
   flex-wrap: wrap;
 }
@@ -15064,16 +15064,88 @@ a.hm-name:hover {
 .dice-boxes span {
   font-weight: normal;
 }
+/* A die's slot: the die itself over its box. */
+.die-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.die-glyph {
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+}
+.die-glyph .poly-body {
+  fill: #efe2c8;
+  stroke: #9c845e;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.die-glyph text {
+  font:
+    700 12px ui-monospace,
+    Menlo,
+    monospace;
+  fill: #4a1410;
+  text-anchor: middle;
+}
+.die-glyph.d4 text {
+  font-size: 10px;
+}
 .die-box {
   width: 3.2em;
   text-align: center;
   padding: 3px 2px;
 }
+/* The totals, typed or added up: a little bolder than the dice. */
 .die-box.die-total {
   width: 3.8em;
+  font-weight: 700;
+  border-width: 2px;
+  border-color: #9c845e;
+}
+.die-box.die-sum {
+  background: rgba(156, 132, 94, 0.12);
+  cursor: default;
+}
+/* Damage of several dice: the dice drawn over their boxes, then the sum; over the sum, the total to type instead. */
+.dice-grid {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  gap: 4px;
+}
+.prompt .buttons.damage-part:has(.dice-grid),
+.prompt .buttons.damage-part:has(.dice-boxes) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.dice-or {
+  justify-self: center;
+}
+.dice-eq {
+  padding: 0 2px;
+  font-weight: 700;
 }
 .prompt .dice-hint {
   margin: 2px 0 6px;
+}
+/* A part added to the one before it, and what they all come to. */
+.part-plus {
+  font-weight: 700;
+}
+.prompt .damage-sum {
+  margin: 12px 0 0;
+}
+/* Room between the dice and the buttons. */
+.prompt .damage-part + .buttons,
+.prompt .damage-sum + .buttons {
+  margin-top: 18px;
+}
+.prompt .buttons:has(.dice-boxes) + .roll-buttons {
+  margin-top: 14px;
 }
 
 /* A damage part to roll: its dice and type, and the player's own dice beside them. */
@@ -15083,7 +15155,7 @@ a.hm-name:hover {
   gap: 10px;
   margin-bottom: 6px;
 }
-.damage-part span {
+.damage-part > span:first-child {
   min-width: 140px;
 }
 /*

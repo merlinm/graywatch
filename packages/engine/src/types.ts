@@ -90,6 +90,8 @@ export interface DamagePart {
   dice: string;
   bonus: number;
   type: DamageType;
+  /** Where it comes from, to name it where a player rolls it (the weapon, Sneak Attack, Hunter's Mark, …). */
+  from?: string;
 }
 
 /**
@@ -1339,7 +1341,7 @@ export interface AttackWait {
   stage: 'hit' | 'damage';
   deadline: number | null;
   carry?: HitCarry;
-  parts?: { dice: string; count: number; type: DamageType; bonus: number }[];
+  parts?: { dice: string; count: number; type: DamageType; bonus: number; from?: string }[];
 }
 
 /**
@@ -1353,7 +1355,7 @@ export interface CastWait {
   intent: Extract<SceneIntent, { type: 'cast' }>;
   name: string;
   deadline: number | null;
-  parts: { dice: string; count: number; type: DamageType; bonus: number; targetId?: string }[];
+  parts: { dice: string; count: number; type: DamageType; bonus: number; targetId?: string; from?: string }[];
 }
 
 export interface InitiativeWait {
@@ -1535,7 +1537,7 @@ export interface SceneSettings {
   saveRolls?: 'auto' | 'player' | 'entered';
   /** The campaign's say on who rolls each kind of roll (missing: as saveRolls says, else player's choice). */
   rolls?: CampaignRolls;
-  /** Whether players may type in their own dice where they roll (one switch for every kind; missing: yes). */
+  /** Of old, the campaign's switch for typed dice: no longer read (a prompted player may always enter theirs, unless the GM's manualOff). */
   manualRolls?: boolean;
   /** Each player's own choice (by account id), where the campaign leaves it to them. */
   players?: Record<string, RollPrefs>;
@@ -1647,14 +1649,13 @@ export function rollChoices(settings: SceneSettings, engineOff = false): Record<
   return {
     engine: engineOff ? 'The rules engine is off: Prompt until it is back on' : any('choice') ? null : 'The campaign has you roll these yourself',
     player: off,
-    manual:
-      off ?? (settings.manualRolls === false ? 'The campaign does not allow manual dice' : settings.manualOff ? 'The GM has manual dice off for now' : null),
+    manual: off ?? (settings.manualOff ? 'The GM has entered dice off for now' : null),
   };
 }
 
 /**
  * Whether a player may give their own dice for a roll of theirs (they may always press Roll instead): one they roll,
- * not the server, where the campaign and the GM allow typed dice, with the rules engine on.
+ * not the server, where the GM has not switched entered dice off, with the rules engine on.
  */
 export function ownDice(settings: SceneSettings, controller: string | null, kind: RollKind, engineOff = false): boolean {
   return !engineOff && manualAllowed(settings) && rollBy(settings, controller, kind) === 'player';
@@ -1662,7 +1663,7 @@ export function ownDice(settings: SceneSettings, controller: string | null, kind
 
 /** Whether typed dice may be used in the scene: the campaign allows them and the GM has not switched them off. */
 export function manualAllowed(settings: SceneSettings): boolean {
-  return settings.manualRolls !== false && !settings.manualOff && !settings.playerRollsOff;
+  return !settings.manualOff && !settings.playerRollsOff;
 }
 
 /** Whether any player rolls anything themselves here (the GM's dice switches have something to switch). */

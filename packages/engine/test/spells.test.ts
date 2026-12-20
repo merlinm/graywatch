@@ -389,7 +389,7 @@ describe('saving throws: rolled by the server, or by the player', () => {
   });
 
   it('with typed dice off, entered dice are refused', () => {
-    const t = new Table({ settings: { saveRolls: 'player', manualRolls: false } });
+    const t = new Table({ settings: { saveRolls: 'player', manualOff: true } });
     t.hero('ana', 2, 1);
     t.monster(mob('wolf', 'w'), 3, 1);
     t.start([1, 20]);
@@ -456,8 +456,8 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     const id = t.w.scene.prompts[0]!.id;
     t.do({ type: 'save.roll', promptId: id, natural: [18] }, [], ana);
 
-    /* The GM turns manual dice off: Ana's next save is a Roll button. */
-    t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: false });
+    /* The GM switches entered dice off in play: Ana's next save is the game's dice only. */
+    t.do({ type: 'scene.rollsOff', player: false, manual: true });
     t.do({ type: 'turn.end', creatureId: 'w' });
     t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
     t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
@@ -468,7 +468,7 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     /* Switches in play: the player's own, and the GM's over everyone. */
     expect(t.refuse({ type: 'rolls.as', by: 'manual' }, ana)).toBe('invalid'); /* manual dice are off */
     expect(t.refuse({ type: 'scene.rollsOff', player: false, manual: true }, ana)).toBe('forbidden');
-    t.do({ type: 'scene.rolls', rolls: { ...DEFAULT_CAMPAIGN_ROLLS }, manual: true });
+    t.do({ type: 'scene.rollsOff', player: false, manual: false });
     t.do({ type: 'rolls.as', by: 'engine' }, [], ana);
     expect(t.w.scene.settings.rollAs).toEqual({ [ana.userId]: 'engine' });
     /* With the rules engine off, Engine is Prompt for now, and not to be picked; back on, it stands again. */

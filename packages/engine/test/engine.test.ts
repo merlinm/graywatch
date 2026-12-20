@@ -579,7 +579,7 @@ describe('attacks rolled by players', () => {
   });
 
   it('with typed dice off, a player only presses Roll', () => {
-    const t = duel({ settings: { settings: { manualRolls: false, players: { [ana.userId]: rolls('manual') } } } });
+    const t = duel({ settings: { settings: { manualOff: true, players: { [ana.userId]: rolls('manual') } } } });
     t.do(sword, [], ana);
     expect(t.refuse({ type: 'attack.hit', natural: [12] }, ana)).toBe('invalid');
     expect(t.types(t.do({ type: 'attack.hit' }, [2], ana))).toEqual(['attack.rolled', 'attack.settled']);

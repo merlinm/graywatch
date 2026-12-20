@@ -1760,13 +1760,13 @@ function partsToRoll(c: Ctx, carry: HitCarry): NonNullable<AttackWait['parts']> 
       count += n;
       return [`${n}d${t.sides}`];
     });
-    return { dice: terms.join('+'), count, type: p.type, bonus: p.bonus };
+    return { dice: terms.join('+'), count, type: p.type, bonus: p.bonus, ...(p.from ? { from: p.from } : {}) };
   });
 }
 
 /**
  * Whether the acting player may give their own dice for this roll: one the player rolls (never the server's, never the
- * GM's), where the campaign and the GM allow typed dice. They may always press Roll instead.
+ * GM's), where the GM has not switched entered dice off. They may always use the game dice instead.
  */
 function mayType(c: Ctx, controller: string | null, kind: RollKind): boolean {
   return c.actor.role !== 'gm' && ownDice(c.w.scene.settings, controller, kind, !engineOn(c));
@@ -2091,33 +2091,33 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
   /* Mask of the Myrmidon: more on each attack hit, added to the attack's own damage; Pas de Deux's die too. */
   const rally = (attacker.rallied ?? 0) + (carry.bonusDamage ?? 0);
   return [
-    ...ctx.attack.damage.map((d, k) => (k === 0 && rally ? { ...d, bonus: d.bonus + rally } : d)),
-    ...extras.filter((x) => !x.wound).map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning' })),
-    ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning' })),
-    ...(tally ? [{ dice: `${tally}d4`, bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
+    ...ctx.attack.damage.map((d, k) => ({ ...d, bonus: d.bonus + (k === 0 ? rally : 0), from: ctx.attack.name })),
+    ...extras.filter((x) => !x.wound).map((x) => ({ dice: x.dice, bonus: 0, type: x.type ?? own ?? 'bludgeoning', from: x.name })),
+    ...marks.map((fx) => ({ dice: fx.mods.mark!, bonus: 0, type: own ?? 'bludgeoning', from: fx.name })),
+    ...(tally ? [{ dice: `${tally}d4`, bonus: 0, type: own ?? ('bludgeoning' as const), from: 'Grim Tally' }] : []),
     /* A Sigil Knight's lit sigils: 1d4 of each one's element on a weapon hit. */
-    ...(spellId ? [] : (attacker.sigils ?? []).map((g) => ({ dice: '1d4', bonus: 0, type: SIGIL_ELEMENT[g] }))),
+    ...(spellId ? [] : (attacker.sigils ?? []).map((g) => ({ dice: '1d4', bonus: 0, type: SIGIL_ELEMENT[g], from: 'Sigil' }))),
     /* Eldritch Curse: the caster's spell hits deal more force. */
-    ...(spellId && curseOn(c, attackerId) ? [{ dice: '0', bonus: curseOn(c, attackerId), type: 'force' as const }] : []),
-    ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
+    ...(spellId && curseOn(c, attackerId) ? [{ dice: '0', bonus: curseOn(c, attackerId), type: 'force' as const, from: 'Eldritch Curse' }] : []),
+    ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const, from: smite.name }] : []),
     /* Divine Smite, readied: its slot's radiant dice. */
-    ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const }] : []),
+    ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const, from: 'Divine Smite' }] : []),
     /* Nightshade Oil on the blade: 2d6 poison. */
-    ...(coatOf(attacker, carry)?.mods.coating === 'oil' ? [{ dice: '2d6', bonus: 0, type: 'poison' as const }] : []),
+    ...(coatOf(attacker, carry)?.mods.coating === 'oil' ? [{ dice: '2d6', bonus: 0, type: 'poison' as const, from: 'Nightshade Oil' }] : []),
     /* Bring It Down, readied: 2d8 more of the weapon's own. */
-    ...(bringingDown(attacker, carry) ? [{ dice: '2d8', bonus: 0, type: own ?? ('piercing' as const) }] : []),
+    ...(bringingDown(attacker, carry) ? [{ dice: '2d8', bonus: 0, type: own ?? ('piercing' as const), from: 'Bring It Down' }] : []),
     /* Guiding Star's light on the hit it made. */
     ...(carry.extraDice ?? []).map((d) => ({ dice: d.dice, bonus: 0, type: d.type })),
     /* Venom Fang: 2d6 poison on the unarmed hit that carries it. */
-    ...(carry.venom ? [{ dice: '2d6', bonus: 0, type: 'poison' as const }] : []),
+    ...(carry.venom ? [{ dice: '2d6', bonus: 0, type: 'poison' as const, from: 'Venom Fang' }] : []),
     /* Rage: more on a Strength melee weapon hit. */
     ...(!spellId && attacker.raging && ctx.attack.kind === 'melee' && (ctx.attack.ability ?? 'str') === 'str'
-      ? [{ dice: '0', bonus: attacker.raging, type: own ?? ('bludgeoning' as const) }]
+      ? [{ dice: '0', bonus: attacker.raging, type: own ?? ('bludgeoning' as const), from: 'Rage' }]
       : []),
     /* Verse of Valor: 1d4 more thunder on a weapon hit. */
-    ...(!spellId && attacker.verses?.includes('valor') ? [{ dice: '1d4', bonus: 0, type: 'thunder' as const }] : []),
+    ...(!spellId && attacker.verses?.includes('valor') ? [{ dice: '1d4', bonus: 0, type: 'thunder' as const, from: 'Verse of Valor' }] : []),
     /* Enlarged: 1d4 more on a weapon hit. */
-    ...(!spellId && attacker.resize === 'enlarge' ? [{ dice: '1d4', bonus: 0, type: own ?? ('bludgeoning' as const) }] : []),
+    ...(!spellId && attacker.resize === 'enlarge' ? [{ dice: '1d4', bonus: 0, type: own ?? ('bludgeoning' as const), from: 'Enlarged' }] : []),
     /* Divine Favor: more on each weapon hit. */
     ...(spellId
       ? []
@@ -2128,6 +2128,7 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
       dice: fx.mods.hitDice!.dice,
       bonus: 0,
       type: fx.mods.hitDice!.type,
+      from: fx.name,
     })),
   ];
 }

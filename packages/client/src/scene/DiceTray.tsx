@@ -151,6 +151,19 @@ const SHAPES: Record<number, { outline: string; facets?: string; ty: number }> =
 };
 const shapeFor = (sides: number) => SHAPES[sides] ?? SHAPES[sides === 100 ? 10 : 20]!;
 
+/* A still die of its kind, marked with its name (d6, d8, …): a d6 a square, the others their outlines as thrown. */
+export function DieGlyph({ sides }: { sides: number }) {
+  const s = sides === 6 ? { outline: '5,5 35,5 35,35 5,35', ty: 24 } : shapeFor(sides);
+  return (
+    <svg className={`die-glyph d${sides}`} viewBox="0 0 40 40" aria-hidden="true">
+      <polygon points={s.outline} className="poly-body" />
+      <text x="20" y={s.ty}>
+        d{sides}
+      </text>
+    </svg>
+  );
+}
+
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const spin = () => 360 * Math.round(rnd(1, 3)) * (Math.random() < 0.5 ? -1 : 1);
 

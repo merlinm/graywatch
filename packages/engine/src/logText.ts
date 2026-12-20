@@ -91,7 +91,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.by === 'timeout'
         ? `Out of time: the server rolls ${name(p.casterId)}'s spell damage`
         : p.by === 'cancel'
-          ? `${name(p.casterId)} holds the spell`
+          ? `${name(p.casterId)} calls off the spell`
           : null;
     case 'attack.waiting':
       return p.wait.stage === 'hit' ? `${name(p.wait.attackerId)} attacks ${name(p.wait.targetId)} with ${p.wait.name}: waiting for the roll` : null;
@@ -99,7 +99,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.by === 'timeout'
         ? `Out of time: the server rolls ${name(p.attackerId)}'s attack`
         : p.by === 'cancel'
-          ? `${name(p.attackerId)} holds the attack`
+          ? `${name(p.attackerId)} calls off the attack`
           : null;
     case 'death.prompted':
       return `${name(p.creatureId)} must make a death save: waiting for their roll`;

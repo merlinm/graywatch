@@ -605,7 +605,7 @@ const GM_GUIDE: HelpGuide = {
               <See guide="play-styles" section="mixed">
                 who rolls
               </See>
-              : rolled at once, or a prompt for the player to click to roll or enter their own die.
+              : rolled at once, or a prompt for the player to use the game dice or enter their own.
             </li>
             <li>
               <b>Nobody answering?</b> While a save or a reaction is waiting, the Encounter tab lists it under <b>Waiting</b>: <b>roll it now</b> rolls the save
@@ -1366,7 +1366,7 @@ const HOUSE_RULES: HelpGuide = {
 /* The five stops along the spectrum, drawn at the top of the Play styles guide. */
 const STOPS = [
   { id: 'by-hand', name: 'All by hand', line: 'Engine off; your dice, your rulings' },
-  { id: 'press', name: 'Roll or enter', line: 'Engine on; click to roll, or enter real dice' },
+  { id: 'press', name: 'Roll or enter', line: 'Engine on; game dice, or enter real dice' },
   { id: 'server', name: 'The server rolls', line: 'Engine on; every roll made at once' },
   { id: 'mixed', name: 'Mix and switch', line: 'Each player, each scene, as it suits' },
 ] as const;
@@ -1540,10 +1540,11 @@ const PLAY_STYLES: HelpGuide = {
       body: (
         <>
           <p>
-            <b>Engine on, players roll.</b> When an attack, a save or a check is theirs, the player gets a prompt: click to roll, and Graywatch rolls then, in
-            front of everyone; or roll real dice and enter what came up, a box for each die (or, for damage, the total). Either way Graywatch does the rest:
-            adds the bonuses, compares with the target's armour or the save's difficulty, applies the damage, and moves the turn along. The moment of rolling
-            stays the player's, with none of the sums. Where the campaign or the GM turns entered dice off, the prompt is just the Roll button.
+            <b>Engine on, players roll.</b> When an attack, a save or a check is theirs, the player gets a prompt: Use game dice, and Graywatch rolls then, in
+            front of everyone; or roll real dice, enter what came up (a box for each die, or for damage the total) and press Use my dice. Either way Graywatch
+            does the rest: adds the bonuses, compares with the target's armour or the save's difficulty, applies the damage, and moves the turn along. The
+            moment of rolling stays the player's, with none of the sums. Where the campaign or the GM turns entered dice off, the prompt has just the roll
+            button.
           </p>
           <h3>Who it suits</h3>
           <ul>

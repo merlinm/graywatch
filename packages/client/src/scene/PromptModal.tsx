@@ -3,6 +3,7 @@
  * reactions to answer. The only window over the map; drag it by its title.
  */
 
+import { DieGlyph } from './DiceTray';
 import {
   attackContext,
   d20Count,
@@ -56,32 +57,75 @@ export function PromptModal({
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   /* Dice a player gives for a roll, box by box: `key#0`, `key#1`, … one a die, and `key#t` a total where one is offered. */
   const [typedIn, setTypedIn] = useState<Record<string, string>>({});
+  /* A die's box and the total's: typing in one clears the other, so the two never disagree. */
   const field = (k: string) => ({
     value: typedIn[k] ?? '',
-    onChange: (e: { target: { value: string } }) => setTypedIn((t) => ({ ...t, [k]: e.target.value.replace(/[^0-9]/g, '').slice(0, 3) })),
+    onChange: (e: { target: { value: string } }) =>
+      setTypedIn((t) => {
+        const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 3);
+        const base = k.slice(0, k.lastIndexOf('#'));
+        const other = (x: string) => x.startsWith(base + '#') && (k.endsWith('#t') ? !x.endsWith('#t') : x.endsWith('#t'));
+        return { ...Object.fromEntries(Object.entries(t).filter(([x]) => !other(x))), [k]: v };
+      }),
   });
   /* What the player gave: the total, each die, nothing (Roll), or some dice but not all (not yet to be sent). */
   const given = (key: string, sides: number[], total: boolean): number | number[] | null | 'partial' => {
+    if (!sides.length) return [];
     if (total && typedIn[key + '#t']) return Number(typedIn[key + '#t']);
     const each = sides.map((_, i) => typedIn[`${key}#${i}`] ?? '');
     const n = each.filter(Boolean).length;
     return n === 0 ? null : n < each.length ? 'partial' : each.map(Number);
   };
   const clear = (key: string) => setTypedIn((t) => Object.fromEntries(Object.entries(t).filter(([k]) => !k.startsWith(key + '#'))));
-  /* The boxes: one a die, and for damage, or the total. */
-  const boxes = (key: string, sides: number[], total: boolean) => (
-    <span className="dice-boxes">
-      {sides.map((n, i) => (
-        <input key={i} className="die-box" inputMode="numeric" aria-label={`d${n}`} placeholder={`d${n}`} {...field(`${key}#${i}`)} />
-      ))}
-      {total && sides.length > 1 && (
-        <>
-          <span className="muted small">or</span>
-          <input className="die-box die-total" inputMode="numeric" aria-label="Total" placeholder="total" {...field(`${key}#t`)} />
-        </>
-      )}
-    </span>
-  );
+  /* Each die: the die itself, its box beneath. */
+  const dieBoxes = (key: string, sides: number[]) =>
+    sides.map((n, i) => (
+      <label key={i} className="die-slot">
+        <DieGlyph sides={n} />
+        <input className="die-box" inputMode="numeric" aria-label={`d${n}`} {...field(`${key}#${i}`)} />
+      </label>
+    ));
+  /* The boxes: one a die; for damage of more than one die, the dice in a row with their sum added up, and above the sum a box for the total alone. */
+  const boxes = (key: string, sides: number[], total: boolean) => {
+    if (!total || sides.length < 2) return <span className="dice-boxes">{dieBoxes(key, sides)}</span>;
+    const sum = sides.reduce((a, _, i) => a + Number(typedIn[`${key}#${i}`] || 0), 0);
+    return (
+      <span className="dice-grid" style={{ gridTemplateColumns: `repeat(${sides.length + 2}, auto)` }}>
+        {sides.map((n, i) => (
+          <DieGlyph key={i} sides={n} />
+        ))}
+        <span className="muted small dice-or">or</span>
+        <input className="die-box die-total" inputMode="numeric" aria-label="Total" placeholder="total" {...field(`${key}#t`)} />
+        {sides.map((n, i) => (
+          <input key={i} className="die-box" inputMode="numeric" aria-label={`d${n}`} {...field(`${key}#${i}`)} />
+        ))}
+        <span className="dice-eq">=</span>
+        <input className="die-box die-total die-sum" readOnly tabIndex={-1} aria-label="Sum of the dice" value={sum || ''} />
+      </span>
+    );
+  };
+  /* The buttons under the dice: with dice of their own to give, Use my dice (once they are all in) or Use game dice; else just the roll. */
+  const rollButtons = (mine: boolean, g: unknown, label: string, roll: (own: boolean) => void, extra?: ReactNode) => {
+    const ready = g !== null && g !== 'partial';
+    return (
+      <div className="buttons roll-buttons">
+        {mine && (
+          <button
+            className={ready ? 'primary' : undefined}
+            disabled={!ready}
+            title={ready ? undefined : 'Enter every die, or the total'}
+            onClick={() => roll(true)}
+          >
+            Use my dice
+          </button>
+        )}
+        <button className={ready ? undefined : 'primary'} onClick={() => roll(false)}>
+          {mine ? 'Use game dice' : label}
+        </button>
+        {extra}
+      </div>
+    );
+  };
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const prompts = scene.prompts.filter((p) => mine(p.creatureId));
@@ -117,25 +161,26 @@ export function PromptModal({
   const name = (id: string) => board.creatures[id]?.name ?? 'someone';
   /* The GM never gives dice; a player may, where the campaign and the GM allow it (or presses Roll). */
   const own = (creatureId: string, kind: RollKind) => !gm && ownDice(scene.settings, board.creatures[creatureId]?.controller ?? null, kind);
-  const hint = (total: boolean) => <p className="muted small dice-hint">Click to roll, or enter your dice{total ? ': each die, or the total' : ''}.</p>;
+  const hint = (total: boolean) => (
+    <p className="muted small dice-hint">Use the game dice, or enter the dice you rolled{total ? ': each die, or the total' : ''}.</p>
+  );
   /* A d20 roll's row: the boxes (two or three with advantage or disadvantage) and the button, Roll until dice are given. */
   const d20Row = (key: string, n: number, mine: boolean, label: string, send: (natural?: number[]) => unknown, extra?: ReactNode) => {
     const g = mine ? given(key, Array(n).fill(20), false) : null;
     return (
-      <div className="buttons">
-        {mine && boxes(key, Array(n).fill(20), false)}
-        <button
-          className="primary"
-          disabled={g === 'partial'}
-          onClick={() => {
+      <>
+        {mine && <div className="buttons">{boxes(key, Array(n).fill(20), false)}</div>}
+        {rollButtons(
+          mine,
+          g,
+          label,
+          (own) => {
             clear(key);
-            send(Array.isArray(g) ? g : undefined);
-          }}
-        >
-          {Array.isArray(g) ? 'Use my dice' : label}
-        </button>
-        {extra}
-      </div>
+            send(own && Array.isArray(g) ? g : undefined);
+          },
+          extra,
+        )}
+      </>
     );
   };
   /* The player's own attack: to hit (two d20s with advantage or disadvantage), then each part of its damage. */
@@ -158,7 +203,7 @@ export function PromptModal({
             typedA,
             'Roll to hit',
             (natural) => submit({ type: 'attack.hit', ...(natural ? { natural } : {}) }),
-            <button onClick={() => void submit({ type: 'attack.cancel' })}>Hold</button>,
+            <button onClick={() => void submit({ type: 'attack.cancel' })}>Cancel</button>,
           )}
         </div>
       );
@@ -176,39 +221,52 @@ export function PromptModal({
       </div>
     );
   };
-  type Part = { dice: string; count: number; type: string; bonus: number; targetId?: string };
+  type Part = { dice: string; count: number; type: string; bonus: number; targetId?: string; from?: string };
   /* The dice of a damage roll, part by part, with boxes for each part's dice (or its total) where the player may give their own. */
   const damageRows = (parts: Part[], key: string, typed: boolean) =>
-    parts.map((p, k) => (
-      <div key={k} className="buttons damage-part">
-        <span>
-          {p.dice} {p.type}
-          {p.bonus ? ` ${p.bonus < 0 ? '−' : '+'} ${Math.abs(p.bonus)}` : ''}
-          {p.targetId ? ` at ${name(p.targetId)}` : ''}
-        </span>
-        {typed && boxes(`${key}-${k}`, sidesOf(p.dice), true)}
-      </div>
-    ));
-  /* Roll, or the dice given for every part (each part's dice or total); some given but not all: not yet. */
+    parts.map((p, k) => {
+      const flat = !sidesOf(p.dice).length;
+      return (
+        <div key={k} className="buttons damage-part">
+          <span>
+            {k > 0 && <span className="part-plus">+ </span>}
+            {p.from && <b>{p.from}: </b>}
+            {flat ? `${p.bonus} ${p.type}` : `${p.dice} ${p.type}${p.bonus ? ` ${p.bonus < 0 ? '−' : '+'} ${Math.abs(p.bonus)}` : ''}`}
+            {p.targetId ? ` at ${name(p.targetId)}` : ''}
+          </span>
+          {typed && !flat && boxes(`${key}-${k}`, sidesOf(p.dice), true)}
+        </div>
+      );
+    });
+  /* Use my dice once every part has its dice (or its total), or the game's dice. */
   const damageButton = (parts: Part[], key: string, typed: boolean, send: (dice?: (number | number[])[]) => unknown, extra?: ReactNode) => {
     const each = typed ? parts.map((p, k) => given(`${key}-${k}`, sidesOf(p.dice), true)) : [];
-    const some = each.some((g) => g !== null);
-    const ready = some && each.every((g) => g !== null && g !== 'partial');
+    const ready = typed && each.every((g) => g !== null && g !== 'partial');
+    /* What the player's dice come to, every part and its bonus together (before resistances and the like). */
+    const sum = ready
+      ? parts.reduce((n, p, k) => {
+          const g = each[k] as number | number[];
+          return n + p.bonus + (typeof g === 'number' ? g : g.reduce((a, b) => a + b, 0));
+        }, 0)
+      : null;
     return (
-      <div className="buttons">
-        <button
-          className="primary"
-          disabled={some && !ready}
-          title={some && !ready ? 'Give every die (or each total), or clear them to roll' : undefined}
-          onClick={() => {
+      <>
+        {sum !== null && parts.length > 1 && (
+          <p className="damage-sum">
+            Damage, all together: <b>{sum}</b>
+          </p>
+        )}
+        {rollButtons(
+          typed,
+          ready ? each : null,
+          'Roll damage',
+          (own) => {
             parts.forEach((_, k) => clear(`${key}-${k}`));
-            send(ready ? (each as (number | number[])[]) : undefined);
-          }}
-        >
-          {ready ? 'Use my dice' : 'Roll damage'}
-        </button>
-        {extra}
-      </div>
+            send(own && ready ? (each as (number | number[])[]) : undefined);
+          },
+          extra,
+        )}
+      </>
     );
   };
   /* The caster's own spell damage, rolled before the cast goes ahead. */
@@ -227,7 +285,7 @@ export function PromptModal({
           key,
           typedC,
           (dice) => submit({ type: 'cast.roll', ...(dice ? { dice } : {}) }),
-          <button onClick={() => void submit({ type: 'cast.cancel' })}>Hold</button>,
+          <button onClick={() => void submit({ type: 'cast.cancel' })}>Cancel</button>,
         )}
       </div>
     );

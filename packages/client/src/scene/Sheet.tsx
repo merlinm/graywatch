@@ -388,12 +388,13 @@ export function Sheet({
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
     setRollMode('normal');
   };
-  const enterTyped = () => {
+  /* Send the check: with the player's own d20s (all of them), or the game's dice. */
+  const enterTyped = (own = true) => {
     if (!typing) return;
     const n = d20Count(typing.mode);
     const given = Array.from({ length: n }, (_, i) => typedText[i] ?? '').filter(Boolean);
-    if (given.length && given.length < n) return;
-    const natural = given.map(Number);
+    if (own && given.length < n) return;
+    const natural = own ? given.map(Number) : [];
     void submit({
       type: 'roll',
       check: { creatureId: c.id, kind: typing.kind, key: typing.key },
@@ -1241,12 +1242,16 @@ export function Sheet({
               ))}
             </span>
             {(() => {
-              const got = typedText.filter(Boolean).length;
-              const partial = got > 0 && got < d20Count(typing.mode);
+              const ready = typedText.filter(Boolean).length >= d20Count(typing.mode);
               return (
-                <button type="submit" className="primary" disabled={partial} title="Click to roll, or enter your dice">
-                  {got && !partial ? 'Use my dice' : 'Roll'}
-                </button>
+                <>
+                  <button type="submit" className={ready ? 'primary' : undefined} disabled={!ready} title={ready ? undefined : 'Enter every die'}>
+                    Use my dice
+                  </button>
+                  <button type="button" className={ready ? undefined : 'primary'} onClick={() => enterTyped(false)}>
+                    Use game dice
+                  </button>
+                </>
               );
             })()}
             <button type="button" onClick={() => setTyping(null)}>
