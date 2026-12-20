@@ -3,7 +3,7 @@
 import { isUvtt, MapFileError, uvttToMapFile } from '@graywatch/engine';
 
 /** What "From a map file…" offers: Graywatch map files, and Universal VTT maps (Dungeondraft's .dd2vtt and the like). */
-export const MAP_FILE_ACCEPT = '.json,.dd2vtt,.df2vtt,.uvtt,application/json';
+export const MAP_FILE_ACCEPT = '.json,.dd2vtt,.uvtt,.df2vtt';
 
 /** A map's name from its file's: without the extension, dashes and underscores as spaces. */
 export const mapNameOf = (fileName: string) =>
