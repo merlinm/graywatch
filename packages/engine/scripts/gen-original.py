@@ -406,17 +406,17 @@ sub('paladin', 'shackled-knight', 'Shackled Knight', 'Knights who broke their oa
 
 sub('ranger', 'wyrmstalker', 'Wyrmstalker', 'Hunters of dragons and their kin, armored in scale-lore and patient as a siege.', {
     '3': G(resist=['fire'], skills=['history'], spells=sp('wyrmfire'), features=[
-        feat('scale-splitter', 'Scale-Splitter', 'Your weapon attacks find the gap between scales: 1d4 extra piercing damage. You resist fire, know History, and always know Wyrmfire.',
-             data=rider(needs=WEAPONS, extra={'dice': '1d4', 'type': 'piercing'}))]),
-    '7': G(features=[feat('wyrm-sense', 'Wyrm Sense', 'Add your Wisdom modifier to initiative.', data={'initiative': 'wis'})]),
-    '11': G(features=[feat('scale-splitter', 'Scale-Splitter', 'Your weapon attacks find the gap between scales: 1d8 extra piercing damage.', data=rider(needs=WEAPONS, extra={'dice': '1d8', 'type': 'piercing'}))]),
+        feat('scale-splitter', 'Scale-Splitter', 'Once on each of your turns, a weapon hit pries a scale loose: 1d6 extra piercing damage, and the next attack roll against that creature before your next turn has advantage. You resist fire, know History, and always know Wyrmfire.',
+             data={'hunt': 'scale-splitter', **rider(needs=WEAPONS, extra={'dice': '1d6', 'type': 'piercing', 'oncePerTurn': True})})]),
+    '7': G(features=[feat('dragonhide-cloak', 'Dragonhide Cloak', 'When you make a Dexterity save against an effect that deals half damage on a success, you take none on a success and half on a failure. You have advantage on saves against being frightened.', data={'evasion': True, 'saveAdvantage': {'vs': 'frightened'}})]),
+    '11': G(features=[feat('bring-it-down', 'Bring It Down', 'Once per short rest, ready this before a weapon hit (no action). The hit deals 2d8 extra damage, and the creature makes a Strength save against your spell save DC: on a failure it falls prone and its speed, flying included, is 0 until the end of its next turn.', uses={'max': 1, 'per': 'short'}, data={'hunt': 'bring-down'})]),
 })
 sub('ranger', 'fogwalker', 'Fogwalker', 'Moor-wardens who walk in the mist and strike from where no one is looking.', {
     '3': G(skills=['stealth'], spells=sp('veil-of-mist', 'fog-cloud'), features=[
         feat('mist-born', 'Mist-Born', 'You gain proficiency in Stealth and always know Veil of Mist and Fog Cloud.'),
-        feat('from-the-grey', 'From the Grey', 'Your ranged weapon attacks deal +2 damage.', data=rider(kind='ranged', damage=2))]),
-    '7': G(features=[feat('moor-stride', 'Moor Stride', '+10 ft speed while not in heavy armor.', data={'speedBonus': 10, 'speedWhen': 'not-heavy'})]),
-    '11': G(features=[feat('ghost-shot', 'Ghost Shot', 'Your ranged weapon attacks crit on a 19 or 20.', data=rider(kind='ranged', critOn=19))]),
+        feat('mistwalk', 'Mistwalk', 'As a bonus action, you step into mist and out of it up to 30 ft away, in a space you can see, without provoking opportunity attacks. Your next weapon attack this turn has advantage and deals 1d6 extra damage. You can do this a number of times equal to your proficiency bonus per long rest.', uses={'max': 0, 'per': 'long', 'pb': 1}, data={'hunt': 'mistwalk'})]),
+    '7': G(features=[feat('grey-stride', 'Grey Stride', '+10 ft speed while not in heavy armor, and you can Disengage as a bonus action.', data={'speedBonus': 10, 'speedWhen': 'not-heavy', 'hunt': 'grey-stride'})]),
+    '11': G(features=[feat('ghost-shot', 'Ghost Shot', 'Once on each of your turns, when you hit with a weapon attack you made with advantage, the creature makes a Wisdom save against your spell save DC or is frightened of you until the end of its next turn.', data={'hunt': 'ghost-shot'})]),
 })
 
 # ---------------------------------------------------------------- rogue (3, 9)

@@ -254,17 +254,17 @@ _Knights who broke their oath and kept its chains. No vow binds them now, only t
 
 _Hunters of dragons and their kin, armored in scale-lore and patient as a siege._
 
-- **Level 3.** **Scale-Splitter** (auto): Your weapon attacks find the gap between scales: 1d4 extra piercing damage. You resist fire, know History, and always know Wyrmfire. Spells always ready: Wyrmfire. Skill: History (another if you have it). Also: resist fire.
-- **Level 7.** **Wyrm Sense** (auto): Add your Wisdom modifier to initiative.
-- **Level 11.** **Scale-Splitter** (auto): Your weapon attacks find the gap between scales: 1d8 extra piercing damage.
+- **Level 3.** **Scale-Splitter** (auto): Once on each of your turns, a weapon hit pries a scale loose: 1d6 extra piercing damage, and the next attack roll against that creature before your next turn has advantage. You resist fire, know History, and always know Wyrmfire. Spells always ready: Wyrmfire. Skill: History (another if you have it). Also: resist fire.
+- **Level 7.** **Dragonhide Cloak** (auto): When you make a Dexterity save against an effect that deals half damage on a success, you take none on a success and half on a failure. You have advantage on saves against being frightened.
+- **Level 11.** **Bring It Down** (auto): Once per short rest, ready this before a weapon hit (no action). The hit deals 2d8 extra damage, and the creature makes a Strength save against your spell save DC: on a failure it falls prone and its speed, flying included, is 0 until the end of its next turn.
 
 ### Fogwalker
 
 _Moor-wardens who walk in the mist and strike from where no one is looking._
 
-- **Level 3.** **Mist-Born** (auto): You gain proficiency in Stealth and always know Veil of Mist and Fog Cloud. **From the Grey** (auto): Your ranged weapon attacks deal +2 damage. Spells always ready: Veil of Mist, Fog Cloud. Skill: Stealth (another if you have it).
-- **Level 7.** **Moor Stride** (auto): +10 ft speed while not in heavy armor.
-- **Level 11.** **Ghost Shot** (auto): Your ranged weapon attacks crit on a 19 or 20.
+- **Level 3.** **Mist-Born** (auto): You gain proficiency in Stealth and always know Veil of Mist and Fog Cloud. **Mistwalk** (auto): As a bonus action, you step into mist and out of it up to 30 ft away, in a space you can see, without provoking opportunity attacks. Your next weapon attack this turn has advantage and deals 1d6 extra damage. You can do this a number of times equal to your proficiency bonus per long rest. Spells always ready: Veil of Mist, Fog Cloud. Skill: Stealth (another if you have it).
+- **Level 7.** **Grey Stride** (auto): +10 ft speed while not in heavy armor, and you can Disengage as a bonus action.
+- **Level 11.** **Ghost Shot** (auto): Once on each of your turns, when you hit with a weapon attack you made with advantage, the creature makes a Wisdom save against your spell save DC or is frightened of you until the end of its next turn.
 
 ## Rogue
 

@@ -899,6 +899,13 @@ const HOUSE_RULES: HelpGuide = {
             turn.
           </li>
           <li>
+            <b>Ranger archetypes.</b> Hunter: <i>Horde Breaker</i> is in the start menu after a weapon attack (click the second creature); <i>Volley</i> and{' '}
+            <i>Whirlwind Attack</i> are actions there too. <i>Giant Killer</i> shows in your start menu on a Large creature&apos;s turn, once it has attacked
+            you from within 5 ft. Escape the Horde and Multiattack Defense work by themselves. Wyrmstalker: <i>Scale-Splitter</i> and Dragonhide Cloak work by
+            themselves; ready <i>Bring It Down</i> from the start menu before the hit. Fogwalker: pick <i>Mistwalk</i> and click where you come out;{' '}
+            <i>Ghost Shot</i> works by itself on a hit you made with advantage.
+          </li>
+          <li>
             <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the start menu;{' '}
             <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the start menu, then the aspect (or pair); Hawk&apos;s Talons adds a
             talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in the start

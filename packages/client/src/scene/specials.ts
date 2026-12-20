@@ -124,6 +124,90 @@ export interface SpecialContext {
   creatures?: Record<string, Creature>;
   /** A character's companions (an uploaded class's), from its sheet. */
   companions?: SheetCompanion[];
+  /** Whose turn it is in the fight (Giant Killer answers on it). */
+  turnId?: string | null;
+}
+
+/** The ranger archetypes: the Hunter's Giant Killer, Horde Breaker, Volley and Whirlwind Attack; Bring It Down; Mistwalk. */
+function huntActs(c: Creature, o: SpecialContext, action: string | null, bonus: string | null, offTurn: string | null): Special[] {
+  const h = c.traits?.hunt;
+  if (!h) return [];
+  const out: Special[] = [];
+  const t = c.turn;
+  const used = t.usedOnce ?? [];
+  if (h.giantKiller && o.inCombat) {
+    const big = o.turnId ? o.creatures?.[o.turnId] : undefined;
+    const ok = !!big && big.id !== c.id && big.sizeFt >= 10 && isHostile(c, big) && withinFt(c, big, 5) && (big.turn.targets ?? []).includes(c.id);
+    out.push({
+      key: 'giant-killer',
+      name: 'Giant Killer',
+      cost: 'free',
+      title: 'Your reaction: when a Large or larger creature within 5 ft has attacked you on its turn, strike it back with a melee weapon',
+      why: !o.isTurn && ok ? (t.reactionUsed ? 'reaction used' : null) : 'after a Large creature next to you attacks you',
+      ...(ok ? { intent: { type: 'giant.kill', creatureId: c.id, targetId: big!.id } } : {}),
+    });
+  }
+  if (h.hordeBreaker && o.inCombat) {
+    const picked = new Set<string>();
+    for (const a of c.attacks) {
+      if (picked.has(a.kind)) continue;
+      picked.add(a.kind);
+      out.push({
+        key: `horde-${a.id}`,
+        name: `Horde Breaker (${a.name})`,
+        cost: 'free',
+        title: `Once a turn, after a weapon attack: one more ${a.name} attack at a second creature within 5 ft of one you attacked. Click it`,
+        why: offTurn ?? (used.includes('horde') ? 'once a turn' : (t.targets ?? []).length ? null : 'after a weapon attack'),
+        pick: { kind: 'target', intent: 'horde.break', name: 'Horde Breaker', send: { type: 'horde.break', creatureId: c.id, attackId: a.id } },
+      });
+    }
+  }
+  if (h.volley && o.inCombat && c.attacks.some((a) => a.kind === 'ranged'))
+    out.push({
+      key: 'volley',
+      name: 'Volley',
+      cost: 'action',
+      title: 'Your action: a ranged weapon attack at the creature you click and at every other creature within 10 ft of it, each with its own roll',
+      why: action ?? (t.attacksMade > 0 ? 'before your first attack' : null),
+      pick: { kind: 'target', intent: 'hunt.volley', name: 'Volley', send: { type: 'hunt.volley', creatureId: c.id } },
+    });
+  const melee = c.attacks.find((a) => a.kind === 'melee');
+  if (h.whirlwind && o.inCombat && melee && !c.traits?.kengo?.whirlwind)
+    out.push({
+      key: 'whirlwind-attack',
+      name: 'Whirlwind Attack',
+      cost: 'action',
+      title: `Your action: a ${melee.name} attack at every enemy within your reach, each with its own roll`,
+      why: action ?? (t.attacksMade > 0 ? 'before your first attack' : null),
+      intent: { type: 'whirlwind', creatureId: c.id, attackId: melee.id },
+    });
+  if (h.bringDown) {
+    const readied = c.effects.some((fx) => fx.mods.bringDown);
+    const spent = (c.usesSpent?.['bring-it-down'] ?? 0) >= 1;
+    out.push({
+      key: 'bring-it-down',
+      name: 'Bring It Down',
+      cost: 'free',
+      title: readied
+        ? 'Readied: your next weapon hit deals 2d8 more and may knock the creature prone with speed 0. Click to stand it down'
+        : `Ready it for your next weapon hit: 2d8 more, and a DC ${h.dc} Strength save or prone with speed 0 (flying too) until the end of its next turn; once a short rest`,
+      why: readied ? null : spent ? 'used: back after a short or long rest' : null,
+      intent: { type: 'bring.ready', creatureId: c.id, on: !readied },
+      lit: readied,
+    });
+  }
+  if (h.mistwalk) {
+    const left = h.mistwalk - (c.usesSpent?.['mistwalk'] ?? 0);
+    out.push({
+      key: 'mistwalk',
+      name: 'Mistwalk',
+      cost: 'bonus',
+      title: `${left} left until a long rest: into the mist and out up to 30 ft away, provoking nothing; your next weapon attack this turn has advantage and deals 1d6 more. Click where`,
+      why: (o.inCombat ? bonus : null) ?? (left < 1 ? 'none left until a long rest' : null),
+      pick: { kind: 'spot', name: 'Mistwalk', rangeFt: 30, send: { type: 'mistwalk', creatureId: c.id } },
+    });
+  }
+  return out;
 }
 
 /** Everything rarer it can do now, or could on its turn (with why not). */
@@ -287,6 +371,7 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
         pick: { kind: 'dryad', points: [], count: circle.swarms, swarm: true },
       });
   }
+  out.push(...huntActs(c, o, action, bonus, offTurn));
   /* The cleric's call: percentile dice, answered at or under the cleric's level (the GM says how). */
   if (c.traits?.divineIntervention) {
     const called = c.usesSpent?.['divine-intervention'] ?? 0;

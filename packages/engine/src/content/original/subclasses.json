@@ -1789,14 +1789,16 @@
               {
                 "id": "scale-splitter",
                 "name": "Scale-Splitter",
-                "summary": "Your weapon attacks find the gap between scales: 1d4 extra piercing damage. You resist fire, know History, and always know Wyrmfire.",
+                "summary": "Once on each of your turns, a weapon hit pries a scale loose: 1d6 extra piercing damage, and the next attack roll against that creature before your next turn has advantage. You resist fire, know History, and always know Wyrmfire.",
                 "automated": true,
                 "data": {
+                  "hunt": "scale-splitter",
                   "weapon": {
                     "needs": ["simple", "martial"],
                     "extra": {
-                      "dice": "1d4",
-                      "type": "piercing"
+                      "dice": "1d6",
+                      "type": "piercing",
+                      "oncePerTurn": true
                     }
                   }
                 }
@@ -1817,12 +1819,15 @@
           "grants": {
             "features": [
               {
-                "id": "wyrm-sense",
-                "name": "Wyrm Sense",
-                "summary": "Add your Wisdom modifier to initiative.",
+                "id": "dragonhide-cloak",
+                "name": "Dragonhide Cloak",
+                "summary": "When you make a Dexterity save against an effect that deals half damage on a success, you take none on a success and half on a failure. You have advantage on saves against being frightened.",
                 "automated": true,
                 "data": {
-                  "initiative": "wis"
+                  "evasion": true,
+                  "saveAdvantage": {
+                    "vs": "frightened"
+                  }
                 }
               }
             ]
@@ -1832,18 +1837,16 @@
           "grants": {
             "features": [
               {
-                "id": "scale-splitter",
-                "name": "Scale-Splitter",
-                "summary": "Your weapon attacks find the gap between scales: 1d8 extra piercing damage.",
+                "id": "bring-it-down",
+                "name": "Bring It Down",
+                "summary": "Once per short rest, ready this before a weapon hit (no action). The hit deals 2d8 extra damage, and the creature makes a Strength save against your spell save DC: on a failure it falls prone and its speed, flying included, is 0 until the end of its next turn.",
                 "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "short"
+                },
                 "data": {
-                  "weapon": {
-                    "needs": ["simple", "martial"],
-                    "extra": {
-                      "dice": "1d8",
-                      "type": "piercing"
-                    }
-                  }
+                  "hunt": "bring-down"
                 }
               }
             ]
@@ -1867,15 +1870,17 @@
                 "automated": true
               },
               {
-                "id": "from-the-grey",
-                "name": "From the Grey",
-                "summary": "Your ranged weapon attacks deal +2 damage.",
+                "id": "mistwalk",
+                "name": "Mistwalk",
+                "summary": "As a bonus action, you step into mist and out of it up to 30 ft away, in a space you can see, without provoking opportunity attacks. Your next weapon attack this turn has advantage and deals 1d6 extra damage. You can do this a number of times equal to your proficiency bonus per long rest.",
                 "automated": true,
+                "uses": {
+                  "max": 0,
+                  "per": "long",
+                  "pb": 1
+                },
                 "data": {
-                  "weapon": {
-                    "kind": "ranged",
-                    "damage": 2
-                  }
+                  "hunt": "mistwalk"
                 }
               }
             ]
@@ -1894,13 +1899,14 @@
           "grants": {
             "features": [
               {
-                "id": "moor-stride",
-                "name": "Moor Stride",
-                "summary": "+10 ft speed while not in heavy armor.",
+                "id": "grey-stride",
+                "name": "Grey Stride",
+                "summary": "+10 ft speed while not in heavy armor, and you can Disengage as a bonus action.",
                 "automated": true,
                 "data": {
                   "speedBonus": 10,
-                  "speedWhen": "not-heavy"
+                  "speedWhen": "not-heavy",
+                  "hunt": "grey-stride"
                 }
               }
             ]
@@ -1912,13 +1918,10 @@
               {
                 "id": "ghost-shot",
                 "name": "Ghost Shot",
-                "summary": "Your ranged weapon attacks crit on a 19 or 20.",
+                "summary": "Once on each of your turns, when you hit with a weapon attack you made with advantage, the creature makes a Wisdom save against your spell save DC or is frightened of you until the end of its next turn.",
                 "automated": true,
                 "data": {
-                  "weapon": {
-                    "kind": "ranged",
-                    "critOn": 19
-                  }
+                  "hunt": "ghost-shot"
                 }
               }
             ]

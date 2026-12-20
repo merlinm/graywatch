@@ -66,7 +66,9 @@ export type Action =
         | 'attack'
         | 'shaft.storm'
         | 'school'
-        | 'crossing';
+        | 'crossing'
+        | 'horde.break'
+        | 'hunt.volley';
       name: string;
       send?: object;
       /** The field the creature clicked goes in, when not targetId (Puppet's String's victim). */

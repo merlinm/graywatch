@@ -102,6 +102,32 @@ export interface GmFeature {
  * id replaces an earlier one, so a feature that grows is restated with
  * bigger numbers at the level it grows.
  */
+/** A ranger archetype's feature (FeatureData.hunt): the Hunter's choices, Wyrmstalker's and Fogwalker's. */
+export type HuntFeature =
+  | 'giant-killer'
+  | 'horde-breaker'
+  | 'escape-horde'
+  | 'multiattack-defense'
+  | 'volley'
+  | 'whirlwind'
+  | 'scale-splitter'
+  | 'bring-down'
+  | 'mistwalk'
+  | 'grey-stride'
+  | 'ghost-shot';
+
+const HUNT_KEY = {
+  'giant-killer': 'giantKiller',
+  'horde-breaker': 'hordeBreaker',
+  'escape-horde': 'escapeHorde',
+  'multiattack-defense': 'multiDefense',
+  volley: 'volley',
+  whirlwind: 'whirlwind',
+  'scale-splitter': 'scaleSplitter',
+  'bring-down': 'bringDown',
+  'ghost-shot': 'ghostShot',
+} as const;
+
 export interface FeatureData {
   [key: string]: unknown;
   /** Armor class without armor: base + these abilities' modifiers (the best such formula counts). `noShield`: not with a shield either. */
@@ -215,6 +241,8 @@ export interface FeatureData {
   crossroads?: 'turn' | 'crossing';
   /** Druid circles: CreatureTraits.circle (Ash, Stone, Wild Heart, Hive). */
   circle?: 'green' | 'phoenix' | 'stonefall' | 'unmoved' | 'aspect' | 'twin' | 'roar' | 'swarm' | 'jelly' | 'hive';
+  /** Ranger archetypes: CreatureTraits.hunt (the Hunter's choices, Wyrmstalker, Fogwalker). */
+  hunt?: HuntFeature;
   /** Executioner: CreatureTraits.executioner (Grim Tally with Heavy Hand, Cleave, Finishing Blow, Reap). */
   grimTally?: boolean;
   cleave?: boolean;
@@ -2434,6 +2462,13 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
       if (k === 'twin') ci.aspects = 2;
       if (k === 'swarm') ci.swarms = Math.max(ci.swarms ?? 0, 1);
       if (k === 'hive') ci.swarms = 2;
+    }
+    if (f.data?.hunt) {
+      const h = (traits.hunt ??= { dc: 8 + prof + mods.wis });
+      const k = f.data.hunt;
+      if (k === 'mistwalk') h.mistwalk = prof;
+      else if (k === 'grey-stride') traits.bonusDisengage = true;
+      else h[HUNT_KEY[k]] = true;
     }
     if (f.data?.earthshaker) traits.earthshaker = { uses: Math.max(1, mods.con), dc: 8 + prof + mods.str };
     if (f.data?.grimTally || f.data?.cleave || f.data?.finishingBlow || f.data?.reap) {

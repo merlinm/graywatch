@@ -589,6 +589,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       break;
     }
     case 'crossing.taken':
+    case 'mist.walked':
     case 'aspect.taken':
     case 'swarm.called':
     case 'sun.flared': {
@@ -599,6 +600,17 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'green.grown': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'green'];
+      break;
+    }
+    case 'ghost.shot': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), 'ghost-shot'];
+      break;
+    }
+    /* Multiattack Defense: marked on the attacker's turn, so it is gone when that turn ends. */
+    case 'defense.braced': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) turn.usedOnce = [...(turn.usedOnce ?? []), `braced:${e.targetId}`];
       break;
     }
     case 'swarm.commanded': {
@@ -844,6 +856,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       /* Flourish: the next attack roll took its bonus. */
       if (!e.reaction) delete turn.poised;
       if (e.reaction) turn.reactionUsed = true;
+      else if (e.horde) turn.usedOnce = [...(turn.usedOnce ?? []), 'horde'];
       else if (e.whirlwind || e.ballet || e.cleave || e.ricochet || e.skewer || e.volley) break;
       else if (e.followThrough) turn.followThrough = true;
       else if (e.flurry) turn.flurry = Math.max(0, (turn.flurry ?? 0) - 1);

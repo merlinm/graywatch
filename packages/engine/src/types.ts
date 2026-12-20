@@ -355,6 +355,23 @@ export interface CreatureTraits {
     swarms?: number;
     jelly?: boolean;
   };
+  /**
+   * Ranger archetypes, at the ranger's spell DC. Hunter: Giant Killer, Horde Breaker, Escape the Horde, Multiattack Defense, Volley,
+   * Whirlwind Attack. Wyrmstalker: Scale-Splitter, Bring It Down. Fogwalker: Mistwalk (its uses), Ghost Shot.
+   */
+  hunt?: {
+    dc: number;
+    giantKiller?: boolean;
+    hordeBreaker?: boolean;
+    escapeHorde?: boolean;
+    multiDefense?: boolean;
+    volley?: boolean;
+    whirlwind?: boolean;
+    scaleSplitter?: boolean;
+    bringDown?: boolean;
+    mistwalk?: number;
+    ghostShot?: boolean;
+  };
   /** Noon Heat (Sunforged): raging, it resists fire, sheds light like a torch, and enemies starting their turn within 5 ft take its rage bonus in fire. */
   noonHeat?: boolean;
   /** Sunstrike (Sunforged): once a turn, raging, a melee weapon hit sets the target glowing (no hiding unseen, the next attack on it with advantage). */
@@ -1067,6 +1084,10 @@ export interface EffectMods {
   divineSmite?: number;
   /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
   stunningStrike?: boolean;
+  /** Bring It Down (Wyrmstalker): readied for the next weapon hit, which spends the use. */
+  bringDown?: boolean;
+  /** Mistwalk (Fogwalker): the next weapon attack this turn has advantage and deals 1d6 more. */
+  mistwalk?: boolean;
   /** Venom Fang, readied: the next unarmed hit (once a turn) spends 1 ki for 2d6 poison and a Con save against being poisoned. */
   venomReady?: boolean;
   /** Resonance: how many rings an Iron Bell monk (the caster) has left on it, 1 to 3. */
@@ -1257,6 +1278,8 @@ export interface HitCarry {
   technique?: Technique;
   /** Venom Fang on an unarmed hit: readied, for 1 ki (`ki`), or free with Thousand Fangs (`free`). */
   venom?: 'ki' | 'free';
+  /** The roll to hit had advantage (Ghost Shot). */
+  advantaged?: boolean;
 }
 
 /**
@@ -2193,6 +2216,12 @@ export type SceneIntent =
   | { type: 'stonefall'; creatureId: string }
   /** Aspect of the Wild (Circle of the Wild Heart): a Wild Shape use, the aspects taken (as many as the druid holds at once). */
   | { type: 'aspect'; creatureId: string; aspects: Aspect[] }
+  /** Ranger archetypes: Giant Killer (a reaction, on the big creature's turn), Horde Breaker, Volley, Bring It Down readied, Mistwalk. */
+  | { type: 'giant.kill'; creatureId: string; targetId: string; attackId?: string }
+  | { type: 'horde.break'; creatureId: string; targetId: string; attackId: string }
+  | { type: 'hunt.volley'; creatureId: string; targetId: string; attackId?: string }
+  | { type: 'bring.ready'; creatureId: string; on: boolean }
+  | { type: 'mistwalk'; creatureId: string; point: Cell }
   /** Call the Swarm (Circle of the Hive): a Wild Shape use, a swarm at each point. */
   | { type: 'swarm.call'; creatureId: string; points: Cell[] }
   | { type: 'shield.bash'; creatureId: string; targetId: string }
@@ -2672,6 +2701,10 @@ export type SceneEvent =
   | { type: 'phoenix.rose'; creatureId: string }
   | { type: 'stone.fell'; creatureId: string; cost: 'action' | 'none' }
   | { type: 'aspect.taken'; creatureId: string; aspects: Aspect[]; cost: 'bonus' | 'none' }
+  /** Multiattack Defense: the attacker's other attacks on `targetId` this turn face +4 AC. */
+  | { type: 'defense.braced'; creatureId: string; targetId: string }
+  | { type: 'mist.walked'; creatureId: string; cost: 'bonus' | 'none' }
+  | { type: 'ghost.shot'; creatureId: string; targetId: string }
   | { type: 'swarm.called'; creatureId: string; swarms: string[]; cost: 'bonus' | 'none' }
   /** A swarm has acted this turn; the bonus action that commands one commands them all. */
   | { type: 'swarm.commanded'; creatureId: string; swarmId: string }
@@ -2880,6 +2913,8 @@ export type SceneEvent =
       cleave?: boolean;
       /** A Fletchwarden's shots: a ricochet, a creature along a skewer, a Storm of Shafts (none costs an attack); Nock and Loose (the bonus action). */
       ricochet?: boolean;
+      /** Horde Breaker's second attack (no attack of the Attack action spent). */
+      horde?: boolean;
       skewer?: boolean;
       volley?: boolean;
       nock?: boolean;

@@ -3333,6 +3333,7 @@ export function ScenePage({
               specials={specialActs(menuC, {
                 inCombat: !!combat && menuC.inCombat,
                 isTurn: activeId === menuC.id,
+                turnId: activeId,
                 engineOff,
                 zones: movableZones(menuC.id),
                 creatures: board.creatures,

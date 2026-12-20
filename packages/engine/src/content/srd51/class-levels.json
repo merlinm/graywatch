@@ -1717,7 +1717,10 @@
                             "id": "giant-killer",
                             "name": "Giant Killer",
                             "summary": "When a Large or larger creature within 5 ft hits or misses you, you can use your reaction to attack it right after.",
-                            "automated": false
+                            "automated": true,
+                            "data": {
+                              "hunt": "giant-killer"
+                            }
                           }
                         ]
                       }
@@ -1731,7 +1734,10 @@
                             "id": "horde-breaker",
                             "name": "Horde Breaker",
                             "summary": "Once per turn, when you make a weapon attack, you can attack a second creature within 5 ft of the first with the same weapon.",
-                            "automated": false
+                            "automated": true,
+                            "data": {
+                              "hunt": "horde-breaker"
+                            }
                           }
                         ]
                       }
@@ -2124,7 +2130,10 @@
                         "id": "escape-the-horde",
                         "name": "Escape the Horde",
                         "summary": "Opportunity attacks against you have disadvantage.",
-                        "automated": false
+                        "automated": true,
+                        "data": {
+                          "hunt": "escape-horde"
+                        }
                       }
                     ]
                   }
@@ -2138,7 +2147,10 @@
                         "id": "multiattack-defense",
                         "name": "Multiattack Defense",
                         "summary": "When a creature hits you with an attack, you gain +4 AC against its other attacks this turn.",
-                        "automated": false
+                        "automated": true,
+                        "data": {
+                          "hunt": "multiattack-defense"
+                        }
                       }
                     ]
                   }
@@ -2333,7 +2345,10 @@
                         "id": "volley",
                         "name": "Volley",
                         "summary": "As an action, make a ranged attack against every creature within 10 ft of a point in your weapon's range, each with its own roll and its own ammunition.",
-                        "automated": false
+                        "automated": true,
+                        "data": {
+                          "hunt": "volley"
+                        }
                       }
                     ]
                   }
@@ -2347,7 +2362,10 @@
                         "id": "whirlwind-attack",
                         "name": "Whirlwind Attack",
                         "summary": "As an action, make a melee attack against every creature within 5 ft of you, each with its own roll.",
-                        "automated": false
+                        "automated": true,
+                        "data": {
+                          "hunt": "whirlwind"
+                        }
                       }
                     ]
                   }

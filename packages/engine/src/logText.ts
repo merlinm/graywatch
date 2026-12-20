@@ -439,6 +439,12 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} calls ${p.swarms.length === 1 ? 'a swarm' : `${p.swarms.length} swarms`} of bees (Call the Swarm)`;
     case 'swarm.commanded':
       return null;
+    case 'defense.braced':
+      return `${name(p.targetId)} reads ${name(p.creatureId)}'s next blows (Multiattack Defense)`;
+    case 'mist.walked':
+      return `${name(p.creatureId)} steps into the mist (Mistwalk)`;
+    case 'ghost.shot':
+      return `${name(p.creatureId)}'s shot comes out of nowhere at ${name(p.targetId)} (Ghost Shot)`;
     case 'crossing.taken':
       return `${name(p.creatureId)} and ${name(p.targetId)} trade places (Crossing)`;
     case 'storm.surged':

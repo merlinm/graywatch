@@ -260,6 +260,11 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'crossing',
   'stonefall',
   'aspect',
+  'giant.kill',
+  'horde.break',
+  'hunt.volley',
+  'bring.ready',
+  'mistwalk',
   'swarm.call',
   'sun.flare',
   'stun.ready',
@@ -338,6 +343,11 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'crossing',
   'stonefall',
   'aspect',
+  'giant.kill',
+  'horde.break',
+  'hunt.volley',
+  'bring.ready',
+  'mistwalk',
   'swarm.call',
   'sun.flare',
   'smite.ready',
@@ -1622,6 +1632,16 @@ function prepareAttack(
       ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
     }
   }
+  /* Escape the Horde: an opportunity attack on a Hunter who chose it rolls with disadvantage. */
+  if (!ruled && reaction && t.traits?.hunt?.escapeHorde && c.w.scene.pending?.moverId === t.id) {
+    ctx.disadvantage = [...ctx.disadvantage, 'Escape the Horde'];
+    ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
+  }
+  /* Mistwalk: the Fogwalker's first weapon attack out of the mist has advantage. */
+  if (!ruled && !spellId && !reaction && attacker.effects.some((fx) => fx.mods.mistwalk)) {
+    ctx.advantage = [...ctx.advantage, 'Mistwalk'];
+    ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
+  }
   return { ctx, t, attacker, braced, guard };
 }
 
@@ -1727,7 +1747,8 @@ function typedRoll(natural: number[], mode: RollMode): D20Roll {
 }
 
 /** How an attack is made, beyond the Attack action: each spends what it spends (scene.ts, attack.rolled). */
-type How = 'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | 'cleave' | 'ricochet' | 'skewer' | 'volley' | 'nock' | 'flurry' | null;
+type How =
+  'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | 'cleave' | 'ricochet' | 'skewer' | 'volley' | 'nock' | 'flurry' | 'horde' | null;
 
 function resolveAttack(
   c: Ctx,
@@ -1807,7 +1828,10 @@ function attackToHit(
     mirror = { natural, needed, images, struck: natural >= needed };
   }
   /* An Arrow-catching shield: +2 AC against ranged attacks. */
-  const targetAc = (mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac) + (t.traits?.arrowCatching && ctx.attack.kind === 'ranged' ? 2 : 0);
+  /* Multiattack Defense: after this attacker's hit this turn, +4 AC against its other attacks. */
+  const bracedAgainst = !!t.traits?.hunt?.multiDefense && (c.w.scene.combat?.turns[attackerId]?.usedOnce ?? []).includes(`braced:${t.id}`);
+  const targetAc =
+    (mirror?.struck ? 10 + abilityMod(t.abilities.dex) : t.ac) + (t.traits?.arrowCatching && ctx.attack.kind === 'ranged' ? 2 : 0) + (bracedAgainst ? 4 : 0);
   const roll: D20Roll =
     fixed !== undefined
       ? { mode: 'normal', rolls: [fixed], natural: fixed }
@@ -1916,6 +1940,9 @@ function attackToHit(
   for (const fx of attacker.effects) if (fx.mods.rattled) loseEffect(c, attackerId, fx.id, 'its attack used it');
   /* Dazzling Shell: so is the glare. */
   for (const fx of attacker.effects) if (fx.mods.dazzled) loseEffect(c, attackerId, fx.id, 'its attack used it');
+  /* Mistwalk: spent by the weapon attack it favoured, hit or miss. */
+  const mist = !spellId && !reaction ? attacker.effects.find((fx) => fx.mods.mistwalk) : undefined;
+  if (mist) loseEffect(c, attackerId, mist.id, 'its attack used it', true);
   /* Invisibility ends with the attack (a spell's attacks end it once the spell is cast). */
   if (!spellId) for (const fx of attacker.effects) if (fx.mods.untilActs) loseEffect(c, attackerId, fx.id, `${attacker.name} attacked`);
   /* An attack on a duplicate harms no one; a hit destroys the duplicate. */
@@ -1937,6 +1964,10 @@ function attackToHit(
     dice: '1d8',
     type: s === 'flare' ? ('radiant' as const) : (ctx.attack.damage[0]?.type ?? 'piercing'),
   }));
+  /* Multiattack Defense: a hit on its own turn braces the Hunter against this attacker's others. */
+  if (t.traits?.hunt?.multiDefense && attackerId !== t.id && c.w.scene.combat?.order[c.w.scene.combat.turnIndex] === attackerId && !bracedAgainst)
+    scene(c, { type: 'defense.braced', creatureId: attackerId, targetId: t.id });
+  const mistDice = mist ? [{ dice: '1d6', type: ctx.attack.damage[0]?.type ?? ('piercing' as const) }] : [];
   return {
     outcome,
     carry: {
@@ -1945,9 +1976,12 @@ function attackToHit(
       attack: ctx.attack,
       extras: extras.map((x) => x.id),
       crit: outcome === 'crit',
+      ...(favoured(roll.mode) ? { advantaged: true } : {}),
       ...(spellId ? { spellId } : {}),
       ...(partnered ? { bonusDamage: partnered.roll } : {}),
-      ...(star || shaftDice.length ? { extraDice: [...(star ? [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] : []), ...shaftDice] } : {}),
+      ...(star || shaftDice.length || mistDice.length
+        ? { extraDice: [...(star ? [{ dice: star.traits!.guidingStar!.dice, type: 'radiant' as const }] : []), ...shaftDice, ...mistDice] }
+        : {}),
       ...(nocked ? { shaft: { shots: [...nocked.shots], natural: roll.natural, impact } } : {}),
       ...(how === 'flurry' && attacker.traits?.monk?.openHand ? { technique: attacker.turn.technique ?? 'topple' } : {}),
       ...(venomOf(c, attacker, ctx.attack, spellId) ? { venom: venomOf(c, attacker, ctx.attack, spellId)! } : {}),
@@ -2005,6 +2039,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
     /* Divine Smite, readied: its slot's radiant dice. */
     ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const }] : []),
+    /* Bring It Down, readied: 2d8 more of the weapon's own. */
+    ...(bringingDown(attacker, carry) ? [{ dice: '2d8', bonus: 0, type: own ?? ('piercing' as const) }] : []),
     /* Guiding Star's light on the hit it made. */
     ...(carry.extraDice ?? []).map((d) => ({ dice: d.dice, bonus: 0, type: d.type })),
     /* Venom Fang: 2d6 poison on the unarmed hit that carries it. */
@@ -2123,6 +2159,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   if (carry.venom) venomFang(c, view(c, attackerId), targetId, carry.venom);
   if (carry.technique) openHand(c, view(c, attackerId), targetId, carry.technique);
   if (!spellId && carry.attack.id === 'unarmed' && attacker.traits?.ironBell?.resonance) ring(c, attackerId, targetId);
+  /* Wyrmstalker and Fogwalker: Bring It Down, Scale-Splitter, Ghost Shot. */
+  if (!spellId) huntOnHit(c, attackerId, targetId, carry, bringingDown(attacker, carry));
   /* Divine Smite: the hit spends the readied slot. */
   if (divine) {
     live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
@@ -3124,6 +3162,94 @@ function wildShapeUse(c: Ctx, who: Creature, reason: string) {
   const spent = who.usesSpent?.['wild-shape'] ?? 0;
   if (spent >= ws.uses) fail('invalid', `${who.name} has no Wild Shape left until a rest`);
   live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'wild-shape', used: spent + 1, reason });
+}
+
+/** Bring It Down, readied, on a weapon hit with its use not yet spent: the effect that readies it. */
+function bringingDown(attacker: Creature, carry: HitCarry): CreatureEffect | null {
+  if (carry.spellId || !attacker.traits?.hunt?.bringDown || (attacker.usesSpent?.['bring-it-down'] ?? 0) >= 1) return null;
+  return attacker.effects.find((x) => x.mods.bringDown) ?? null;
+}
+
+/* ---------------- ranger archetypes ---------------- */
+
+/** A weapon hit's ranger riders: Bring It Down (readied), Scale-Splitter's opening, Ghost Shot's dread. */
+function huntOnHit(c: Ctx, attackerId: string, targetId: string, carry: HitCarry, bring: CreatureEffect | null) {
+  const a = creatureOf(c.w, attackerId);
+  const h = a?.traits?.hunt;
+  if (!a || !h) return;
+  const standing = () => {
+    const t = creatureOf(c.w, targetId);
+    return t && isAlive(t) && !t.death.dead ? t : null;
+  };
+  const fight = (x: Creature) => !!c.w.scene.combat && x.inCombat;
+  if (bring) {
+    live(c, a.id, { type: 'uses.spent', targetId: a.id, featureId: 'bring-it-down', used: (a.usesSpent?.['bring-it-down'] ?? 0) + 1, reason: 'Bring It Down' });
+    loseEffect(c, a.id, bring.id, 'it struck', true);
+    const t = standing();
+    if (t) {
+      const f = fight(t);
+      const pinned: CreatureEffect = {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-brought-${t.id}`,
+        spellId: 'bring-it-down',
+        name: 'Brought Down',
+        caster: refOf(c, a.id),
+        concentration: false,
+        conditions: [],
+        mods: { speedTimes: 0 },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: f ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: f ? turnMark(c) : null,
+      };
+      requestSave(c, t, 'str', h.dc, 'Bring It Down', a.id, { op: 'spell', damage: [], half: false, effect: pinned, prone: true });
+    }
+  }
+  /* Scale-Splitter: the once-a-turn hit opens a gap; the next attack roll on it, before the Wyrmstalker's next turn, has advantage. */
+  const split = carry.extras.includes('scale-splitter') ? standing() : null;
+  if (split && split.id !== a.id) {
+    for (const fx of split.effects) if (fx.spellId === 'scale-splitter') loseEffect(c, split.id, fx.id, 'split anew', true);
+    gainEffect(c, split.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-split`,
+      spellId: 'scale-splitter',
+      name: 'Split Scale',
+      caster: refOf(c, a.id),
+      concentration: false,
+      conditions: [],
+      mods: { guided: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 6,
+      tickOn: a.id,
+      nextTurn: true,
+    });
+  }
+  /* Ghost Shot: once a turn, a hit made with advantage: a Wisdom save or frightened until the end of the target's next turn. */
+  const turn = c.w.scene.combat?.turns[a.id];
+  const ghost = h.ghostShot && carry.advantaged && turn && !(turn.usedOnce ?? []).includes('ghost-shot') ? standing() : null;
+  if (ghost && ghost.id !== a.id && isHostile(a, ghost)) {
+    scene(c, { type: 'ghost.shot', creatureId: a.id, targetId: ghost.id });
+    const f = fight(ghost);
+    requestSave(c, ghost, 'wis', h.dc, 'Ghost Shot', a.id, {
+      op: 'spell',
+      damage: [],
+      half: false,
+      effect: {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-ghost-${ghost.id}`,
+        spellId: 'ghost-shot',
+        name: 'Ghost Shot',
+        caster: refOf(c, a.id),
+        concentration: false,
+        conditions: ['frightened'],
+        mods: {},
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: f ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: f ? turnMark(c) : null,
+      },
+    });
+  }
 }
 
 /** Divine Smite, readied for this hit: a melee weapon hit, with a slot of its level still left. 2d8, 1d8 a level above 1st, at most 5d8; 1d8 more on undead and fiends. */
@@ -8338,6 +8464,130 @@ const HANDLERS: Handlers = {
     }
   },
 
+  /* Giant Killer (Hunter): on a Large or bigger creature's turn, once it has attacked the Hunter from within 5 ft, the Hunter's reaction strikes back. */
+  'giant.kill'(c, i) {
+    inMode(c, 'combat');
+    noPending(c);
+    const who = view(c, i.creatureId);
+    control(c, who);
+    if (!who.traits?.hunt?.giantKiller) fail('invalid', `${who.name} has no Giant Killer`);
+    if (who.hp === 0 || isIncapacitated(who) || who.death.dead) fail('incapacitated', `${who.name} cannot act`);
+    if (!canReact(who)) fail('no_action', `${who.name} cannot take a reaction now`);
+    const big = view(c, i.targetId);
+    const cb = c.w.scene.combat!;
+    if (cb.order[cb.turnIndex] !== big.id) fail('invalid', `Giant Killer answers on ${big.name}'s own turn`);
+    if (big.sizeFt < 10) fail('invalid', `${big.name} is not Large or larger`);
+    if (!withinFt(who, big, 5)) fail('out_of_reach', `${big.name} is not within 5 ft`);
+    if (!(cb.turns[big.id]?.targets ?? []).includes(who.id)) fail('invalid', `${big.name} has not attacked ${who.name} this turn`);
+    const attackId = i.attackId ?? reactionAttack(c, who.id, big.id) ?? fail('out_of_reach', `${who.name} has no melee attack that reaches ${big.name}`);
+    attackContext(board(c), who.id, big.id, attackId);
+    scene(c, { type: 'reaction.used', creatureId: who.id, name: 'Giant Killer', forId: null });
+    resolveAttack(c, who.id, big.id, attackId, true);
+  },
+
+  /* Horde Breaker (Hunter): once a turn, after a weapon attack, one more with a weapon at a second creature within 5 ft of one it attacked. */
+  'horde.break'(c, i) {
+    const a = acting(c, i.creatureId);
+    if (!a.traits?.hunt?.hordeBreaker) fail('invalid', `${a.name} has no Horde Breaker`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if ((a.turn.usedOnce ?? []).includes('horde')) fail('invalid', 'Horde Breaker is once a turn');
+    const struck = a.turn.targets ?? [];
+    if (!struck.length) fail('invalid', 'first attack a creature with a weapon');
+    if (struck.includes(i.targetId)) fail('invalid', 'Horde Breaker attacks a second creature, not one already attacked this turn');
+    const t = view(c, i.targetId);
+    const b = board(c);
+    if (!struck.some((id) => b.creatures[id] && withinFt(b.creatures[id]!, t, 5)))
+      fail('out_of_range', `${t.name} is not within 5 ft of a creature attacked this turn`);
+    const attack = a.attacks.find((x) => x.id === i.attackId) ?? fail('unknown_attack', 'no such attack');
+    attackContext(b, a.id, t.id, attack.id);
+    resolveAttack(c, a.id, t.id, attack.id, false, undefined, 'horde');
+  },
+
+  /* Volley (Hunter): an action; a ranged weapon attack at each creature within 10 ft of the one picked, each with its own roll. */
+  'hunt.volley'(c, i) {
+    if (!engineOn(c)) fail('engine_off', 'the rules engine is off: roll to hit and damage instead');
+    const a = acting(c, i.creatureId);
+    if (!a.traits?.hunt?.volley) fail('invalid', `${a.name} has no Volley`);
+    if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.turn.actionUsed || a.turn.attacksMade > 0) fail('no_action', `${a.name} has already used their action`);
+    const attack =
+      (i.attackId ? a.attacks.find((x) => x.id === i.attackId) : a.attacks.find((x) => x.kind === 'ranged')) ??
+      fail('invalid', `${a.name} has no ranged weapon`);
+    if (attack.kind !== 'ranged') fail('invalid', 'Volley takes a ranged weapon');
+    const centre = view(c, i.targetId);
+    const b = board(c);
+    const targets = c.w.scene.tokenOrder
+      .map((id) => b.creatures[id])
+      .filter((x): x is Creature => !!x && x.id !== a.id && !x.ethereal && isAlive(x) && !x.death.dead && (x.id === centre.id || withinFt(centre, x, 10)))
+      .filter((x) => canShoot(c, a.id, x.id, attack.id));
+    if (!targets.some((x) => x.id === centre.id)) attackContext(b, a.id, centre.id, attack.id);
+    if (!targets.length) fail('out_of_range', 'no one there is in range');
+    scene(c, { type: 'volley.loosed', creatureId: a.id, targetIds: targets.map((x) => x.id) });
+    for (const x of targets) if (canShoot(c, a.id, x.id, attack.id)) resolveAttack(c, a.id, x.id, attack.id, false, undefined, 'volley');
+  },
+
+  /* Bring It Down (Wyrmstalker): readied (or stood down) for the next weapon hit; once a short rest. */
+  'bring.ready'(c, i) {
+    const who = view(c, i.creatureId);
+    control(c, who);
+    if (!who.traits?.hunt?.bringDown) fail('invalid', `${who.name} cannot bring a creature down`);
+    const old = who.effects.find((fx) => fx.mods.bringDown);
+    if (!i.on) {
+      const ready = old ?? fail('invalid', 'nothing readied');
+      loseEffect(c, who.id, ready.id, 'stood down');
+      return;
+    }
+    if (old) fail('invalid', 'already readied');
+    if ((who.usesSpent?.['bring-it-down'] ?? 0) >= 1) fail('invalid', `${who.name} has used Bring It Down: it comes back after a short or long rest`);
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-bring`,
+      spellId: 'bring-it-down',
+      name: 'Bring It Down',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { bringDown: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+    });
+  },
+
+  /* Mistwalk (Fogwalker): a bonus action and a use; gone into mist and out up to 30 ft away, provoking nothing; the next weapon attack this turn has advantage and 1d6 more. */
+  mistwalk(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    const uses = who.traits?.hunt?.mistwalk ?? fail('invalid', `${who.name} cannot walk the mist`);
+    const spent = who.usesSpent?.['mistwalk'] ?? 0;
+    if (spent >= uses) fail('invalid', `${who.name} has no Mistwalk left until a long rest`);
+    const to = i.point;
+    if (!to || !Number.isFinite(to.x) || !Number.isFinite(to.y)) fail('invalid', 'give a point');
+    if (!withinFt(who, { pos: to, sizeFt: who.sizeFt }, 30)) fail('out_of_range', 'up to 30 ft away');
+    const b = board(c);
+    if (!fits(b.map, to, who.sizeFt)) fail('blocked', `${who.name} cannot stand there`);
+    if (occupantsAt(b, to, who.sizeFt, who.id).length) fail('occupied', 'that space is taken');
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'mistwalk', used: spent + 1, reason: 'Mistwalk' });
+    scene(c, { type: 'mist.walked', creatureId: who.id, cost: inFight ? 'bonus' : 'none' });
+    scene(c, { type: 'teleported', creatureId: who.id, from: { ...who.pos }, to: { ...to } });
+    for (const fx of who.effects.filter((x) => x.mods.mistwalk)) loseEffect(c, who.id, fx.id, 'walked again', true);
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-mist`,
+      spellId: 'mistwalk',
+      name: 'Out of the Mist',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { mistwalk: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: inFight ? null : c.w.scene.clock + 6,
+      tickOn: null,
+      untilTurnEnd: inFight ? turnMark(c) : null,
+      ...(inFight ? { untilTurnEndOf: who.id } : {}),
+    });
+  },
+
   /* Call the Swarm (Circle of the Hive): a bonus action and a Wild Shape use; a swarm of bees at each point within 30 ft, for a minute. */
   'swarm.call'(c, i) {
     const who = paladinActs(c, i.creatureId, 'bonus');
@@ -9199,11 +9449,14 @@ const HANDLERS: Handlers = {
   whirlwind(c, i) {
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'Whirlwind is for a turn in combat');
     const a = acting(c, i.creatureId);
-    if (!a.traits?.kengo?.whirlwind) fail('invalid', `${a.name} has no Whirlwind`);
+    /* The Kengo's (2 attacks each, 1 ki, a monk weapon) or the Hunter's Whirlwind Attack (1 each, any melee weapon). */
+    const kengo = !!a.traits?.kengo?.whirlwind;
+    if (!kengo && !a.traits?.hunt?.whirlwind) fail('invalid', `${a.name} has no Whirlwind`);
     if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
-    if (a.turn.actionUsed) fail('no_action', `${a.name} has already used their action`);
+    if (a.turn.actionUsed || (!kengo && a.turn.attacksMade > 0)) fail('no_action', `${a.name} has already used their action`);
     const attack = a.attacks.find((x) => x.id === i.attackId) ?? fail('unknown_attack', 'no such attack');
-    if (attack.kind !== 'melee' || !attack.monk) fail('invalid', 'Whirlwind takes a melee monk weapon (or an unarmed strike)');
+    if (attack.kind !== 'melee' || (kengo && !attack.monk))
+      fail('invalid', kengo ? 'Whirlwind takes a melee monk weapon (or an unarmed strike)' : 'Whirlwind Attack takes a melee weapon');
     /* Every enemy it could attack with it now: within reach, and seen or not, as an attack would allow. */
     const targets = c.w.scene.tokenOrder.filter((id) => {
       if (id === a.id) return false;
@@ -9217,10 +9470,10 @@ const HANDLERS: Handlers = {
       }
     });
     if (!targets.length) fail('out_of_reach', `no enemy is within ${a.name}'s reach`);
-    spendKi(c, a, 1, 'Whirlwind');
+    if (kengo) spendKi(c, a, 1, 'Whirlwind');
     scene(c, { type: 'whirlwind.started', creatureId: a.id, attackId: attack.id, targets });
     for (const id of targets)
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0; k < (kengo ? 2 : 1); k++) {
         const t = creatureOf(c.w, id);
         if (!t || !isAlive(t) || t.death.dead) break;
         resolveAttack(c, a.id, id, attack.id, false, undefined, 'whirlwind');
