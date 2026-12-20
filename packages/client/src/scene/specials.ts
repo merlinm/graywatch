@@ -246,6 +246,9 @@ function smiteActs(c: Creature): Special[] {
  * Sneak Attack (and whatever else waits on stealth); that attack turns it off, hit or miss. Free, any time;
  * shown only to a creature with something that stealth earns.
  */
+/** Stealth's icon on the turn's bar: an eye struck through. */
+export const STEALTH_ICON = 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6zM12 9.2a2.8 2.8 0 1 1 0 5.6a2.8 2.8 0 1 1 0-5.6M4 4l16 16';
+
 function stealthActs(c: Creature): Special[] {
   if (!usesStealth(c)) return [];
   const on = c.effects.some((fx) => fx.mods.stealth);
@@ -255,8 +258,8 @@ function stealthActs(c: Creature): Special[] {
       name: 'Stealth',
       cost: 'free',
       title: on
-        ? 'In stealth: the next attack has advantage and earns Sneak Attack, then stealth ends. Click to drop it'
-        : 'When the table agrees you are unseen: the next attack has advantage and earns Sneak Attack. That attack ends it',
+        ? 'In stealth: the next effect that calls for it uses it (the next attack has advantage and earns Sneak Attack), then it ends. Click to drop it'
+        : "Use stealth in the next effect that calls for it: the next attack has advantage and earns Sneak Attack (a Nightshade's substance is saved against with disadvantage). That attack ends it",
       why: null,
       intent: { type: 'stealth.set', creatureId: c.id, on: !on },
       lit: on,

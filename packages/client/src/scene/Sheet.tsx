@@ -585,7 +585,8 @@ export function Sheet({
       }
       return next;
     });
-  const specials = specialActs(c, { inCombat, isTurn, engineOff, zones, creatures, companions: sheet?.companions });
+  /* Stealth is on the turn's bar at the map's foot (and the start menu), not here. */
+  const specials = specialActs(c, { inCombat, isTurn, engineOff, zones, creatures, companions: sheet?.companions }).filter((x) => x.key !== 'stealth');
   const subtitle = sheet
     ? sheet.classes && sheet.classes.length > 1
       ? `${tail(sheet.subrace ?? sheet.race)} ${sheet.classes.map((k) => `${tail(k.classId)} ${k.level}`).join(' / ')}`

@@ -696,6 +696,13 @@ const PLAYER_AREAS: Area[] = [
         why: 'move and still attack.',
       },
       {
+        key: 'b-stealth',
+        sel: '[data-help="turn"] .turn-act[aria-label^="Stealth"]',
+        title: 'Stealth',
+        what: 'the eye struck through, free at any time: use stealth in the next effect that calls for it. Your next attack has advantage and earns Sneak Attack, then it goes out. Only for those with something stealth earns.',
+        why: 'strike from hiding.',
+      },
+      {
         key: 'b-action',
         sel: '[data-help="turn"] .turn-pip.action',
         title: 'Action',

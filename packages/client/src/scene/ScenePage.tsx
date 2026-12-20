@@ -77,6 +77,7 @@ import {
   SHOT_NAME,
   SIGIL_NAME,
   weaponEffect,
+  usesStealth,
 } from '@graywatch/engine';
 import { GmRollSwitches, PlayerRollPick } from '../rolls';
 import { ConcentrationBar, StatusStrip } from '../status';
@@ -119,7 +120,7 @@ import { helpHref } from '../help/guides';
 import { MapHelp, type AreaKey } from './MapHelp';
 import { PortraitFx } from '../character/PortraitFx';
 import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
-import { specialActs } from './specials';
+import { specialActs, STEALTH_ICON } from './specials';
 import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
 import { Encounter, inEncounter } from './Encounter';
 import { effectiveMode, loadMapView, normYaw, showDoors, MapView, saveMapView, type MapViewPrefs } from './MapView';
@@ -3389,7 +3390,7 @@ export function ScenePage({
               const noop = () => {};
               return (
                 <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
-                  <TurnPips c={helpTurn} onAct={shownOff ? undefined : noop} onHelp={shownOff || helpTurn.singer ? undefined : noop} />
+                  <TurnPips c={helpTurn} onAct={shownOff ? undefined : noop} onHelp={shownOff || helpTurn.singer ? undefined : noop} onStealth={noop} />
                   <button className="primary" disabled>
                     End turn
                   </button>
@@ -3406,6 +3407,7 @@ export function ScenePage({
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
                 onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
                 onFastHands={engineOff ? undefined : () => void submit({ type: 'fast.hands', creatureId: activeId })}
+                onStealth={(on) => void submit({ type: 'stealth.set', creatureId: activeId, on })}
                 helping={action?.kind === 'help' && selected === activeId}
                 inspiring={action?.kind === 'target' && action.intent === 'inspire' && selected === activeId}
                 onFont={
@@ -3776,8 +3778,11 @@ function TurnPips({
   inspiring = false,
   onInspire,
   onFont,
+  onStealth,
 }: {
   c: Creature;
+  /** Stealth (house rule): on or off, free and any time, with the engine off too. */
+  onStealth?(on: boolean): void;
   /** Sorcery points: the sorcerer's gem, clicked, opens Font of Magic's menu by it. */
   onFont?(at: DOMRect): void;
   /** Bardic Inspiration: the bard's dice left, clicked, pick whom to give one (a bonus action). */
@@ -3948,6 +3953,7 @@ function TurnPips({
   ) : null;
   /* An inspiration die this creature holds: spent on its own. */
   const held = c.effects.find((fx) => fx.mods.inspired);
+  const hidden = c.effects.some((fx) => fx.mods.stealth);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
   const left = movementBudget(c);
   const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
@@ -3995,6 +4001,24 @@ function TurnPips({
             </svg>
           </button>
         ))}
+      {onStealth && usesStealth(c) && (
+        <button
+          type="button"
+          className={`turn-act ${hidden ? 'on' : ''}`}
+          title={
+            hidden
+              ? 'In stealth: the next effect that calls for it uses it (the next attack has advantage and earns Sneak Attack), then it ends. Click to drop it'
+              : "Stealth (free): use stealth in the next effect that calls for it: the next attack has advantage and earns Sneak Attack (a Nightshade's substance is saved against with disadvantage). That attack ends it"
+          }
+          aria-label={hidden ? 'Stealth (on): drop it' : 'Stealth (free)'}
+          aria-pressed={hidden}
+          onClick={() => onStealth(!hidden)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={STEALTH_ICON} />
+          </svg>
+        </button>
+      )}
       {pips.map((p) =>
         p.key === 'action' && surgeLeft > 0 ? (
           <button

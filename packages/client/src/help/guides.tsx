@@ -230,7 +230,7 @@ const PLAYER_GUIDE: HelpGuide = {
           </li>
           <li>
             <b>At the map's foot</b>, on your turn: what you still have (action, bonus action, movement) and <b>End turn</b>. Dash, Dodge and Disengage are
-            pressed there too.
+            pressed there too, and <b>Stealth</b> (the eye struck through) for those with something stealth earns.
           </li>
           <li>
             <b>With the engine off</b>, the GM rules: your buttons roll dice into the log, and the GM settles what happens.
@@ -1150,8 +1150,9 @@ const HOUSE_RULES: HelpGuide = {
           </p>
           <p>
             <b>How it works.</b> A creature with something that depends on stealth (Sneak Attack, so far) has a <b>Stealth</b> switch in its Quick action menu
-            and on its sheet. Press it when the table agrees: it is free, at any time, on anyone's turn, and the GM can press it too. While it is on, the
-            creature shows a <i>Stealth</i> effect, and the next thing that depends on stealth assumes it holds:
+            and, on its turn, on the bar at the map's foot (an eye struck through). Press it when the table agrees: it is free, at any time, on anyone's turn,
+            and the GM can press it too. While it is on, the creature shows a <i>Stealth</i> effect, and the next thing that depends on stealth assumes it
+            holds:
           </p>
           <ul>
             <li>
