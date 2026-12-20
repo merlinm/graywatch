@@ -492,10 +492,14 @@ export interface CreatureTraits {
   actionSurge?: { featureId: string; name: string; uses: number; debt?: boolean };
   /** Second Wind: a bonus action (any time out of a fight) to regain 1d10 + `level` HP, `uses` times a rest (the feature's own uses). */
   secondWind?: { uses: number; level: number };
-  /** Disengage as a bonus action too (Cunning Action). */
+  /** Disengage as a bonus action too. */
   bonusDisengage?: boolean;
+  /** Cunning Action (house rule): Dash and Disengage cost nothing, once a turn each; Hide is the Stealth switch. */
+  cunning?: boolean;
   /** Uncanny Dodge: its reaction halves the damage of an attacker's hit (automatic, unless switched off). */
   uncannyDodge?: boolean;
+  /** Fast Hands (Thief, house rule): a second bonus action each turn, once its first is spent. */
+  fastHands?: boolean;
   /** Bardic Inspiration: the die it gives (d6, d8 at bard level 5, d10 at 10, d12 at 15); its uses are `Creature.inspirationMax`. */
   inspiration?: { die: string };
   /**
@@ -708,6 +712,8 @@ export interface TurnBudget {
   bonusDashed?: boolean;
   /** It surged this turn (Action Surge): its action came back, once. */
   surged?: boolean;
+  /** Fast Hands: its bonus action came back this turn, once. */
+  fastHanded?: boolean;
   /**
    * Ballet of the Warrior: its moves provoke nothing this turn, and it strikes
    * each enemy it comes within reach of, once (`danced`: those struck).
@@ -2326,7 +2332,7 @@ export type SceneIntent =
    */
   | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
   | { type: 'stand'; creatureId: string }
-  /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash). */
+  /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash); for one with Cunning Action, a free Dash or Disengage. */
   /** `ki`: with `bonus`, for 1 ki (a monk's Patient Defense, Dodge; Step of the Wind, Dash or Disengage). */
   | { type: 'action'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; bonus?: boolean; ki?: boolean }
   /** The Help action: an enemy within 5 ft (help the next attack on it) or an ally (help its next check). */
@@ -2381,6 +2387,8 @@ export type SceneIntent =
   /** Channel Divinity: Time Flux (CreatureTraits.timeFlux). */
   | { type: 'timeflux'; creatureId: string }
   | { type: 'action.surge'; creatureId: string }
+  /** Fast Hands: the spent bonus action back, once a turn. */
+  | { type: 'fast.hands'; creatureId: string }
   | { type: 'second.wind'; creatureId: string }
   /** Song of the Dryad (CreatureTraits.dryadSong): a dryad at each point, within 60 ft. */
   | { type: 'dryad.summon'; creatureId: string; points: Cell[] }
@@ -2811,7 +2819,16 @@ export type SceneEvent =
   | { type: 'move.stopped'; creatureId: string; reason: string }
   | { type: 'stood'; creatureId: string; costFt: number }
   /** `hasted`: Haste's extra action, not the creature's own. */
-  | { type: 'action.taken'; creatureId: string; action: 'dash' | 'dodge' | 'disengage' | 'reload'; hasted?: boolean; bonus?: boolean; ki?: boolean }
+  /** `free`: Cunning Action's Dash or Disengage, which costs nothing. */
+  | {
+      type: 'action.taken';
+      creatureId: string;
+      action: 'dash' | 'dodge' | 'disengage' | 'reload';
+      hasted?: boolean;
+      bonus?: boolean;
+      ki?: boolean;
+      free?: boolean;
+    }
   /** Flurry of Blows: the bonus action (its ki spent apart) for two unarmed strikes. */
   | { type: 'flurry.begun'; creatureId: string }
   /** Open Hand Technique: what its flurry's hits do now. */
@@ -2853,6 +2870,7 @@ export type SceneEvent =
   | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
   /** Action Surge: its action is back, and with it the attacks of an Attack action. */
   | { type: 'action.surged'; creatureId: string; source?: string }
+  | { type: 'bonus.regained'; creatureId: string }
   /** Second Wind caught (its healing follows as hp.healed); in a fight, its bonus action spent. */
   | { type: 'wind.caught'; creatureId: string; cost: 'bonus' | 'none' }
   /** Primeval Awareness: the slot spent, and the kinds of creature sensed nearby (none: none of them). */

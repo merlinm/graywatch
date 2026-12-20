@@ -2391,12 +2391,10 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     };
   }
   for (const f of acc.features) {
-    /* Cunning Action: Dash or Disengage as a bonus action (Hide stays with the GM). */
-    if (f.id === 'cunning-action') {
-      traits.bonusDash = true;
-      traits.bonusDisengage = true;
-    }
+    /* Cunning Action (house rule): Dash and Disengage cost nothing; Hide is the Stealth switch. */
+    if (f.id === 'cunning-action') traits.cunning = true;
     if (f.id === 'uncanny-dodge') traits.uncannyDodge = true;
+    if (f.id === 'fast-hands') traits.fastHands = true;
     if (f.id === 'bardic-inspiration') {
       const lv = levelFor('bardic-inspiration');
       traits.inspiration = { die: lv >= 15 ? 'd12' : lv >= 10 ? 'd10' : lv >= 5 ? 'd8' : 'd6' };

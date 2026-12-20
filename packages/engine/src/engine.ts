@@ -221,6 +221,7 @@ const PRIMEVAL_TYPES = ['aberration', 'celestial', 'dragon', 'elemental', 'fey',
 const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'help',
   'action.surge',
+  'fast.hands',
   'second.wind',
   'brace',
   'whirlwind',
@@ -7143,7 +7144,8 @@ const HANDLERS: Handlers = {
       const who = view(c, i.creatureId);
       control(c, who);
       if (!c.w.scene.combat!.turns[who.id]) fail('invalid', `${who.name} is not in the fight`);
-      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action });
+      const free = i.bonus && who.traits?.cunning && (i.action === 'dash' || i.action === 'disengage');
+      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, ...(free ? { free: true } : {}) });
       return;
     }
     const who = acting(c, i.creatureId);
@@ -7155,6 +7157,12 @@ const HANDLERS: Handlers = {
       if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
       spendKi(c, who, 1, i.action === 'dodge' ? 'Patient Defense' : 'Step of the Wind');
       scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, bonus: true, ki: true });
+      return;
+    }
+    /* Cunning Action: a Dash or Disengage that costs nothing, once a turn each. */
+    if (i.bonus && who.traits?.cunning && (i.action === 'dash' || i.action === 'disengage')) {
+      if (i.action === 'dash' ? who.turn.bonusDashed : who.turn.disengaged) fail('invalid', `${who.name} has already done that this turn`);
+      scene(c, { type: 'action.taken', creatureId: who.id, action: i.action, free: true });
       return;
     }
     if (i.bonus) {
@@ -7172,6 +7180,16 @@ const HANDLERS: Handlers = {
       return;
     }
     scene(c, { type: 'action.taken', creatureId: who.id, action: i.action });
+  },
+
+  /* Fast Hands: on its own turn, its bonus action spent, the bonus action comes back, once a turn. */
+  'fast.hands'(c, i) {
+    const who = acting(c, i.creatureId);
+    if (!who.traits?.fastHands) fail('invalid', `${who.name} has no Fast Hands`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (who.turn.fastHanded) fail('invalid', `${who.name} has already taken a second bonus action this turn`);
+    if (!who.turn.bonusUsed) fail('invalid', `${who.name} still has their bonus action`);
+    scene(c, { type: 'bonus.regained', creatureId: who.id });
   },
 
   /* Action Surge: on its own turn, its action spent, the action comes back (once a turn, a use each time). */

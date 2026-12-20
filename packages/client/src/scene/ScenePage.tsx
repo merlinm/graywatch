@@ -3371,6 +3371,7 @@ export function ScenePage({
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
                 onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
+                onFastHands={engineOff ? undefined : () => void submit({ type: 'fast.hands', creatureId: activeId })}
                 helping={action?.kind === 'help' && selected === activeId}
                 inspiring={action?.kind === 'target' && action.intent === 'inspire' && selected === activeId}
                 onFont={
@@ -3736,6 +3737,7 @@ function TurnPips({
   helping = false,
   onHelp,
   onSurge,
+  onFastHands,
   inspiring = false,
   onInspire,
   onFont,
@@ -3748,6 +3750,7 @@ function TurnPips({
   inspiring?: boolean;
   /** Action Surge: the spent action pip, clicked, brings the action back. */
   onSurge?(): void;
+  onFastHands?(): void;
   /** Crossbow Mechanic: the crossbows that have fired their two bolts this fight. */
   spentLoads?: string[];
   onAct?(action: 'dash' | 'dodge' | 'disengage' | 'reload', bonus?: boolean): void;
@@ -3758,10 +3761,19 @@ function TurnPips({
   /* Each action, then its bonus-action twin where a feature allows one (Cunning Action, Control Time). */
   const acts: { id: 'dash' | 'dodge' | 'disengage' | 'reload'; name: string; title: string; path: string; bonus: boolean; spent: boolean }[] =
     TURN_ACTS.flatMap((a) => {
-      const twin = a.id === 'dash' ? c.traits?.bonusDash : a.id === 'disengage' ? c.traits?.bonusDisengage : false;
+      /* Cunning Action (house rule): a Dash or Disengage that costs nothing, once a turn each. */
+      const free = !!c.traits?.cunning && (a.id === 'dash' || a.id === 'disengage');
+      const twin = free || (a.id === 'dash' ? c.traits?.bonusDash : a.id === 'disengage' ? c.traits?.bonusDisengage : false);
+      const what = a.title.split(': ')[1];
       return [
         { ...a, bonus: false, spent: c.turn.actionUsed },
-        ...(twin ? [{ ...a, bonus: true, title: `${a.name} as a bonus action: ${a.title.split(': ')[1]}`, spent: c.turn.bonusUsed }] : []),
+        ...(twin
+          ? [
+              free
+                ? { ...a, bonus: true, title: `${a.name}, free (Cunning Action): ${what}`, spent: !!(a.id === 'dash' ? c.turn.bonusDashed : c.turn.disengaged) }
+                : { ...a, bonus: true, title: `${a.name} as a bonus action: ${what}`, spent: c.turn.bonusUsed },
+            ]
+          : []),
       ];
     });
   /* Crossbow Mechanic: two bolts into each crossbow again, for the action. */
@@ -3779,6 +3791,8 @@ function TurnPips({
   ];
   /* Action Surge: offered on the action pip once the action is spent, once a turn, while a use is left. */
   const surge = c.traits?.actionSurge;
+  /* Fast Hands: a second bonus action, offered on the bonus pip once it is spent, once a turn. */
+  const fastHands = !!onFastHands && !!c.traits?.fastHands && c.turn.bonusUsed && !c.turn.fastHanded;
   const surgeLeft = onSurge && surge && c.turn.actionUsed && !c.turn.surged ? surge.uses - (c.usesSpent?.[surge.featureId] ?? 0) : 0;
   if (c.hasted) pips.push({ key: 'haste', glyph: 'ϟ', label: 'Hasted action', spent: !!c.turn.hasteUsed });
   /* Bardic Inspiration: a resource, its dice left; giving one takes the bonus action. Other bard features draw on them too. */
@@ -3938,7 +3952,7 @@ function TurnPips({
             type="button"
             className={`turn-act ${a.bonus ? 'bonus' : ''} ${a.spent ? 'spent' : ''}`}
             title={a.title}
-            aria-label={a.bonus ? `${a.name} (bonus action)` : a.name}
+            aria-label={a.bonus ? `${a.name} (${c.traits?.cunning && a.id !== 'dodge' ? 'free' : 'bonus action'})` : a.name}
             onClick={() => onAct(a.id, a.bonus)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -3955,6 +3969,17 @@ function TurnPips({
             title={`${surge!.name}: take another action${surge!.debt ? ', then half speed until the end of your next turn' : ''} (${surgeLeft} left until a rest)`}
             aria-label={`${surge!.name}: take another action, ${surgeLeft} left`}
             onClick={onSurge}
+          >
+            {p.glyph}
+          </button>
+        ) : p.key === 'bonus' && fastHands ? (
+          <button
+            key={p.key}
+            type="button"
+            className="turn-pip bonus spent surge-ready"
+            title="Fast Hands: take a second bonus action this turn"
+            aria-label="Fast Hands: take a second bonus action"
+            onClick={onFastHands}
           >
             {p.glyph}
           </button>

@@ -452,6 +452,35 @@ describe('Fate Domain', () => {
     replays(t);
   });
 
+  it('Cunning Action (house rule): Dash and Disengage cost nothing, once a turn each', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('fate', 1, 1, { sheet: { traits: { cunning: true } } });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.start([20, 1]);
+    t.do({ type: 'action', creatureId: 'fate', action: 'disengage', bonus: true }, [], fate);
+    t.do({ type: 'action', creatureId: 'fate', action: 'dash', bonus: true }, [], fate);
+    expect(t.c('fate').turn).toMatchObject({ bonusUsed: false, actionUsed: false, disengaged: true, bonusDashed: true });
+    expect(t.refuse({ type: 'action', creatureId: 'fate', action: 'dash', bonus: true }, fate)).toBe('invalid');
+    /* The action's own Dash still stacks on it. */
+    t.do({ type: 'action', creatureId: 'fate', action: 'dash' }, [], fate);
+    expect(t.c('fate').turn).toMatchObject({ actionUsed: true, dashed: true, bonusUsed: false });
+    replays(t);
+  });
+
+  it('Fast Hands (house rule): the bonus action back once it is spent, once a turn', () => {
+    const t = new Table({ rows: HALL });
+    t.hero('fate', 1, 1, { sheet: { traits: { fastHands: true, bonusDash: true } } });
+    t.monster(mob('goblin', 'g'), 2, 1);
+    t.start([20, 1]);
+    expect(t.refuse({ type: 'fast.hands', creatureId: 'fate' }, fate)).toBe('invalid');
+    t.do({ type: 'action', creatureId: 'fate', action: 'dash', bonus: true }, [], fate);
+    t.do({ type: 'fast.hands', creatureId: 'fate' }, [], fate);
+    expect(t.c('fate').turn).toMatchObject({ bonusUsed: false, fastHanded: true, bonusDashed: true });
+    t.do({ type: 'action', creatureId: 'fate', action: 'dodge' }, [], fate);
+    expect(t.refuse({ type: 'fast.hands', creatureId: 'fate' }, fate)).toBe('invalid');
+    replays(t);
+  });
+
   it('Action Surge: once the action is spent, it comes back with its attacks; once a turn, a use each', () => {
     const t = new Table({ rows: HALL });
     t.hero('ana', 2, 1, { attacks: [sword()], sheet: { traits: { actionSurge: { featureId: 'action-surge', name: 'Action Surge', uses: 1 } } } });

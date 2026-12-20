@@ -2381,7 +2381,7 @@
   "srd51:class:rogue": {
     "2": {
       "grants": {
-        "features": [{ "id": "cunning-action", "name": "Cunning Action", "summary": "Dash, Disengage or Hide as a bonus action.", "automated": true }]
+        "features": [{ "id": "cunning-action", "name": "Cunning Action", "summary": "Dash and Disengage cost nothing, once a turn each; Hide is the Stealth switch.", "automated": true }]
       },
       "choices": []
     },
@@ -2412,8 +2412,8 @@
                   {
                     "id": "fast-hands",
                     "name": "Fast Hands",
-                    "summary": "Cunning Action can also make a Sleight of Hand check, use thieves' tools, or take the Use an Object action.",
-                    "automated": false
+                    "summary": "A second bonus action each turn, once the first is spent: for Sleight of Hand, thieves' tools, Use an Object or any other bonus action.",
+                    "automated": true
                   },
                   {
                     "id": "second-story-work",

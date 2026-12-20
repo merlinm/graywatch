@@ -277,6 +277,14 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn && e.cost === 'bonus') turn.bonusUsed = true;
       break;
     }
+    case 'bonus.regained': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn) {
+        turn.bonusUsed = false;
+        turn.fastHanded = true;
+      }
+      break;
+    }
     case 'action.surged': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) {
@@ -773,6 +781,11 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'action.taken': {
       const turn = combat().turns[e.creatureId]!;
+      if (e.free) {
+        if (e.action === 'dash') turn.bonusDashed = true;
+        if (e.action === 'disengage') turn.disengaged = true;
+        break;
+      }
       if (e.bonus) {
         turn.bonusUsed = true;
         if (e.action === 'dash') turn.bonusDashed = true;

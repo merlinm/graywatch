@@ -132,7 +132,9 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'action.taken':
       return p.action === 'reload'
         ? `${name(p.creatureId)} loads two bolts into each crossbow again`
-        : `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
+        : p.free
+          ? `${name(p.creatureId)} ${p.action === 'dash' ? 'dashes' : 'disengages'} (Cunning Action, free)`
+          : `${name(p.creatureId)} takes the ${p.action[0].toUpperCase() + p.action.slice(1)} action`;
     case 'help.given':
       return p.help.kind === 'attack'
         ? `${name(p.help.helperId)} helps against ${name(p.help.targetId)}: the next ally to attack it has advantage`
@@ -193,6 +195,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     }
     case 'wind.caught':
       return `${name(p.creatureId)} catches a Second Wind${p.cost === 'bonus' ? ' (bonus action)' : ''}`;
+    case 'bonus.regained':
+      return `${name(p.creatureId)} takes a second bonus action (Fast Hands)`;
     case 'action.surged':
       return p.source
         ? `${name(p.creatureId)} takes another action this turn (${p.source}), and pays for it: half speed until the end of their next turn`

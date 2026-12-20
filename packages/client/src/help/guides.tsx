@@ -1156,6 +1156,11 @@ const HOUSE_RULES: HelpGuide = {
             </li>
           </ul>
           <p>
+            <b>Rogues.</b> <i>Cunning Action</i> is reshaped around the switch: Hide is the Stealth switch itself, and Dash and Disengage cost nothing (the
+            small buttons by the turn pips, once a turn each), so nothing is counted. A Thief's <i>Fast Hands</i> is a second bonus action: once the first is
+            spent, the bonus pip lights up; click it to have it back, once a turn, for Sleight of Hand, thieves' tools, Use an Object or any other bonus action.
+          </p>
+          <p>
             Monsters get the switch only when they have something it would settle. In standard fifth edition, hiding takes an action and a Stealth check, and an
             attack from hiding has advantage and reveals you; Graywatch keeps the outcome and leaves the judging to the people.
           </p>
