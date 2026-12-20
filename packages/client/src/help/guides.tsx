@@ -50,7 +50,7 @@ const See = ({ guide, section, children }: { guide: string; section: string; chi
 const PLAYER_GUIDE: HelpGuide = {
   slug: 'player',
   title: 'Player guide',
-  blurb: 'Playing on the map: joining a game, moving, attacking, the start menu, casting spells, reactions, turns, and your own settings.',
+  blurb: 'Playing on the map: joining a game, moving, attacking, the Quick action menu, casting spells, reactions, turns, and your own settings.',
   sections: [
     {
       id: 'join',
@@ -81,8 +81,8 @@ const PLAYER_GUIDE: HelpGuide = {
             fold them away.
           </li>
           <li>
-            <b>Both folded away</b>, the map has the room: the start menu sits at its foot on the left, the chat button on the right, and the turn order and the
-            casting bar grow larger.
+            <b>Both folded away</b>, the map has the room: the Quick action menu sits at its foot on the left, the chat button on the right, and the turn order
+            and the casting bar grow larger.
           </li>
           <li>
             <b>Getting around:</b> the mouse wheel zooms; drag with the right button, or use W A S D, to pan; the view rail on the right fits, turns and tilts
@@ -128,7 +128,7 @@ const PLAYER_GUIDE: HelpGuide = {
               weapon. The pointer shows which (blades, an arrow), or a struck-through mark when it can't.
             </li>
             <li>
-              <b>Or drag your token onto the foe</b>, or choose an attack in the start menu or on your sheet and then click the foe.
+              <b>Or drag your token onto the foe</b>, or choose an attack in the Quick action menu or on your sheet and then click the foe.
             </li>
             <li>
               <b>Advantage and disadvantage</b> show on the pointer before you strike: a green badge with an up mark for advantage, a red one with a down mark
@@ -147,7 +147,7 @@ const PLAYER_GUIDE: HelpGuide = {
     },
     {
       id: 'start-menu',
-      title: 'The start menu',
+      title: 'The Quick action menu',
       body: (
         <>
           <p>
@@ -178,8 +178,8 @@ const PLAYER_GUIDE: HelpGuide = {
       body: (
         <ul>
           <li>
-            <b>Pick the spell</b> (start menu, sheet, or your token's right-click menu). The casting bar at the map's foot says what to do next, and the map
-            beyond the spell's range greys out.
+            <b>Pick the spell</b> (Quick action menu, sheet, or your token's right-click menu). The casting bar at the map's foot says what to do next, and the
+            map beyond the spell's range greys out.
           </li>
           <li>
             <b>At creatures:</b> click each target; the pips fill as you pick, and a pick clicked again is dropped (a spell of darts or rays may pick the same
@@ -210,7 +210,7 @@ const PLAYER_GUIDE: HelpGuide = {
             <b>Automatic reactions</b> (Uncanny Dodge and the like) happen by themselves; the same section turns them off, each or all.
           </li>
           <li>
-            <b>Reaction spells</b> such as Shield are in the start menu's Reactions, to cast whenever you choose. See{' '}
+            <b>Reaction spells</b> such as Shield are in the Quick action menu's Reactions, to cast whenever you choose. See{' '}
             <See guide="house-rules" section="reactions">
               House rules
             </See>
@@ -834,8 +834,8 @@ const HOUSE_RULES: HelpGuide = {
             <b>The Channel Weaver</b> casts Gather the Weave (a bonus action, concentration) and its staff gains Charge as each of its turns starts, by the
             slot's level, up to its sorcerer level: the violet gem on the turn bar shows how much. Each turn a d20 at or under the Charge overflows the staff (a
             d6 on the table, from Backlash to Wellspring), and so does losing concentration while it holds Charge. Discharge looses it as a 15-ft cone of a
-            random damage type and ends the spell; from 6th level Siphon, in the start menu, makes it a spell slot instead, and the static aura stops enemies
-            within 30 ft from taking reactions.
+            random damage type and ends the spell; from 6th level Siphon, in the Quick action menu, makes it a spell slot instead, and the static aura stops
+            enemies within 30 ft from taking reactions.
           </li>
           <li>
             <b>The Bloodbound</b> pays in blood what it lacks in sorcery points, 3 hit points a point, never below 1 hit point: the Metamagic chips and Font of
@@ -846,41 +846,42 @@ const HOUSE_RULES: HelpGuide = {
           <li>
             <b>The Mirrorsoul</b> casts Reflection (a bonus action) to put a 1-HP copy of itself on the map, moved like a spiritual weapon. While it stands, the
             Glass chip by the hint bar casts the spell from the reflection's space: range, sight and areas count from there. From 6th level Glass Step, in the
-            start menu, swaps the two, and a reflection that is destroyed, dismissed or replaced bursts for 2d6 force on everyone beside it (Dex save for half).
+            Quick action menu, swaps the two, and a reflection that is destroyed, dismissed or replaced bursts for 2d6 force on everyone beside it (Dex save for
+            half).
           </li>
           <li>
-            <b>The College of Masks</b> wears its masks from the start menu: each is an action and a Bardic Inspiration use, held by concentration for up to a
-            minute, a 30-ft aura that moves with the bard. The Devil and the Jester make each foe that starts its turn in the aura, or first enters it, save
-            every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.
+            <b>The College of Masks</b> wears its masks from the Quick action menu: each is an action and a Bardic Inspiration use, held by concentration for up
+            to a minute, a 30-ft aura that moves with the bard. The Devil and the Jester make each foe that starts its turn in the aura, or first enters it,
+            save every round (frightened, or prone and helpless with laughter, until its next turn); the Myrmidon blesses the bard's side standing in it.
           </li>
           <li>
-            <b>The College of Song</b> sings its verses from the start menu's Bonus row: a bonus action and a Bardic Inspiration use each, for 3 rounds, with no
-            concentration (a spell can be held at the same time). The bard and allies within 30 ft share the verse wherever the bard goes; it stops if the bard
-            is incapacitated or drops to 0 HP. Encore (level 6) holds two different verses at once, out to 60 ft.
+            <b>The College of Song</b> sings its verses from the Quick action menu's Bonus row: a bonus action and a Bardic Inspiration use each, for 3 rounds,
+            with no concentration (a spell can be held at the same time). The bard and allies within 30 ft share the verse wherever the bard goes; it stops if
+            the bard is incapacitated or drops to 0 HP. Encore (level 6) holds two different verses at once, out to 60 ft.
           </li>
           <li>
-            <b>The College of Dance</b> dances from the start menu's Bonus row, on its own turn in a fight: a bonus action and a Bardic Inspiration use each,
-            and none in medium or heavy armor. <i>Ballet of the Warrior</i>: for the rest of the turn the bard provokes no opportunity attacks and strikes, for
-            free, each enemy within reach and each one it comes within reach of as it moves (once each). <i>Waltz of the Mirror</i>: until its next turn attacks
-            on the bard have disadvantage, and a melee attack that misses draws a Riposte (automatic, for the reaction). <i>Tarantella</i>: +15 ft of speed this
-            turn and the bard moves through enemies; each one passed makes a Dexterity save or falls prone. <i>Pas de Deux</i>: pick an ally of the bard's size
-            within 30 ft; the two swap places, and the ally's next attack within a minute adds the bard's die to its roll and damage.
+            <b>The College of Dance</b> dances from the Quick action menu's Bonus row, on its own turn in a fight: a bonus action and a Bardic Inspiration use
+            each, and none in medium or heavy armor. <i>Ballet of the Warrior</i>: for the rest of the turn the bard provokes no opportunity attacks and
+            strikes, for free, each enemy within reach and each one it comes within reach of as it moves (once each). <i>Waltz of the Mirror</i>: until its next
+            turn attacks on the bard have disadvantage, and a melee attack that misses draws a Riposte (automatic, for the reaction). <i>Tarantella</i>: +15 ft
+            of speed this turn and the bard moves through enemies; each one passed makes a Dexterity save or falls prone. <i>Pas de Deux</i>: pick an ally of
+            the bard's size within 30 ft; the two swap places, and the ally's next attack within a minute adds the bard's die to its roll and damage.
           </li>
           <li>
             <b>Familiars</b>: Find Familiar puts its creature on the map at a point you pick. Out of sight, it waits where it is kept, and its hit points with
-            it: <i>Call</i> it from the start menu to bring it back to within 30 ft (an action in a fight), <i>Dismiss</i> sends it away. A familiar never
-            attacks; it can deliver a touch spell for you within 100 ft, using its reaction (the Familiar chip by the hint bar). With Pact of the Chain it can
-            take the imp, pseudodragon, quasit or sprite form, and you may give up one of your attacks for it to strike with its reaction.
+            it: <i>Call</i> it from the Quick action menu to bring it back to within 30 ft (an action in a fight), <i>Dismiss</i> sends it away. A familiar
+            never attacks; it can deliver a touch spell for you within 100 ft, using its reaction (the Familiar chip by the hint bar). With Pact of the Chain it
+            can take the imp, pseudodragon, quasit or sprite form, and you may give up one of your attacks for it to strike with its reaction.
           </li>
           <li>
             <b>Companions</b> a class brings (a Bone Orchard thrall) stand up at the end of a long rest, or when called, and keep their hit points as they come
-            and go. One destroyed is rebuilt from the start menu for its cost (a spell slot for the thrall).
+            and go. One destroyed is rebuilt from the Quick action menu for its cost (a spell slot for the thrall).
           </li>
           <li>
             <b>Warlock invocations</b> that give a spell show it on your spell list with how it is cast: at will with no slot, or once per long rest. Mystic
             Arcanum is cast with no slot, once per long rest each. Eldritch Spear, Repelling Blast (each beam pushes a Large or smaller creature 10 ft), Dark
-            One's Own Luck (a d10 added by itself to a failed save it could turn round) and One with Shadows (start menu; invisible in dim light or darkness
-            until you move, attack or cast) all play themselves.
+            One's Own Luck (a d10 added by itself to a failed save it could turn round) and One with Shadows (Quick action menu; invisible in dim light or
+            darkness until you move, attack or cast) all play themselves.
           </li>
           <li>
             <b>Eldritch Curse</b> (1st level, a Graywatch spell for warlocks) replaces Hex: a bonus action and concentration, it adds 2 force damage to every
@@ -902,65 +903,67 @@ const HOUSE_RULES: HelpGuide = {
             while the paladin is conscious; Aura of Protection does not add to death saves.
           </li>
           <li>
-            <b>The Crossroads Domain</b> (cleric). <i>Wrong Turn</i> is in the start menu: every enemy within 30 ft makes the Wisdom save. For <i>Crossing</i>,
-            pick it from the start menu and click the ally to trade places with. <i>Paralysis of Choice</i> works by itself on your first weapon hit of each
-            turn.
+            <b>The Crossroads Domain</b> (cleric). <i>Wrong Turn</i> is in the Quick action menu: every enemy within 30 ft makes the Wisdom save. For{' '}
+            <i>Crossing</i>, pick it from the Quick action menu and click the ally to trade places with. <i>Paralysis of Choice</i> works by itself on your
+            first weapon hit of each turn.
           </li>
           <li>
-            <b>Ranger archetypes.</b> Hunter: <i>Horde Breaker</i> is in the start menu after a weapon attack (click the second creature); <i>Volley</i> and{' '}
-            <i>Whirlwind Attack</i> are actions there too. <i>Giant Killer</i> shows in your start menu on a Large creature&apos;s turn, once it has attacked
-            you from within 5 ft. Escape the Horde and Multiattack Defense work by themselves. Wyrmstalker: <i>Scale-Splitter</i> and Dragonhide Cloak work by
-            themselves; ready <i>Bring It Down</i> from the start menu before the hit. Fogwalker: pick <i>Mistwalk</i> and click where you come out;{' '}
-            <i>Ghost Shot</i> works by itself on a hit you made with advantage.
+            <b>Ranger archetypes.</b> Hunter: <i>Horde Breaker</i> is in the Quick action menu after a weapon attack (click the second creature); <i>Volley</i>{' '}
+            and <i>Whirlwind Attack</i> are actions there too. <i>Giant Killer</i> shows in your Quick action menu on a Large creature&apos;s turn, once it has
+            attacked you from within 5 ft. Escape the Horde and Multiattack Defense work by themselves. Wyrmstalker: <i>Scale-Splitter</i> and Dragonhide Cloak
+            work by themselves; ready <i>Bring It Down</i> from the Quick action menu before the hit. Fogwalker: pick <i>Mistwalk</i> and click where you come
+            out; <i>Ghost Shot</i> works by itself on a hit you made with advantage.
           </li>
           <li>
-            <b>Rogue archetypes.</b> Sellsword: <i>Guarded Stance</i> is in the start menu in a fight (a bonus action, with a melee weapon in hand): +2 AC until
-            your next turn starts. The fighting style you pick and <i>Second Contract</i> (two attacks from 6th level) work by themselves. Thief:{' '}
+            <b>Rogue archetypes.</b> Sellsword: <i>Guarded Stance</i> is in the Quick action menu in a fight (a bonus action, with a melee weapon in hand): +2
+            AC until your next turn starts. The fighting style you pick and <i>Second Contract</i> (two attacks from 6th level) work by themselves. Thief:{' '}
             <i>Fast Hands</i> lights up the bonus pip once your bonus action is spent; click it for a second one. Nightshade: each oil, paste and draught is a
-            bonus action in the start menu, with the doses left in its tip. A coating stays on your weapon until your next weapon hit, which rolls its save
-            (with disadvantage if you struck from stealth); with the engine off, the damage roll spends it and names the save to call for. Glimmerhand: your
-            tricks are in your spells, each once a short rest; <i>Vanishing Trick</i> is in the start menu and turns your Stealth switch on with it.
+            bonus action in the Quick action menu, with the doses left in its tip. A coating stays on your weapon until your next weapon hit, which rolls its
+            save (with disadvantage if you struck from stealth); with the engine off, the damage roll spends it and names the save to call for. Glimmerhand:
+            your tricks are in your spells, each once a short rest; <i>Vanishing Trick</i> is in the Quick action menu and turns your Stealth switch on with it.
           </li>
           <li>
-            <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the start menu;{' '}
-            <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the start menu, then the aspect (or pair); Hawk&apos;s Talons adds a
-            talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in the start
-            menu: click an enemy to sting it, a friend to feed it (Royal Jelly), or a place to move it. Swarms share spaces and are hard going for your enemies.
+            <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the Quick action menu;{' '}
+            <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the Quick action menu, then the aspect (or pair); Hawk&apos;s Talons
+            adds a talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in
+            the start menu: click an enemy to sting it, a friend to feed it (Royal Jelly), or a place to move it. Swarms share spaces and are hard going for
+            your enemies.
           </li>
           <li>
-            <b>The Hearth Domain</b> (cleric). <i>Hearthfire</i> is in the start menu: every enemy within 15 ft makes the Dexterity save. <i>Banked Coals</i> is
-            an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth&apos;s Welcome</i> and <i>Shared Flame</i>{' '}
-            work by themselves.
+            <b>The Hearth Domain</b> (cleric). <i>Hearthfire</i> is in the Quick action menu: every enemy within 15 ft makes the Dexterity save.{' '}
+            <i>Banked Coals</i> is an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth&apos;s Welcome</i> and{' '}
+            <i>Shared Flame</i> work by themselves.
           </li>
           <li>
-            <b>The Tide Domain</b> (cleric). <i>Riptide</i> is in the start menu: pick <i>Pull them in</i> or <i>Push them out</i>, and every foe within 30 ft
-            makes the Strength save. <i>Storm Surge</i> takes everyone within 10 ft, your friends too, so step clear of them first. <i>Crashing Wave</i> works
-            by itself on your first weapon hit of each turn. <i>Tidal Flats</i> is Create or Destroy Water with no slot, once a short rest, played with the GM.
+            <b>The Tide Domain</b> (cleric). <i>Riptide</i> is in the Quick action menu: pick <i>Pull them in</i> or <i>Push them out</i>, and every foe within
+            30 ft makes the Strength save. <i>Storm Surge</i> takes everyone within 10 ft, your friends too, so step clear of them first. <i>Crashing Wave</i>{' '}
+            works by itself on your first weapon hit of each turn. <i>Tidal Flats</i> is Create or Destroy Water with no slot, once a short rest, played with
+            the GM.
           </li>
           <li>
-            <b>The Life Domain</b> (cleric). <i>Preserve Life</i> is in the start menu: one click shares the pool among your side within 30 ft, the most hurt
-            (as a share of their maximum) first, a hit point at a time, none past half its maximum, never undead or constructs. <i>Blessed Healer</i> works by
-            itself: a healing spell with a slot that heals someone else heals you 2 + the slot level, once a spell.
+            <b>The Life Domain</b> (cleric). <i>Preserve Life</i> is in the Quick action menu: one click shares the pool among your side within 30 ft, the most
+            hurt (as a share of their maximum) first, a hit point at a time, none past half its maximum, never undead or constructs. <i>Blessed Healer</i> works
+            by itself: a healing spell with a slot that heals someone else heals you 2 + the slot level, once a spell.
           </li>
           <li>
-            <b>The monk's ki</b> is a jade gem on the turn bar. After the Attack action the start menu offers a <i>Martial Arts strike</i> (one unarmed strike
-            for the bonus action) and <i>Flurry of Blows</i> (1 ki and the bonus action, then two unarmed strikes, each picked in turn). <i>Patient Defense</i>{' '}
-            (Dodge) and <i>Step of the Wind</i> (Dash or Disengage; no jumping) cost 1 ki and the bonus action. <i>Stunning Strike</i> is readied like Divine
-            Smite: the next melee weapon hit spends the ki and asks the Constitution save, and a miss spends nothing. <i>Deflect Missiles</i> is an automatic
-            reaction when a ranged weapon attack hits; a missile caught whole is thrown back for 1 ki (20/60 ft, your Martial Arts die).{' '}
-            <i>Stillness of Mind</i> shows in the start menu while you are charmed or frightened. At 9th level, unarmored, you run up walls and ledges on your
-            turn and shallow water does not slow you.
+            <b>The monk's ki</b> is a jade gem on the turn bar. After the Attack action the Quick action menu offers a <i>Martial Arts strike</i> (one unarmed
+            strike for the bonus action) and <i>Flurry of Blows</i> (1 ki and the bonus action, then two unarmed strikes, each picked in turn).{' '}
+            <i>Patient Defense</i> (Dodge) and <i>Step of the Wind</i> (Dash or Disengage; no jumping) cost 1 ki and the bonus action. <i>Stunning Strike</i> is
+            readied like Divine Smite: the next melee weapon hit spends the ki and asks the Constitution save, and a miss spends nothing.{' '}
+            <i>Deflect Missiles</i> is an automatic reaction when a ranged weapon attack hits; a missile caught whole is thrown back for 1 ki (20/60 ft, your
+            Martial Arts die). <i>Stillness of Mind</i> shows in the Quick action menu while you are charmed or frightened. At 9th level, unarmored, you run up
+            walls and ledges on your turn and shallow water does not slow you.
           </li>
           <li>
             <b>Rogue, wizard, cleric and ranger.</b> <i>Reliable Talent</i> works by itself: on a skill you are proficient in, a d20 of 9 or lower counts as 10
             (the log says so). <i>Arcane Recovery</i> is picked in the rest window: on a short rest, choose spent slots whose levels add up to half your wizard
             level, once a day. A Circle of the Land druid&apos;s <i>Natural Recovery</i> works the same way, on half the druid level. <i>Divine Intervention</i>{' '}
-            is in the start menu and on the sheet: an action that rolls percentile dice, answered at or under your cleric level, and the GM says how; answered,
-            it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i> (start menu) spends the lowest slot left and
-            tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are on the map, not where or how many. With{' '}
-            <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and spell-grown plants still do.{' '}
-            <i>Hide in Plain Sight</i> is in the start menu out of a fight: camouflaged, your Stealth checks get +10 until you move. <i>Favored Enemy</i> and{' '}
-            <i>Natural Explorer</i> stay with the GM: they are about tracking, lore and travel, not the map.
+            is in the Quick action menu and on the sheet: an action that rolls percentile dice, answered at or under your cleric level, and the GM says how;
+            answered, it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i> (Quick action menu) spends the lowest
+            slot left and tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are on the map, not where or how
+            many. With <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and spell-grown plants still do.{' '}
+            <i>Hide in Plain Sight</i> is in the Quick action menu out of a fight: camouflaged, your Stealth checks get +10 until you move. <i>Favored Enemy</i>{' '}
+            and <i>Natural Explorer</i> stay with the GM: they are about tracking, lore and travel, not the map.
           </li>
           <li>
             <b>Ritual Casting</b> (bard, cleric, druid, wizard). Out of a fight, a spell with the ritual tag that you know or have prepared (a wizard: any in
@@ -974,7 +977,7 @@ const HOUSE_RULES: HelpGuide = {
             spared.
           </li>
           <li>
-            <b>The other schools</b> (wizard). What needs a choice is in the start menu: <i>Flicker</i>, <i>Read the Foe</i> (click the creature),
+            <b>The other schools</b> (wizard). What needs a choice is in the Quick action menu: <i>Flicker</i>, <i>Read the Foe</i> (click the creature),
             <i>Alchemic Shift</i> (pick a change), <i>Unravel</i> (click the creature; the highest spell of 3rd level or lower that helps a foe or hurts a
             friend ends), <i>Decoy</i> (click where), <i>Bone Servant</i> (click a fallen humanoid) and <i>Puppet&apos;s String</i> (one row per creature you
             have charmed; click the one it attacks). <i>Doorstep</i> shows after your conjuration spell, and <i>Compelled Step</i> after a creature fails a save
@@ -984,32 +987,32 @@ const HOUSE_RULES: HelpGuide = {
             spells: each time a foe&apos;s spell deals damage (each dart of Magic Missile, say), Null Field takes its bit off.
           </li>
           <li>
-            <b>Druid.</b> <i>Wild Shape</i> is in the start menu (a list of the beasts your level allows) and on the sheet: an action and a use. The token
-            becomes the beast, with its Strength, Dexterity, Constitution, size, AC, speed, attacks and hit points; your own mind, skills and features stay, and
-            you cast no spells. Damage comes off the beast&apos;s hit points first; when they run out you are yourself again and the rest falls on you. Changing
-            back early is a bonus action; falling unconscious, the hours running out or a long rest end it too.
+            <b>Druid.</b> <i>Wild Shape</i> is in the Quick action menu (a list of the beasts your level allows) and on the sheet: an action and a use. The
+            token becomes the beast, with its Strength, Dexterity, Constitution, size, AC, speed, attacks and hit points; your own mind, skills and features
+            stay, and you cast no spells. Damage comes off the beast&apos;s hit points first; when they run out you are yourself again and the rest falls on
+            you. Changing back early is a bonus action; falling unconscious, the hours running out or a long rest end it too.
           </li>
           <li>
             <b>The Way of the Open Hand</b> (monk) shows a Flurry of Blows tile for each technique: <i>Topple</i>, <i>Push</i> or <i>Stifle</i>. The one you
-            start with holds for the second strike unless you pick another. <i>Wholeness of Body</i> is in the start menu, once a long rest. <i>Tranquility</i>{' '}
-            wards the monk from each long rest until it attacks or casts at a foe.
+            start with holds for the second strike unless you pick another. <i>Wholeness of Body</i> is in the Quick action menu, once a long rest.{' '}
+            <i>Tranquility</i> wards the monk from each long rest until it attacks or casts at a foe.
           </li>
           <li>
-            <b>The Way of the Iron Bell</b> (monk): each unarmed hit leaves a foe ringing, up to 3 rings, shown on its token. <i>Toll</i> in the start menu (1
-            ki, no action, once a turn) strikes every ringing foe within 30 ft for 1d8 thunder a ring, and may deafen it and take its reactions.{' '}
+            <b>The Way of the Iron Bell</b> (monk): each unarmed hit leaves a foe ringing, up to 3 rings, shown on its token. <i>Toll</i> in the Quick action
+            menu (1 ki, no action, once a turn) strikes every ringing foe within 30 ft for 1d8 thunder a ring, and may deafen it and take its reactions.{' '}
             <i>Bronze Body</i> is a reaction, on unless you switch it off: a melee hit costs 1 ki, loses 1d10 + Wisdom of its damage, and rings that much back
             on the attacker. <i>Great Bell</i> is an action for 3 ki, once a short rest.
           </li>
           <li>
-            <b>The Way of the Lantern Moth</b> (monk): open or shutter the <i>Inner Lantern</i> from the start menu (a bonus action in a fight). While it is
-            open it lights 15 ft around you, and a foe in that bright light has disadvantage attacking anyone but you. <i>Moth to the Flame</i> is a reaction,
-            on unless you switch it off: when a foe in your light hits someone else, 1 ki darts you up to half your speed at it, with no opportunity attacks,
-            and strikes it if you get within reach. <i>Flare</i> (an action, 3 ki, once a short rest) can pull foes in, blind them briefly and draw them to you
-            for a minute.
+            <b>The Way of the Lantern Moth</b> (monk): open or shutter the <i>Inner Lantern</i> from the Quick action menu (a bonus action in a fight). While it
+            is open it lights 15 ft around you, and a foe in that bright light has disadvantage attacking anyone but you. <i>Moth to the Flame</i> is a
+            reaction, on unless you switch it off: when a foe in your light hits someone else, 1 ki darts you up to half your speed at it, with no opportunity
+            attacks, and strikes it if you get within reach. <i>Flare</i> (an action, 3 ki, once a short rest) can pull foes in, blind them briefly and draw
+            them to you for a minute.
           </li>
           <li>
             <b>The Way of the Serpent</b> (monk): unarmed strikes reach 5 ft further and crit on a 19 or 20, and Wisdom adds to initiative. Ready{' '}
-            <i>Venom Fang</i> from the start menu (no action): the next unarmed hit, once a turn, spends 1 ki for 2d6 more poison and a Constitution save
+            <i>Venom Fang</i> from the Quick action menu (no action): the next unarmed hit, once a turn, spends 1 ki for 2d6 more poison and a Constitution save
             against being poisoned until the end of your next turn. A miss spends nothing. <i>Thousand Fangs</i> (an action, 3 ki, once a short rest) strikes at
             every foe within reach, each hit venomed for no ki.
           </li>
@@ -1129,7 +1132,7 @@ const HOUSE_RULES: HelpGuide = {
             creature's next attack roll has advantage, and the next attack roll against it has disadvantage.
           </li>
           <li>
-            Reaction spells are in the start menu's <b>Reactions</b>, on your turn or anyone else's.
+            Reaction spells are in the Quick action menu's <b>Reactions</b>, on your turn or anyone else's.
           </li>
         </ul>
       ),
@@ -1145,9 +1148,9 @@ const HOUSE_RULES: HelpGuide = {
             player agree that a creature is unseen, and the engine carries out what follows. The table makes the ruling; the engine does the dice.
           </p>
           <p>
-            <b>How it works.</b> A creature with something that depends on stealth (Sneak Attack, so far) has a <b>Stealth</b> switch in its start menu and on
-            its sheet. Press it when the table agrees: it is free, at any time, on anyone's turn, and the GM can press it too. While it is on, the creature
-            shows a <i>Stealth</i> effect, and the next thing that depends on stealth assumes it holds:
+            <b>How it works.</b> A creature with something that depends on stealth (Sneak Attack, so far) has a <b>Stealth</b> switch in its Quick action menu
+            and on its sheet. Press it when the table agrees: it is free, at any time, on anyone's turn, and the GM can press it too. While it is on, the
+            creature shows a <i>Stealth</i> effect, and the next thing that depends on stealth assumes it holds:
           </p>
           <ul>
             <li>
@@ -1212,9 +1215,9 @@ const HOUSE_RULES: HelpGuide = {
           </li>
           <li>
             <b>Weapon effects</b> belong to a kind of weapon, so every weapon of that kind has them. Each shows beside its weapon's attack on your sheet and in
-            the start menu, with a pip for its use. You need the weapon in hand and proficiency with it. Each effect has one use, however many weapons carry it,
-            and it comes back on a short rest. The use is spent only when the effect goes off: backing out spends nothing. <b>House rule:</b> an effect that
-            takes an action counts as one attack of your Attack action, so Extra Attack still gives you the rest.
+            the Quick action menu, with a pip for its use. You need the weapon in hand and proficiency with it. Each effect has one use, however many weapons
+            carry it, and it comes back on a short rest. The use is spent only when the effect goes off: backing out spends nothing. <b>House rule:</b> an
+            effect that takes an action counts as one attack of your Attack action, so Extra Attack still gives you the rest.
             <ul>
               <li>
                 <i>Overdraw</i> (bows, crossbows, slings): one shot at −3 to hit; a hit deals more of the weapon's own damage (hand crossbow or sling +3,

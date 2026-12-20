@@ -10,9 +10,14 @@
  * dimmed screen) returns to the areas; from there it closes.
  *
  * A player opens it too, and gets cards of their own, in their voice: only
- * what a player has on screen, with one more area, the map itself, for what
- * is done there with no button (moving, attacking), and their effects in its
- * top left corner.
+ * what a player has on screen, with two more areas: the map itself, for what
+ * is done there with no button (moving, attacking), their effects in its top
+ * left corner and the view rail on its right; and the Quick action menu, held
+ * open while it is told of. What only shows now and then (the GM's notes in
+ * the top bar, the dice, the turn bar off one's turn) is put on screen while
+ * help is open, so that each has its card. The sheet, the menu and the foot
+ * have a switch to see them, and their cards, with the rules engine on or
+ * off: the screen changes, never the scene.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -32,6 +37,8 @@ interface Part extends Card {
   head?: RegExp;
   /** Nothing on screen to point at (a way of doing something on the map): always shown, with no line. */
   free?: boolean;
+  /** Only with the rules engine on, or off (as help's switch shows it). */
+  engine?: 'on' | 'off';
 }
 
 /* The top bar's controls, in the order they sit there. */
@@ -96,7 +103,7 @@ const CONTROLS: Part[] = [
   },
 ];
 
-type AreaKey = 'top' | 'left' | 'right' | 'bottom' | 'map';
+export type AreaKey = 'top' | 'left' | 'right' | 'bottom' | 'map' | 'quick';
 interface Area {
   key: AreaKey;
   title: string;
@@ -107,6 +114,8 @@ interface Area {
   panel?: 'left' | 'right';
   /** The top bar's controls, badged (the top only). */
   controls?: Part[];
+  /** Opened, a switch to see it, and its cards, with the rules engine on or off. */
+  engineToggle?: boolean;
   parts: Part[];
 }
 
@@ -231,7 +240,7 @@ const AREAS: Area[] = [
       {
         key: 'start',
         sel: '.start-menu',
-        title: 'Start menu',
+        title: 'Quick action menu',
         what: 'everything the selected creature can do: spells, attacks, features, reactions.',
         why: 'play a turn with the side panel folded away and the map at its biggest.',
       },
@@ -246,7 +255,7 @@ const AREAS: Area[] = [
   },
 ];
 
-/* A player's top bar, in the order it sits there: what they see of it, never the GM's switches. */
+/* A player's top bar, in the order it sits there: what they see of it, never the GM's switches. The dice and the GM's notes are shown while help is open, whether or not they are in play. */
 const PLAYER_CONTROLS: Part[] = [
   {
     key: 'p-map',
@@ -272,7 +281,7 @@ const PLAYER_CONTROLS: Part[] = [
     key: 'p-dice',
     sel: '.topbar .rolls-menu',
     title: 'Your dice',
-    what: 'how your rolls are made here: as your account says, a Roll button each time, the server for you, or the dice you rolled yourself typed in. A choice the GM has taken away is not offered.',
+    what: 'how your rolls are made here: as your account says, a Roll button each time, the server for you, or the dice you rolled yourself typed in. A choice the GM has taken away is greyed, with why. Not shown while the GM has the rules engine off, or rolls everything.',
     why: 'real dice in your hand when it matters, speed when the fight is long.',
   },
   {
@@ -283,11 +292,22 @@ const PLAYER_CONTROLS: Part[] = [
     why: 'spells, torches and rests last so long: this is how long you have.',
   },
   {
-    key: 'p-chip',
-    sel: '.topbar .chip',
-    title: 'Notes from the GM',
-    what: 'shown when the GM has locked movement, turned the rules engine off, or let tokens go through walls; click one for more.',
-    why: "you know why your token won't move, or why nothing is rolled for you.",
+    key: 'p-chip-lock',
+    title: 'Note: movement locked',
+    what: 'the GM has locked movement: no token moves until they unlock it.',
+    why: "you know why your token won't budge: the GM is describing a scene or setting up a fight.",
+  },
+  {
+    key: 'p-chip-engine',
+    title: 'Note: engine off',
+    what: 'the GM has turned the rules engine off: you move any distance, roll to hit and damage yourself, and the GM rules on the rest. Click it for the guide.',
+    why: 'nothing is rolled or counted for you until it is back on.',
+  },
+  {
+    key: 'p-chip-walls',
+    title: 'Note: pathfinding off',
+    what: 'tokens go straight where they are put, through walls, until the GM turns pathfinding back on.',
+    why: 'for flying, climbing, or a wall drawn wrong: put your token where it really goes.',
   },
   {
     key: 'p-name',
@@ -303,7 +323,7 @@ const PLAYER_AREAS: Area[] = [
   {
     key: 'top',
     title: 'The top bar',
-    what: 'this map, the 3D view, your dice, the clock and your name; in a fight, the turn order under it.',
+    what: "this map, the 3D view, your dice, the clock, the GM's notes and your name; in a fight, the turn order under it.",
     sels: ['.topbar', '.initiative'],
     controls: PLAYER_CONTROLS,
     parts: [
@@ -320,8 +340,9 @@ const PLAYER_AREAS: Area[] = [
     key: 'left',
     title: 'Your sheet',
     what: 'your character: attacks, actions, spells, checks and features, folded away behind this button.',
-    sels: ['[aria-label="Show the sheet panel"]', '.bar-portrait'],
+    sels: ['[aria-label="Show the sheet panel"]', '.bar-portrait', '.panel.left'],
     panel: 'left',
+    engineToggle: true,
     parts: [
       {
         key: 'p-bar-portrait',
@@ -345,8 +366,16 @@ const PLAYER_AREAS: Area[] = [
         why: 'everything about your character, the map still open beside it.',
       },
       {
+        key: 'p-vitals',
+        sel: '.panel.left .vitals',
+        title: 'Hit points and AC',
+        what: 'your hit points (temporary ones after the +) and armor class. Click the hit points to take damage, heal or set them.',
+        why: 'how close to the edge you are, and how hard you are to hit.',
+      },
+      {
         key: 'p-reactions',
         sel: '.panel.left .reactions',
+        engine: 'on',
         title: 'Reactions',
         what: 'ready or used this round; whether to be asked before an opportunity attack, or always or never take it; your automatic ones, each on or off; reaction spells (in a fight).',
         why: "decide once, and the fight doesn't stop to ask you.",
@@ -354,16 +383,25 @@ const PLAYER_AREAS: Area[] = [
       {
         key: 'p-attacks',
         head: /^\W*Attacks/,
+        engine: 'on',
         title: 'Attacks',
-        what: 'each weapon and attack with its bonus to hit, damage and reach: pick one, then click the foe on the map.',
+        what: 'each weapon and attack with its bonus to hit, damage and reach. Click the sword at its right, then the foe on the map (or drag to it): the engine rolls and works out the rest.',
         why: 'everything you can strike with, and its numbers, in one place.',
       },
       {
-        key: 'p-actions',
-        head: /^\W*(Special )?actions/i,
-        title: 'Actions',
-        what: "what else your action or bonus action can do just now, set out like the attacks; what you can't use now is not shown.",
-        why: 'a feature of yours is used with a click, not forgotten.',
+        key: 'p-attacks-off',
+        head: /^\W*Attacks/,
+        engine: 'off',
+        title: 'Attacks, rolled by hand',
+        what: 'at each attack\'s right: roll to hit, roll damage, roll critical damage (every die twice). "Attack with" in the heading sets advantage or disadvantage for the next roll to hit. The rolls go to the log; the GM says what hits.',
+        why: 'the GM rules the fight, and your numbers are still a click away.',
+      },
+      {
+        key: 'p-wield',
+        sel: '.panel.left .wield',
+        title: 'In hand',
+        what: 'what is in each hand; click to draw another weapon, or a shield. Two light weapons: the switch for an off-hand attack.',
+        why: 'what you hold decides how you attack and your AC.',
       },
       {
         key: 'p-book',
@@ -371,6 +409,13 @@ const PLAYER_AREAS: Area[] = [
         title: 'The small book',
         what: 'beside a weapon that does more than its numbers: what it does, with Post to chat to show the table.',
         why: 'the table knows why that hit did what it did.',
+      },
+      {
+        key: 'p-actions',
+        head: /^\W*(Special )?actions/i,
+        title: 'Actions',
+        what: "what else your action or bonus action can do just now, set out like the attacks; what you can't use now is not shown. With the engine off, only what still works by hand stays (Stealth, a smite readied, a spell on the map moved).",
+        why: 'a feature of yours is used with a click, not forgotten.',
       },
       {
         key: 'p-spells',
@@ -386,13 +431,29 @@ const PLAYER_AREAS: Area[] = [
         what: 'click one to roll it; roll it with advantage or disadvantage when the GM says so.',
         why: 'the GM asks for a roll, and it is one click.',
       },
+      {
+        key: 'p-features',
+        head: /^\W*Features/,
+        engine: 'on',
+        title: 'Features',
+        what: "everything your race, class and background give you; hover one for what it does. Gold diamonds are uses the engine spends and counts for you; Use asks the GM for one it can't play itself.",
+        why: 'what you can do, and how many times before a rest.',
+      },
+      {
+        key: 'p-features-off',
+        head: /^\W*Features/,
+        engine: 'off',
+        title: 'Features, counted by hand',
+        what: 'everything your race, class and background give you. With the engine off, nothing counts uses for you: click the diamonds to mark one spent, and again to get it back.',
+        why: 'you keep the tally while the GM rules by hand.',
+      },
     ],
   },
   {
     key: 'map',
     title: 'The map',
-    what: 'your token: moving it, attacking from it; the map tools; and what is on you, in the top left corner.',
-    sels: ['.toolbar[aria-label="Map tools"]', '.map-status'],
+    what: 'your token: moving it, attacking from it; the map tools; your view on the right; and what is on you, in the top left corner.',
+    sels: ['.toolbar[aria-label="Map tools"]', '.map-status', '[data-help="view"]'],
     parts: [
       {
         key: 'p-move',
@@ -405,7 +466,7 @@ const PLAYER_AREAS: Area[] = [
         key: 'p-attack',
         free: true,
         title: 'Attacking',
-        what: 'pick an attack on your sheet or in the start menu, then click the foe. Advantage or disadvantage shows on the pointer before you strike.',
+        what: 'pick an attack on your sheet or in the Quick action menu, then click the foe. Advantage or disadvantage shows on the pointer before you strike.',
         why: 'aim first, and know your odds before the dice.',
       },
       {
@@ -436,13 +497,41 @@ const PLAYER_AREAS: Area[] = [
         what: 'top left: what is on your character now, prone, blessed, poisoned and the rest, and gear you have adjusted; click one for what it does and how long it lasts.',
         why: 'never forget you are prone before you try to run.',
       },
+      {
+        key: 'p-zoom',
+        sel: '[data-help="view"] [aria-label="Zoom in"]',
+        title: 'Zoom',
+        what: '+ and − zoom the map in and out (or the mouse wheel).',
+        why: 'close in on a fight, or back off to see the whole room.',
+      },
+      {
+        key: 'p-fit',
+        sel: '[data-help="view"] [aria-label="Fit the map"]',
+        title: 'Fit',
+        what: 'the whole map on your screen again.',
+        why: 'lost in a corner of the map: one click home.',
+      },
+      {
+        key: 'p-turn',
+        sel: '[data-help="view"] .compass',
+        title: 'Turn the map',
+        what: 'the arrows either side turn the map a step (Q and E); the compass shows where north is, and puts it back up.',
+        why: 'look at a fight from the side your character stands on.',
+      },
+      {
+        key: 'p-mapview',
+        sel: '[data-help="view"] .mapview-wrap',
+        title: 'How the map is drawn',
+        what: 'the 3D view and its tilt, figures as cards or chips, raised walls, the grid and the rest.',
+        why: 'see the map the way that suits you: only your screen changes.',
+      },
     ],
   },
   {
     key: 'right',
     title: 'The right panel',
-    what: 'the log and chat, dice and lore, folded away behind this button; and the view rail.',
-    sels: ['[aria-label="Show the log panel"]', '[data-help="view"]'],
+    what: 'the log and chat, dice and lore, folded away behind this button.',
+    sels: ['[aria-label="Show the log panel"]', '.panel.right'],
     panel: 'right',
     parts: [
       {
@@ -473,32 +562,173 @@ const PLAYER_AREAS: Area[] = [
         what: 'chat to the table, or roll with /r (/r 1d20+3).',
         why: 'a word to everyone, or a roll the GM asked for.',
       },
+    ],
+  },
+  {
+    key: 'quick',
+    title: 'Quick action menu',
+    what: 'everything your character can do now, in one menu by the map: spells, attacks, features, reactions.',
+    sels: ['.start-menu', '.start-menu .start-pop'],
+    engineToggle: true,
+    parts: [
       {
-        key: 'view',
-        title: 'Your view',
-        what: 'zoom, fit and turn the map, and how it is drawn.',
-        why: 'see the map the way that suits you: only your screen changes.',
+        key: 'q-button',
+        sel: '.start-menu .start-button',
+        title: 'The button',
+        what: 'opens and closes the menu. On your turn, four squares; off it, a bolt: your reactions only.',
+        why: 'play your turn with the sheet folded away and the map at its biggest.',
+      },
+      {
+        key: 'q-spells',
+        sel: '.start-menu .start-pop .start-group.spell',
+        title: 'Spells',
+        what: 'a row for each spell level with slots left: point at it for its spells, then click one and its targets on the map.',
+        why: 'every spell you can still cast, two clicks away.',
+      },
+      {
+        key: 'q-action',
+        sel: '.start-menu .start-pop .start-group.action',
+        engine: 'on',
+        title: 'Action',
+        what: 'your attacks and whatever else your action can do: click one, then the foe. Free things (Stealth, a smite readied) sit here too.',
+        why: 'the main thing you do with your turn.',
+      },
+      {
+        key: 'q-action-off',
+        sel: '.start-menu .start-pop .start-group.action',
+        engine: 'off',
+        title: 'Action, rolled by hand',
+        what: 'each attack with its buttons: roll to hit, damage, critical damage. "Roll to hit with" under them sets advantage or disadvantage for the next roll. The GM says what hits.',
+        why: 'your dice without opening the sheet.',
+      },
+      {
+        key: 'q-bonus',
+        sel: '.start-menu .start-pop .start-group.bonus',
+        engine: 'on',
+        title: 'Bonus action',
+        what: 'what your bonus action can do: an off-hand strike, a feature, a bonus-action spell.',
+        why: 'the second thing your turn allows, never forgotten.',
+      },
+      {
+        key: 'q-features',
+        sel: '.start-menu .start-pop .start-group.feature',
+        engine: 'on',
+        title: 'Features',
+        what: 'features with uses that you spend by hand (Use asks the GM).',
+        why: 'what your class gives you, a click away.',
+      },
+      {
+        key: 'q-reactions',
+        sel: '.start-menu .start-pop .start-group.reaction',
+        engine: 'on',
+        title: 'Reactions',
+        what: 'reaction spells and your automatic reactions; off your turn, the menu shows these alone.',
+        why: "answer an attack on your own terms, even on a foe's turn.",
+      },
+      {
+        key: 'q-wield',
+        sel: '.start-menu .start-wield',
+        title: 'In hand',
+        what: "what is in each hand, at the menu's foot: click to draw another weapon or a shield.",
+        why: 'change weapons without opening the sheet.',
+      },
+      {
+        key: 'q-tip',
+        free: true,
+        title: 'Why not?',
+        what: "point at any row for what it does. What can't be used just now isn't listed at all.",
+        why: 'the menu only ever offers what you can do.',
       },
     ],
   },
   {
     key: 'bottom',
     title: "The map's foot",
-    what: 'the start menu, and on your turn what you have left and End turn.',
-    sels: ['[data-help="turn"]', '.start-menu', '.map-conc', '.float-chat-button'],
+    what: 'what your turn has left, its buttons, and End turn; concentration and chat.',
+    sels: ['[data-help="turn"]', '.map-conc', '.float-chat-button'],
+    engineToggle: true,
     parts: [
       {
-        key: 'turn',
-        title: 'Your turn',
-        what: 'on your turn: the action, bonus action and reaction you have left, your movement, Dash, Dodge, Disengage and Help, and End turn.',
-        why: 'what is left of your turn, and the button to pass it on when you are done.',
+        key: 'b-stride',
+        sel: '[data-help="turn"] .turn-stride',
+        title: 'Movement',
+        what: 'the feet you have left this turn, and the bar of it; a Dash adds your speed again.',
+        why: 'how far you can still go before you move.',
       },
       {
-        key: 'start',
-        sel: '.start-menu',
-        title: 'Start menu',
-        what: 'everything your character can do now: spells, attacks, features, reactions. It stays open while you play; off your turn it shows your reactions.',
-        why: 'play your turn with the sheet folded away and the map at its biggest.',
+        key: 'b-help',
+        sel: '[data-help="turn"] .turn-act[aria-label="Help"]',
+        engine: 'on',
+        title: 'Help',
+        what: 'your action: click, then a friend. Their next attack or check has advantage.',
+        why: "when your own attack would do less than a friend's.",
+      },
+      {
+        key: 'b-dash',
+        sel: '[data-help="turn"] .turn-act[aria-label="Dash"]',
+        engine: 'on',
+        title: 'Dash',
+        what: 'your action: your movement again this turn.',
+        why: 'to reach a foe, or get clear of one.',
+      },
+      {
+        key: 'b-dodge',
+        sel: '[data-help="turn"] .turn-act[aria-label="Dodge"]',
+        engine: 'on',
+        title: 'Dodge',
+        what: 'your action: attacks against you have disadvantage, and your Dexterity saves advantage, until your next turn.',
+        why: 'nothing better to do and in danger: be hard to hit.',
+      },
+      {
+        key: 'b-disengage',
+        sel: '[data-help="turn"] .turn-act[aria-label="Disengage"]',
+        engine: 'on',
+        title: 'Disengage',
+        what: 'your action: you leave reach this turn without opportunity attacks.',
+        why: 'walk away from a foe without being struck.',
+      },
+      {
+        key: 'b-twin',
+        sel: '[data-help="turn"] .turn-act.bonus',
+        engine: 'on',
+        title: 'The gold twins',
+        what: 'a Dash or Disengage that costs your bonus action, or nothing at all, where a feature allows it (Cunning Action); hover for which.',
+        why: 'move and still attack.',
+      },
+      {
+        key: 'b-action',
+        sel: '[data-help="turn"] .turn-pip.action',
+        title: 'Action',
+        what: 'lit while your action is left, dim once used. Glowing again: Action Surge, click for another.',
+        why: 'what you have left of your turn, at a glance.',
+      },
+      {
+        key: 'b-bonus',
+        sel: '[data-help="turn"] .turn-pip.bonus',
+        title: 'Bonus action',
+        what: 'lit while your bonus action is left. Glowing once used: Fast Hands, click for a second one.',
+        why: 'never leave a bonus action unspent by accident.',
+      },
+      {
+        key: 'b-reaction',
+        sel: '[data-help="turn"] .turn-pip.reaction',
+        title: 'Reaction',
+        what: 'lit while your reaction is left this round: an opportunity attack or a reaction spell spends it.',
+        why: 'whether you can still answer an attack before your next turn.',
+      },
+      {
+        key: 'b-gems',
+        sel: '[data-help="turn"] .turn-pip:is(.sorcery, .inspire, .divinity, .hands, .rage, .ki, .weave, .sigil, .shaft)',
+        title: "Your class's gems",
+        what: 'what your class spends, with what is left: sorcery points, inspiration dice, Channel Divinity, Lay on Hands, rages, ki and the rest. Hover for more; some are clicked (Font of Magic, Bardic Inspiration).',
+        why: 'your class resources where you play, not in the sheet.',
+      },
+      {
+        key: 'b-end',
+        sel: '[data-help="turn"] button.primary',
+        title: 'End turn',
+        what: 'passes the turn on (waiting while someone has a save or a reaction to make).',
+        why: 'the fight moves the moment you are done.',
       },
       {
         key: 'p-conc',
@@ -582,6 +812,9 @@ function CardBody({ n, card }: { n: number; card: Card }) {
 
 type Measured = { size: { w: number; h: number }; boxes: Record<string, Box | null>; rings: Record<AreaKey, Box[]> };
 
+/** Whether a part has a card with the engine as help shows it. */
+const inMode = (c: Part, engineOff: boolean) => !c.engine || (c.engine === 'off') === engineOff;
+
 function measure(set: CardSet): Measured {
   const boxes: Record<string, Box | null> = {};
   for (const c of set.controls) boxes[c.key] = boxOf(c);
@@ -595,10 +828,18 @@ function measure(set: CardSet): Measured {
 export function MapHelp({
   onClose,
   onPanel,
+  onArea,
+  engineOff = false,
+  onEngine,
   gm = true,
 }: {
   onClose(): void;
   /** Opens one side panel (folding the other), or folds both. */ onPanel(side: 'left' | 'right' | null): void;
+  /** The area opened (the Quick action menu is held open while it is). */
+  onArea?(area: AreaKey | null): void;
+  /** The rules engine as the screen shows it under help; and help's switch, to show it the other way (the screen alone, never the scene). */
+  engineOff?: boolean;
+  onEngine?(off: boolean): void;
   /** The GM's cards, or a player's. */
   gm?: boolean;
 }) {
@@ -607,7 +848,7 @@ export function MapHelp({
   const [m, setM] = useState<Measured>(() => ({
     size: { w: innerWidth, h: innerHeight },
     boxes: {},
-    rings: { top: [], left: [], right: [], bottom: [], map: [] },
+    rings: { top: [], left: [], right: [], bottom: [], map: [], quick: [] },
   }));
   const [area, setArea] = useState<AreaKey | null>(null);
   const [lines, setLines] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } }[]>([]);
@@ -631,6 +872,7 @@ export function MapHelp({
 
   const pick = (k: AreaKey | null) => {
     onPanel(areaList.find((a) => a.key === k)?.panel ?? null);
+    onArea?.(k);
     setSqueeze(0);
     setArea(k);
   };
@@ -638,7 +880,7 @@ export function MapHelp({
   /* Measured again once a pick has opened or folded a panel. */
   useLayoutEffect(() => {
     setM(measure(set));
-  }, [area]); /* eslint-disable-line react-hooks/exhaustive-deps */
+  }, [area, engineOff]); /* eslint-disable-line react-hooks/exhaustive-deps */
   useEffect(() => {
     /* Before the map screen's own keys (its Escape cancels what is being aimed). */
     const key = (e: KeyboardEvent) => {
@@ -654,7 +896,7 @@ export function MapHelp({
   const areas = areaList.filter((a) => rings[a.key].length > 0);
   const open = area ? areaList.find((a) => a.key === area)! : null;
   const controls = (open?.controls ?? []).filter((c) => boxes[c.key]);
-  const parts = (open?.parts ?? []).filter((c) => has(c, boxes));
+  const parts = (open?.parts ?? []).filter((c) => inMode(c, engineOff) && has(c, boxes));
 
   /* Where the opened area's cards go: the top's in a grid below it; a side's in a column beside it; the foot's in a row above it. */
   const areaBox = open ? union(rings[open.key]) : null;
@@ -665,7 +907,9 @@ export function MapHelp({
       const width = Math.min(size.w - 140, 900);
       return { left: (size.w - width) / 2, top: 120, width, height: size.h - 120 - 130, kind: 'mid' };
     }
-    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 128, kind: 'column' };
+    /* The Quick action menu: its cards in a column beside it, clear of the foot. */
+    if (open.key === 'quick') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 64 - 120, kind: 'column' };
+    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 64 - 120, kind: 'column' };
     if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: 64, width: 300, height: size.h - 128, kind: 'column' };
     if (open.key === 'bottom') {
       const width = Math.min(size.w - 40, 960);
@@ -678,7 +922,7 @@ export function MapHelp({
     const badges = Math.max(0, ...controls.map((c) => boxes[c.key]!.y + boxes[c.key]!.h + 24));
     const order = boxes.order ? boxes.order.y + boxes.order.h + 16 : 0;
     const top = Math.max(squeeze > 2 ? badges : Math.max(128, badges), order);
-    return { left, top, width: right - left, height: size.h - 56 - top, kind: 'grid' };
+    return { left, top, width: right - left, height: size.h - 120 - top, kind: 'grid' };
   })();
   const cols = cardsAt?.kind === 'grid' ? Math.max(1, Math.min(squeeze > 2 ? 6 : 4, Math.floor((cardsAt.width + 10) / (squeeze > 2 ? 190 : 240)))) : 1;
 
@@ -733,6 +977,7 @@ export function MapHelp({
     if (a.key === 'top') return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.min(size.h / 2 - 120, b.y + b.h + 16) };
     if (a.key === 'left') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: size.h / 2 - 40 };
     if (a.key === 'right') return { left: Math.max(b.x - w - 24, size.w / 2 + 20 + mid), top: size.h / 2 - 40 };
+    if (a.key === 'quick') return { left: Math.min(b.x + b.w + 24, size.w / 2 - w - 20 - mid), top: Math.max(size.h / 2 + 40, b.y - 150) };
     return { left: Math.max(14, Math.min(size.w - w - 14, b.x + b.w / 2 - w / 2)), top: Math.max(size.h / 2 + 70, b.y - 120) };
   };
 
@@ -794,12 +1039,17 @@ export function MapHelp({
               <span className="map-help-more">
                 {a.panel
                   ? 'Open the panel ▸'
-                  : `${(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => has(c, boxes)).length} to see ▸`}
+                  : `${(a.controls ?? []).filter((c) => boxes[c.key]).length + a.parts.filter((c) => inMode(c, engineOff) && has(c, boxes)).length} to see ▸`}
               </span>
             </button>
           </div>
         ))}
-      <div className="map-help-head" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="map-help-head"
+        /* Beside the Quick action menu, not over its foot. */
+        style={open?.key === 'quick' && cardsAt ? { left: cardsAt.left } : undefined}
+        onClick={(e) => e.stopPropagation()}
+      >
         {open && (
           <button className="map-help-back" onClick={() => pick(null)}>
             ◂ Back
@@ -808,6 +1058,17 @@ export function MapHelp({
         <span>
           Help · <b>{open ? open.title : 'The map screen: pick an area'}</b>
         </span>
+        {open?.engineToggle && onEngine && (
+          <span className="map-help-engine" role="group" aria-label="Show it with the rules engine">
+            Rules engine
+            <button aria-pressed={!engineOff} className={engineOff ? '' : 'on'} onClick={() => onEngine(false)}>
+              On
+            </button>
+            <button aria-pressed={engineOff} className={engineOff ? 'on' : ''} onClick={() => onEngine(true)}>
+              Off
+            </button>
+          </span>
+        )}
         <a href={set.guide} target="_blank" rel="noopener">
           {set.guideName} ↗
         </a>

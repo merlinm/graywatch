@@ -15792,9 +15792,9 @@ a.hm-name:hover {
 }
 .map-help-head {
   position: absolute;
-  /* Bottom left, over the dimmed panel: at the top it would hide the top bar's controls. */
+  /* Bottom left, over the dimmed panel, clear of the Quick action menu's button: at the top it would hide the top bar's controls. */
   left: 12px;
-  bottom: 8px;
+  bottom: 66px;
   display: flex;
   align-items: baseline;
   gap: 14px;
@@ -15935,10 +15935,27 @@ a.hm-name:hover {
 .map-help-head .map-help-back {
   font-weight: 600;
 }
-/* An opened side's cards in a column beside it, the foot's in a row above it. */
+/* An opened side's cards in a column beside it (scrolling when there are many), the foot's in a row above it. */
 .map-help-cards.column,
 .map-help-cards.row {
   justify-content: flex-start;
+}
+.map-help-cards.column {
+  overflow: auto;
+}
+/* Help's switch: the sheet, the Quick action menu and the foot shown with the rules engine on or off. */
+.map-help-engine {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+}
+.map-help-engine button {
+  margin-left: 2px;
+}
+.map-help .map-help-head .map-help-engine button.on {
+  background: #e6b84a;
+  color: #2b1c12;
 }
 .map-help-list {
   display: flex;

@@ -65,6 +65,8 @@ interface StartMenuProps {
   footer?: ReactNode;
   /** The rarer things it can do (as its sheet lists them): each in the row of what it costs. */
   specials?: Special[];
+  /** Held open (help telling of it), whatever its button last said. */
+  forceOpen?: boolean;
 }
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
@@ -84,6 +86,7 @@ export function StartMenu({
   engineOff = false,
   footer,
   specials = [],
+  forceOpen = false,
 }: StartMenuProps) {
   /* The engine off, nothing is counted: as out of a fight, every row open. */
   const inCombat = fighting && !engineOff;
@@ -92,7 +95,8 @@ export function StartMenu({
    * Open or shut by its button alone (and shut by the sheet panel opening, which ScenePage sees to): picks,
    * clicks elsewhere and Escape leave it be. Kept between visits.
    */
-  const [open, setOpenState] = useState(() => localStorage.getItem(START_OPEN) === '1');
+  const [openState, setOpenState] = useState(() => localStorage.getItem(START_OPEN) === '1');
+  const open = openState || forceOpen;
   const setOpen = (on: boolean) => {
     setOpenState(on);
     localStorage.setItem(START_OPEN, on ? '1' : '0');

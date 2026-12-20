@@ -116,7 +116,7 @@ import { DEFAULT_MOTION, PACE, motionOf, type Motion } from '../motion';
 import { HEAD, ROLL_MS, heroOf, placeThrows, seatAngles, seatsFor, stayMs, type Seat, type Shown } from './DiceTray';
 import { Brand, NameMenu } from '../nav';
 import { helpHref } from '../help/guides';
-import { MapHelp } from './MapHelp';
+import { MapHelp, type AreaKey } from './MapHelp';
 import { PortraitFx } from '../character/PortraitFx';
 import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
 import { specialActs } from './specials';
@@ -292,6 +292,9 @@ export function ScenePage({
   const [timeMenu, setTimeMenu] = useState(false);
   /* The GM's help over the map screen, open. */
   const [mapHelp, setMapHelp] = useState(false);
+  /* Help's area opened (the Quick action menu held open while it is told of), and its rules-engine switch (null: as the scene has it). */
+  const [helpArea, setHelpArea] = useState<AreaKey | null>(null);
+  const [helpEngineOff, setHelpEngineOff] = useState<boolean | null>(null);
   /* The GM HUD (C): open or not; the campaign's guide it reads; the places highlighted on the map, and the one picked. */
   const [hud, setHud] = useState(false);
   const [guide, setGuide] = useState<CampaignGuide | null>(null);
@@ -380,6 +383,8 @@ export function ScenePage({
   };
   const closeHelp = () => {
     setMapHelp(false);
+    setHelpArea(null);
+    setHelpEngineOff(null);
     if (helpPanels.current) {
       setLeftOpen(helpPanels.current.left);
       setRightOpen(helpPanels.current.right);
@@ -1191,6 +1196,16 @@ export function ScenePage({
   })();
   /* The GM has the rules engine off: moves go anywhere, any distance, any time; nothing else is the engine's. */
   const engineOff = scene?.engine === false;
+  /* What the sheet, the Quick action menu and the turn bar show: the scene's engine, or help's switch while help is open. */
+  const shownOff = mapHelp && helpEngineOff !== null ? helpEngineOff : engineOff;
+  /* Help's sample turn bar: the turn in hand, if it is one's own (the GM: anyone's); else the GM's selected creature, or a player's own. */
+  const helpTurn = !board
+    ? null
+    : activeId && board.creatures[activeId] && (gm || mine(activeId))
+      ? board.creatures[activeId]!
+      : gm
+        ? (board.creatures[selected ?? ''] ?? Object.values(board.creatures)[0] ?? null)
+        : menuC;
   engineOffRef.current = engineOff;
   walking.current.pathfinding = scene?.pathfinding !== false;
   const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
@@ -2468,7 +2483,7 @@ export function ScenePage({
       inCombat={!!combat && actor.inCombat}
       spentLoads={combat?.singleLoaded?.[actor.id] ?? []}
       isTurn={activeId === actor.id}
-      engineOff={engineOff}
+      engineOff={shownOff}
       typed={(kind) => !gm && !engineOff && rollBy(scene.settings, actor.controller, kind) === 'manual'}
       action={action}
       gm={gm}
@@ -2521,6 +2536,9 @@ export function ScenePage({
         <MapHelp
           gm={gm}
           onClose={closeHelp}
+          onArea={setHelpArea}
+          engineOff={shownOff}
+          onEngine={setHelpEngineOff}
           onPanel={(side) => {
             setLeftOpen(side === 'left');
             setRightOpen(side === 'right');
@@ -2837,15 +2855,21 @@ export function ScenePage({
           </span>
         ) : (
           <>
-            {!engineOff && (
+            {/* Help open: the dice, and each of the GM's notes, shown whether or not in play, so that each has its card. */}
+            {(!engineOff || mapHelp) && (
               <span className="scene-controls" role="toolbar" aria-label="Your dice">
-                <PlayerRollPick settings={scene.settings} userId={String(me.accountId)} submit={submit} engineOff={engineOff} />
+                <PlayerRollPick settings={scene.settings} userId={String(me.accountId)} submit={submit} engineOff={engineOff} sample={mapHelp} />
               </span>
             )}
             <span className="muted">Clock {Math.floor(scene.clock / 60)} min</span>
-            {scene.locked && <span className="chip">movement locked</span>}
-            {engineOff && (
+            {(scene.locked || mapHelp) && (
+              <span className="chip" data-help="p-chip-lock">
+                movement locked
+              </span>
+            )}
+            {(engineOff || mapHelp) && (
               <a
+                data-help="p-chip-engine"
                 className="chip"
                 href={helpHref('gm', 'engine')}
                 target="_blank"
@@ -2855,8 +2879,9 @@ export function ScenePage({
                 engine off
               </a>
             )}
-            {freeMoves && (
+            {(freeMoves || mapHelp) && (
               <a
+                data-help="p-chip-walls"
                 className="chip"
                 href={helpHref('gm', 'pathfinding')}
                 target="_blank"
@@ -3321,7 +3346,8 @@ export function ScenePage({
               creature={menuC}
               character={view.characters[menuC.id] ?? null}
               inCombat={!!combat && menuC.inCombat}
-              isTurn={activeId === menuC.id}
+              isTurn={activeId === menuC.id || mapHelp}
+              forceOpen={mapHelp && helpArea === 'quick'}
               action={menuC.id === actor?.id ? action : null}
               onAction={(a) => {
                 /* Picked for one not selected: selected now, so its aim and its cast are its own. */
@@ -3329,12 +3355,12 @@ export function ScenePage({
                 chooseAction(a, menuC);
               }}
               submit={submit}
-              engineOff={engineOff}
+              engineOff={shownOff}
               specials={specialActs(menuC, {
                 inCombat: !!combat && menuC.inCombat,
-                isTurn: activeId === menuC.id,
+                isTurn: activeId === menuC.id || mapHelp,
                 turnId: activeId,
-                engineOff,
+                engineOff: shownOff,
                 zones: movableZones(menuC.id),
                 creatures: board.creatures,
                 companions: view.characters[menuC.id]?.sheet?.companions,
@@ -3353,18 +3379,26 @@ export function ScenePage({
             />
           )}
 
-          {/* Help open outside a fight: the turn bar, shown as a sample (inert) so that it can be told of. */}
-          {mapHelp && gm && !(activeId && board.creatures[activeId]) && (board.creatures[selected ?? ''] ?? Object.values(board.creatures)[0]) && (
-            <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
-              <TurnPips c={(board.creatures[selected ?? ''] ?? Object.values(board.creatures)[0])!} />
-              <button className="primary" disabled>
-                End turn
-              </button>
-            </div>
-          )}
+          {/*
+           * Help open: the turn bar as a sample (inert, the overlay over it), so that each of its buttons can be told of, with
+           * the engine as help's switch shows it: the turn in hand, else the GM's selected creature or a player's own.
+           */}
+          {mapHelp &&
+            helpTurn &&
+            (() => {
+              const noop = () => {};
+              return (
+                <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
+                  <TurnPips c={helpTurn} onAct={shownOff ? undefined : noop} onHelp={shownOff || helpTurn.singer ? undefined : noop} />
+                  <button className="primary" disabled>
+                    End turn
+                  </button>
+                </div>
+              );
+            })()}
 
           {/* Ends the turn of whoever's turn it is: its player, or the GM for anyone. */}
-          {activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
+          {!mapHelp && activeId && board.creatures[activeId] && (gm || mine(activeId)) && (
             <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
               <TurnPips
                 c={board.creatures[activeId]!}

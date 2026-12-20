@@ -165,14 +165,24 @@ export function PlayerRollPick({
   userId,
   submit,
   engineOff = false,
+  sample = false,
 }: {
   settings: SceneSettings;
   userId: string;
   submit: Submit;
   engineOff?: boolean;
+  /** Help open: shown, inert, even where it would not be (the GM rolls everything), so that it can be told of. */
+  sample?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  if (!playersRoll(settings)) return null;
+  if (!playersRoll(settings) || (sample && engineOff))
+    return sample ? (
+      <span className="time-menu rolls-menu">
+        <button className="icon" aria-label="Your dice" disabled>
+          {DICE_ICON}
+        </button>
+      </span>
+    ) : null;
   const why = rollChoices(settings, engineOff);
   const offered = AS_ORDER.filter((b) => b === 'account' || !why[b]);
   const picked = settings.rollAs?.[userId];
