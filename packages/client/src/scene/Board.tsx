@@ -65,6 +65,10 @@ import type { Edge } from './targeting';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
+/** Fog canvas pixels to a foot: up to 4, kept under about 2048 pixels a side, so its blurred edges stay fine. */
+function fogScale(w: number, h: number): number {
+  return Math.max(1, Math.min(4, Math.floor(2048 / Math.max(w, h, 1))));
+}
 /*
  * The world falling away: the map's size on screen at t seconds, from s0 at the start. Fast at
  * first and slowing, it is 100 px across at 3.75 s and 20 at 7.5 s, where it stays. A map
@@ -2671,6 +2675,7 @@ export function Board(props: BoardProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const fogCanvas = useRef<HTMLCanvasElement>(null);
+  const fogSmall = useRef<HTMLCanvasElement | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
   /* The map's picture, and the 3D view's raised tops and ramps, which are painted from the board's own layers. */
@@ -2681,8 +2686,9 @@ export function Board(props: BoardProps) {
   const uid = useId().replace(/:/g, '');
 
   /*
-   * Fog: one canvas pixel per 1 ft cell, stretched (smoothly, so its edges
-   * are soft) over the map by the browser. Drawn straight into the small
+   * Fog: one pixel per 1 ft cell, drawn a few times larger and a little
+   * blurred, then stretched (smoothly, so its edges are soft) over the map
+   * by the browser. Drawn straight into the small
    * canvas as tokens walk: the graphics card only takes up the few new
    * pixels and scales them (as a picture, every change was made a PNG, read
    * back, and the whole map's worth of fog drawn again, which held a walk to
@@ -2692,10 +2698,14 @@ export function Board(props: BoardProps) {
   useEffect(() => {
     const cv = fogCanvas.current;
     if (!fog || !cv) return;
-    if (cv.width !== props.map.width) cv.width = props.map.width;
-    if (cv.height !== props.map.height) cv.height = props.map.height;
-    const ctx = cv.getContext('2d')!;
-    const img = ctx.createImageData(props.map.width, props.map.height);
+    const s = fogScale(props.map.width, props.map.height);
+    if (cv.width !== props.map.width * s) cv.width = props.map.width * s;
+    if (cv.height !== props.map.height * s) cv.height = props.map.height * s;
+    const small = (fogSmall.current ??= document.createElement('canvas'));
+    if (small.width !== props.map.width) small.width = props.map.width;
+    if (small.height !== props.map.height) small.height = props.map.height;
+    const sm = small.getContext('2d')!;
+    const img = sm.createImageData(props.map.width, props.map.height);
     /* Alpha by what the viewer makes of each cell (never seen, remembered, bright, dim, dark); the GM's is a lighter blue-grey wash. */
     const [shade, rgb] = fog.tint
       ? [
@@ -2715,7 +2725,14 @@ export function Board(props: BoardProps) {
       img.data[i * 4 + 2] = rgb[2]!;
       img.data[i * 4 + 3] = alpha[fog.cells[i]!] ?? 0;
     }
-    ctx.putImageData(img, 0, 0);
+    sm.putImageData(img, 0, 0);
+    /* Shadows' edges: the foot squares drawn larger, a little blurred, so a shadow falls in a soft line, not in steps. */
+    const ctx = cv.getContext('2d')!;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.filter = `blur(${0.7 * s}px)`;
+    ctx.drawImage(small, 0, 0, cv.width, cv.height);
+    ctx.filter = 'none';
   }, [fog, props.map.width, props.map.height, props.noLight]);
   /* Players see no door where they have never looked. */
   const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);
@@ -3388,7 +3405,8 @@ export function Board(props: BoardProps) {
       g.stroke();
       if (fog && fogCanvas.current) {
         g.imageSmoothingEnabled = true;
-        g.drawImage(fogCanvas.current, x0 / PX, y0 / PX, W / PX, H / PX, 0, 0, W, H);
+        const fs = fogScale(map.width, map.height);
+        g.drawImage(fogCanvas.current, (x0 / PX) * fs, (y0 / PX) * fs, (W / PX) * fs, (H / PX) * fs, 0, 0, W, H);
       }
       g.restore();
     };

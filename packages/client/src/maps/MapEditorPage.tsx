@@ -12,6 +12,7 @@ import {
   heightLetters,
   MAP_FILE_VERSION,
   mapEdit,
+  MAX_OBJECTS,
   PLACED_LIGHTS,
   rleDecode,
   rleEncode,
@@ -210,7 +211,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         const near = d.lights.findIndex((l) => Math.hypot(l.pos.x - op.at.x, l.pos.y - op.at.y) <= 2);
         if (near >= 0) return { ...d, lights: d.lights.filter((_, i) => i !== near) };
         const kind = PLACED_LIGHTS[lightKind]!;
-        return { ...d, lights: [...d.lights, { pos: op.at, name: kind.name, brightFt: kind.brightFt, dimFt: kind.dimFt, lit: true }].slice(0, 200) };
+        return { ...d, lights: [...d.lights, { pos: op.at, name: kind.name, brightFt: kind.brightFt, dimFt: kind.dimFt, lit: true }].slice(0, MAX_OBJECTS) };
       }
       let terrain = d.terrain;
       if (op.kind === 'stroke') terrain = mapEdit.brush(t, op.from, op.to, ft, code);

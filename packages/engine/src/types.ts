@@ -1711,7 +1711,7 @@ export interface MapLight {
 }
 export type MapObject = MapLight;
 /** At most this many objects on one map. */
-export const MAX_OBJECTS = 200;
+export const MAX_OBJECTS = 500;
 /** Lights the GM can place, by what they are. */
 export const PLACED_LIGHTS: { name: string; brightFt: number; dimFt: number }[] = [
   { name: 'Candle', brightFt: 5, dimFt: 5 },

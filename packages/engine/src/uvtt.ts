@@ -11,7 +11,7 @@
 
 import { MAP_LIMITS } from './grid';
 import { MAP_FILE_FORMAT, MAP_FILE_VERSION, MapFileError, rleEncode, type MapFile } from './mapfile';
-import type { LightLevel } from './types';
+import { MAX_OBJECTS, type LightLevel } from './types';
 
 type Pt = { x: number; y: number };
 
@@ -183,7 +183,7 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
   };
   const lights: MapFile['lights'] = [];
   if (Array.isArray(x.lights))
-    for (const l of (x.lights as Record<string, unknown>[]).slice(0, 200)) {
+    for (const l of (x.lights as Record<string, unknown>[]).slice(0, MAX_OBJECTS)) {
       const at = pt(l?.position);
       /* Its range is in squares: to the nearest 5 ft, at most 120. */
       const reach = Math.min(120, Math.round(num(l?.range)) * 5);

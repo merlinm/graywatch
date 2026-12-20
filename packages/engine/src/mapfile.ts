@@ -6,7 +6,7 @@
  */
 
 import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from './grid';
-import type { GridMap, Height, LightLevel, MapLight, SceneIntent, SceneState } from './types';
+import { MAX_OBJECTS, type GridMap, type Height, type LightLevel, type MapLight, type SceneIntent, type SceneState } from './types';
 
 export const MAP_FILE_FORMAT = 'graywatch-map';
 /** 2: heights in three levels (L low, M middle, H high, R ramp). 1: from before, when H was the ground (today's middle) and M a ramp. */
@@ -186,7 +186,7 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
   if (Array.isArray(x.lights)) {
     /* A new scene numbers its objects ob1, ob2, …: a light put out is put out again by that id. */
     let n = 0;
-    for (const l of x.lights.slice(0, 200) as Record<string, unknown>[]) {
+    for (const l of x.lights.slice(0, MAX_OBJECTS) as Record<string, unknown>[]) {
       if (!l || typeof l !== 'object') continue;
       const pos = l.pos as { x: number; y: number };
       steps.push({

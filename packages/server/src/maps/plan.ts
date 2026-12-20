@@ -13,7 +13,7 @@
  */
 
 import type { Height, LightLevel, MapLight, SceneIntent } from '@graywatch/engine';
-import { HEIGHT_CODE, heightLetters, heightRects } from '@graywatch/engine';
+import { HEIGHT_CODE, heightLetters, heightRects, MAX_OBJECTS } from '@graywatch/engine';
 
 /* ------------------------------------------------------------ shapes */
 
@@ -635,11 +635,11 @@ export class Plan {
       for (const r of heightRects(letters, this.w, this.h)) steps.push({ type: 'scene.height', ...r });
     }
     if (this.lightLevel !== 'bright') steps.push({ type: 'scene.light', level: this.lightLevel });
-    for (const l of this.lights.slice(0, 200)) {
+    for (const l of this.lights.slice(0, MAX_OBJECTS)) {
       steps.push({ type: 'object.add', kind: 'light', pos: l.pos, name: l.name, brightFt: l.brightFt, dimFt: l.dimFt });
     }
     let n = 0;
-    for (const l of this.lights.slice(0, 200)) {
+    for (const l of this.lights.slice(0, MAX_OBJECTS)) {
       n++;
       if (!l.lit) steps.push({ type: 'object.set', id: `ob${n}`, lit: false });
     }
