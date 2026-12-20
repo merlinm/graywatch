@@ -66,8 +66,9 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
     return Number.isNaN(px) || Number.isNaN(py) ? null : { x: (px - ox) * 5, y: (py - oy) * 5 };
   };
   const cell = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v)));
-  /* Every foot a line from a to b crosses, with the corner foot filled where it steps diagonally. */
-  const line = (a: Pt, b: Pt, code: string) => {
+  /* Every foot a line from a to b crosses (as indexes into the terrain), with the corner foot taken where it steps diagonally. */
+  const feetOf = (a: Pt, b: Pt): number[] => {
+    const out: number[] = [];
     const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4));
     let [px, py] = [-1, -1];
     for (let i = 0; i <= steps; i++) {
@@ -77,10 +78,15 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
         continue;
       }
       const [cx, cy] = [cell(fx, W), cell(fy, H)];
-      if (px >= 0 && cx !== px && cy !== py) t[py * W + cx] = code;
-      t[cy * W + cx] = code;
+      if (cx === px && cy === py) continue;
+      if (px >= 0 && cx !== px && cy !== py) out.push(py * W + cx);
+      out.push(cy * W + cx);
       [px, py] = [cx, cy];
     }
+    return out;
+  };
+  const line = (a: Pt, b: Pt, code: string) => {
+    for (const j of feetOf(a, b)) t[j] = code;
   };
   const polylines = (v: unknown, code: string) => {
     if (!Array.isArray(v)) return;
@@ -113,15 +119,41 @@ export function uvttToMapFile(f: unknown, name: string): MapFile {
           if (inside) t[cy * W + cx] = '#';
         }
     }
+  /*
+   * Doors. Touching door feet make one door here, so each portal is kept a
+   * door of its own: where it would touch another (doors meeting at a
+   * corner, or an open one beside a shut one), that foot is wall instead.
+   * Leaves side by side along one wall, both shut or both open, stay
+   * together: a double door.
+   */
+  const doorAt = new Int32Array(W * H).fill(-1);
+  const leaves: { code: string; along: string }[] = [];
   if (Array.isArray(x.portals))
     for (const p of x.portals as Record<string, unknown>[]) {
       const b = Array.isArray(p?.bounds) ? (p.bounds as unknown[]).map(pt) : [];
       if (b.length < 2 || !b[0] || !b[1]) continue;
       /* Its ends pulled in a hair: a door from 5 to 10 ft fills feet 5 to 9, and the wall goes on from 10. */
-      const len = Math.hypot(b[1].x - b[0].x, b[1].y - b[0].y);
+      const [ddx, ddy] = [b[1].x - b[0].x, b[1].y - b[0].y];
+      const len = Math.hypot(ddx, ddy);
       const k = len > 0.1 ? 0.01 / len : 0;
-      const [dx, dy] = [(b[1].x - b[0].x) * k, (b[1].y - b[0].y) * k];
-      line({ x: b[0].x + dx, y: b[0].y + dy }, { x: b[1].x - dx, y: b[1].y - dy }, p.closed === false ? '/' : '+');
+      const feet = feetOf({ x: b[0].x + ddx * k, y: b[0].y + ddy * k }, { x: b[1].x - ddx * k, y: b[1].y - ddy * k });
+      const code = p.closed === false ? '/' : '+';
+      /* Which wall line it stands in: a row across, a column down, or none (aslant). */
+      const along =
+        Math.abs(ddy) * 4 < Math.abs(ddx) ? `row ${cell(b[0].y, H)}` : Math.abs(ddx) * 4 < Math.abs(ddy) ? `col ${cell(b[0].x, W)}` : `slant ${leaves.length}`;
+      const n = leaves.push({ code, along }) - 1;
+      const mate = (j: number) => {
+        const o = doorAt[j]!;
+        return o < 0 || o === n || (leaves[o]!.code === code && leaves[o]!.along === along);
+      };
+      for (const j of feet) {
+        const cx = j % W;
+        const near = [j, cx > 0 ? j - 1 : -1, cx < W - 1 ? j + 1 : -1, j - W, j + W].filter((q) => q >= 0 && q < W * H);
+        if (near.every(mate)) {
+          t[j] = code;
+          if (doorAt[j]! < 0) doorAt[j] = n;
+        } else if (doorAt[j]! < 0) t[j] = '#';
+      }
     }
 
   const lights: MapFile['lights'] = [];
