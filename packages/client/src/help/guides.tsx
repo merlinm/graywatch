@@ -914,6 +914,11 @@ const HOUSE_RULES: HelpGuide = {
             <i>Ghost Shot</i> works by itself on a hit you made with advantage.
           </li>
           <li>
+            <b>Rogue archetypes.</b> Sellsword: <i>Guarded Stance</i> is in the start menu in a fight (a bonus action, with a melee weapon in hand): +2 AC until
+            your next turn starts. The fighting style you pick and <i>Second Contract</i> (two attacks from 6th level) work by themselves. Thief:{' '}
+            <i>Fast Hands</i> lights up the bonus pip once your bonus action is spent; click it for a second one.
+          </li>
+          <li>
             <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the start menu;{' '}
             <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the start menu, then the aspect (or pair); Hawk&apos;s Talons adds a
             talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in the start

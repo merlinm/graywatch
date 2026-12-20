@@ -445,6 +445,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return null;
     case 'defense.braced':
       return `${name(p.targetId)} reads ${name(p.creatureId)}'s next blows (Multiattack Defense)`;
+    case 'stance.taken':
+      return `${name(p.creatureId)} takes a guarded stance: +2 AC until their next turn`;
     case 'mist.walked':
       return `${name(p.creatureId)} steps into the mist (Mistwalk)`;
     case 'ghost.shot':

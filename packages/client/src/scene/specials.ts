@@ -319,6 +319,21 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
       intent: { type: 'primeval.awareness', creatureId: c.id },
     });
   }
+  /* Guarded Stance (Sellsword): a fight's bonus action, a melee weapon in hand, +2 AC until the start of its next turn. */
+  if (c.traits?.guardedStance && inCombat) {
+    const guarded = c.effects.some((fx) => fx.spellId === 'guarded-stance');
+    const armed = c.attacks.some((a) => a.kind === 'melee' && !a.id.startsWith('unarmed'));
+    if (armed)
+      out.push({
+        key: 'guarded-stance',
+        name: 'Guarded Stance',
+        cost: 'bonus',
+        title: '+2 AC until the start of your next turn',
+        why: guarded ? 'on guard now' : bonus,
+        intent: { type: 'guard.stance', creatureId: c.id },
+        lit: guarded,
+      });
+  }
   /* The druid's Wild Shape: a beast to become, as an action; or, in one, its own shape again, as a bonus action. */
   const ws = c.traits?.wildShape;
   if (ws && c.form)

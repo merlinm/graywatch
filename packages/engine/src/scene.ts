@@ -598,6 +598,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     }
     case 'crossing.taken':
     case 'mist.walked':
+    case 'stance.taken':
     case 'aspect.taken':
     case 'swarm.called':
     case 'sun.flared': {

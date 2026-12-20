@@ -500,6 +500,8 @@ export interface CreatureTraits {
   uncannyDodge?: boolean;
   /** Fast Hands (Thief, house rule): a second bonus action each turn, once its first is spent. */
   fastHands?: boolean;
+  /** Guarded Stance (Sellsword): a bonus action for +2 AC until the start of its next turn, with a melee weapon in hand. */
+  guardedStance?: boolean;
   /** Bardic Inspiration: the die it gives (d6, d8 at bard level 5, d10 at 10, d12 at 15); its uses are `Creature.inspirationMax`. */
   inspiration?: { die: string };
   /**
@@ -2234,6 +2236,8 @@ export type SceneIntent =
   /** Stealth (house rule): on, the next thing conditioned on stealth takes it as so, and spends it; the table agrees when it may be on. */
   | { type: 'stealth.set'; creatureId: string; on: boolean }
   | { type: 'mistwalk'; creatureId: string; point: Cell }
+  /** Guarded Stance (Sellsword): a bonus action, +2 AC until the start of its next turn. */
+  | { type: 'guard.stance'; creatureId: string }
   /** Call the Swarm (Circle of the Hive): a Wild Shape use, a swarm at each point. */
   | { type: 'swarm.call'; creatureId: string; points: Cell[] }
   | { type: 'shield.bash'; creatureId: string; targetId: string }
@@ -2724,6 +2728,7 @@ export type SceneEvent =
   /** Multiattack Defense: the attacker's other attacks on `targetId` this turn face +4 AC. */
   | { type: 'defense.braced'; creatureId: string; targetId: string }
   | { type: 'mist.walked'; creatureId: string; cost: 'bonus' | 'none' }
+  | { type: 'stance.taken'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'ghost.shot'; creatureId: string; targetId: string }
   | { type: 'swarm.called'; creatureId: string; swarms: string[]; cost: 'bonus' | 'none' }
   /** A swarm has acted this turn; the bonus action that commands one commands them all. */

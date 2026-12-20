@@ -266,6 +266,7 @@ const ENGINE_ONLY = new Set<SceneIntent['type']>([
   'hunt.volley',
   'bring.ready',
   'mistwalk',
+  'guard.stance',
   'swarm.call',
   'sun.flare',
   'stun.ready',
@@ -349,6 +350,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'hunt.volley',
   'bring.ready',
   'mistwalk',
+  'guard.stance',
   'swarm.call',
   'sun.flare',
   'smite.ready',
@@ -8616,6 +8618,32 @@ const HANDLERS: Handlers = {
       endsOnDamage: false,
       endsAt: null,
       tickOn: null,
+    });
+  },
+
+  /* Guarded Stance (Sellsword): a fight's bonus action, a melee weapon in hand: +2 AC until the start of its next turn. */
+  'guard.stance'(c, i) {
+    if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'Guarded Stance is for a turn in combat');
+    const who = acting(c, i.creatureId);
+    if (!who.traits?.guardedStance) fail('invalid', `${who.name} has no Guarded Stance`);
+    if (who.hp === 0 || isIncapacitated(who)) fail('incapacitated', `${who.name} cannot act`);
+    if (who.turn.bonusUsed) fail('no_action', `${who.name} has already used their bonus action`);
+    if (!who.attacks.some((a) => a.kind === 'melee' && !a.id.startsWith('unarmed'))) fail('invalid', `${who.name} holds no melee weapon`);
+    if (who.effects.some((fx) => fx.spellId === 'guarded-stance')) fail('invalid', `${who.name} is already on guard`);
+    scene(c, { type: 'stance.taken', creatureId: who.id, cost: 'bonus' });
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-stance`,
+      spellId: 'guarded-stance',
+      name: 'Guarded Stance',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { acBonus: 2 },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: c.w.scene.clock + 6,
+      tickOn: who.id,
+      nextTurn: true,
     });
   },
 

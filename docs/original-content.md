@@ -282,6 +282,13 @@ _Rooftop thieves of the spired cities, who run along ridgelines and drop from ab
 - **Level 3.** **Rooftop Runner** (auto): +10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics. Skill: Acrobatics or Athletics (another if you have it).
 - **Level 9.** **Hard to Catch** (auto): +1 AC in light armor or none.
 
+### Sellsword
+
+_Blades for hire who fight in the open: half duelist, half soldier, paid by the job._
+
+- **Level 3.** **Blade for Hire** (auto): You train with martial weapons (still light armor only) and take a fighting style: Dueling, Great Weapon Fighting or Archery. **Guarded Stance** (auto): In a fight, as a bonus action with a melee weapon in hand: +2 AC until the start of your next turn. Choice: fighting style (Dueling, Great Weapon Fighting or Archery). Also: weapon proficiency: martial.
+- **Level 6.** **Second Contract** (auto): You attack twice when you take the Attack action.
+
 ## Sorcerer
 
 ### Bloodbound

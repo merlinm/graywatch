@@ -105,3 +105,32 @@ describe('Stealth', () => {
     expect(rolled(t.do({ type: 'damage.roll', creatureId: 'ana', attackId: 'longsword', sneak: false }, [4], ana))).toEqual(['Longsword: slashing damage']);
   });
 });
+
+describe('Sellsword', () => {
+  it('Guarded Stance: a bonus action in a fight, +2 AC until the start of its next turn', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, { sheet: { traits: { guardedStance: true } } });
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    expect(t.refuse({ type: 'guard.stance', creatureId: 'ana' }, ana)).toBe('wrong_mode');
+    t.start([15, 10]);
+    const ac = t.c('ana').ac;
+    t.do({ type: 'guard.stance', creatureId: 'ana' }, [], ana);
+    expect(t.c('ana').ac).toBe(ac + 2);
+    expect(t.c('ana').turn.bonusUsed).toBe(true);
+    expect(t.refuse({ type: 'guard.stance', creatureId: 'ana' }, ana)).toBe('no_action');
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+    /* Still on guard through the goblin's turn; gone as hers starts again. */
+    expect(t.c('ana').ac).toBe(ac + 2);
+    t.do({ type: 'turn.end', creatureId: 'g' });
+    expect(t.c('ana').ac).toBe(ac);
+  });
+
+  it('refused without the feature, or with only fists', () => {
+    const t = new Table();
+    t.hero('ana', 2, 1, { sheet: { traits: { guardedStance: true } }, attacks: [] });
+    t.hero('bo', 4, 1);
+    t.monster(mob('goblin', 'g', 40), 3, 1);
+    t.start([15, 12, 10]);
+    expect(t.refuse({ type: 'guard.stance', creatureId: 'ana' }, ana)).toBe('invalid');
+  });
+});

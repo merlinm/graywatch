@@ -2395,6 +2395,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'cunning-action') traits.cunning = true;
     if (f.id === 'uncanny-dodge') traits.uncannyDodge = true;
     if (f.id === 'fast-hands') traits.fastHands = true;
+    if (f.id === 'guarded-stance') traits.guardedStance = true;
     if (f.id === 'bardic-inspiration') {
       const lv = levelFor('bardic-inspiration');
       traits.inspiration = { die: lv >= 15 ? 'd12' : lv >= 10 ? 'd10' : lv >= 5 ? 'd8' : 'd6' };

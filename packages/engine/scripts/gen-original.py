@@ -432,6 +432,13 @@ sub('rogue', 'skyrunner', 'Skyrunner', 'Rooftop thieves of the spired cities, wh
         feat('rooftop-runner', 'Rooftop Runner', '+10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics.', data={'speedBonus': 10, 'speedWhen': 'not-heavy'})]),
     '9': G(features=[feat('hard-to-catch', 'Hard to Catch', '+1 AC in light armor or none.', data={'acBonus': {'value': 1}})]),
 })
+sub('rogue', 'sellsword', 'Sellsword', 'Blades for hire who fight in the open: half duelist, half soldier, paid by the job.', {
+    '3': G(weaponProf=['martial'], features=[
+        feat('blade-for-hire', 'Blade for Hire', 'You train with martial weapons (still light armor only) and take a fighting style: Dueling, Great Weapon Fighting or Archery.'),
+        feat('guarded-stance', 'Guarded Stance', 'In a fight, as a bonus action with a melee weapon in hand: +2 AC until the start of your next turn.')]),
+    '6': G(features=[feat('second-contract', 'Second Contract', 'You attack twice when you take the Attack action.', data={'attacksPerAction': 2})]),
+})
+# The Sellsword's fighting-style choice at 3rd (Dueling, Great Weapon Fighting or Archery) was added by hand to subclasses.json.
 
 # ---------------------------------------------------------------- sorcerer (1, 6; known)
 

@@ -2034,6 +2034,106 @@
           }
         }
       }
+    },
+    {
+      "id": "sellsword",
+      "label": "Sellsword",
+      "summary": "Blades for hire who fight in the open: half duelist, half soldier, paid by the job.",
+      "levels": {
+        "3": {
+          "grants": {
+            "weaponProf": ["martial"],
+            "features": [
+              {
+                "id": "blade-for-hire",
+                "name": "Blade for Hire",
+                "summary": "You train with martial weapons (still light armor only) and take a fighting style: Dueling, Great Weapon Fighting or Archery.",
+                "automated": true
+              },
+              {
+                "id": "guarded-stance",
+                "name": "Guarded Stance",
+                "summary": "In a fight, as a bonus action with a melee weapon in hand: +2 AC until the start of your next turn.",
+                "automated": true
+              }
+            ]
+          },
+          "choices": [
+            {
+              "id": "style",
+              "label": "Fighting style",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "dueling",
+                  "label": "Dueling",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-dueling",
+                        "name": "Dueling",
+                        "summary": "+2 damage with a melee weapon held in one hand and no other weapon.",
+                        "automated": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "great-weapon",
+                  "label": "Great Weapon Fighting",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-great-weapon",
+                        "name": "Great Weapon Fighting",
+                        "summary": "Reroll 1s and 2s on damage dice with two-handed melee weapons.",
+                        "automated": true,
+                        "data": {
+                          "weapon": {
+                            "kind": "melee",
+                            "needs": ["two-handed-grip"],
+                            "reroll": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "archery",
+                  "label": "Archery",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "style-archery",
+                        "name": "Archery",
+                        "summary": "+2 to attack rolls with ranged weapons.",
+                        "automated": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "6": {
+          "grants": {
+            "features": [
+              {
+                "id": "second-contract",
+                "name": "Second Contract",
+                "summary": "You attack twice when you take the Attack action.",
+                "automated": true,
+                "data": {
+                  "attacksPerAction": 2
+                }
+              }
+            ]
+          }
+        }
+      }
     }
   ],
   "srd51:class:sorcerer": [
