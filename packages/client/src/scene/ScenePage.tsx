@@ -3086,6 +3086,7 @@ export function ScenePage({
             turn2d={normYaw(Math.round(mapView.yaw / 90) * 90)}
             sceneLight={light}
             noLight={viewMode === 'terrain'}
+            lightMarks={gm && (viewMode === 'terrain' || !!movingObj)}
             chairs={chairs}
             railEnd={
               <MapView

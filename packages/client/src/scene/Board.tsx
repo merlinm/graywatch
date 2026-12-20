@@ -305,6 +305,11 @@ export interface BoardProps {
   sceneLight?: LightLevel;
   /** No light drawn at all (the terrain view): no dim or dark shading, no glows, no shadows cast; fog of war stays. */
   noLight?: boolean;
+  /**
+   * The placed lights' marks (a flame in a disc) are shown: while the map is
+   * edited. Otherwise a light is only its light: the picture shows the torch.
+   */
+  lightMarks?: boolean;
 }
 
 /** A melee strike by dragging onto a foe: where the striker goes (and by what path; empty: it stays), with what, and whether it has the action for it. */
@@ -4783,9 +4788,9 @@ export function Board(props: BoardProps) {
         </g>
       );
     });
-  /** The placed lights. */
+  /** The placed lights, while the map is edited (or one is dragged). */
   const lightMarks = () =>
-    (props.objects ?? []).map((o) =>
+    (props.lightMarks ? (props.objects ?? []) : (props.objects ?? []).filter((o) => objDrag?.id === o.id)).map((o) =>
       objDrag?.id === o.id ? (
         <g key={o.id}>
           <g opacity={0.35}>
@@ -5463,7 +5468,7 @@ export function Board(props: BoardProps) {
             {shown.filter((cr) => isDead(cr)).map(flatToken)}
             {shown.filter((cr) => !isDead(cr)).map(flatToken)}
             {shown.map(shadow)}
-            {lighting && (props.objects ?? []).filter((o) => o.lit && objDrag?.id !== o.id).map(flame)}
+            {lighting && props.lightMarks && (props.objects ?? []).filter((o) => o.lit && objDrag?.id !== o.id).map(flame)}
             {shown.map(props.view3d?.chips ? chip : standee)}
           </div>
         )}

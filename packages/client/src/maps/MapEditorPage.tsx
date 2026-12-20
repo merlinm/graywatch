@@ -448,6 +448,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         <main className="map-area">
           <Board
             map={map}
+            lightMarks
             board={board}
             tool={boardTool}
             aiming={false}
