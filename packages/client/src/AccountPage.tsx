@@ -149,7 +149,7 @@ export function AccountPage({ me, reloadMe }: { me: Me; reloadMe: () => void }) 
         <h2>Who rolls your dice</h2>
         <p className="muted small">
           For your characters&rsquo; rolls, where a campaign leaves it to you. Engine: the server rolls at once. Prompt: each roll asks you to use the game
-          dice, or to enter the dice you rolled yourself where the campaign allows it. The GM can override these choices at the campaign level and during play.
+          dice, or to enter the dice you rolled yourself (unless the GM has that off). The GM can override these choices at the campaign level and during play.
         </p>
         <PlayerRollsTable initial={me.rollPrefs} onSaved={reloadMe} />
       </section>

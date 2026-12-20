@@ -1541,10 +1541,10 @@ const PLAY_STYLES: HelpGuide = {
         <>
           <p>
             <b>Engine on, players roll.</b> When an attack, a save or a check is theirs, the player gets a prompt: Use game dice, and Graywatch rolls then, in
-            front of everyone; or roll real dice, enter what came up (a box for each die, or for damage the total) and press Use my dice. Either way Graywatch
-            does the rest: adds the bonuses, compares with the target's armour or the save's difficulty, applies the damage, and moves the turn along. The
-            moment of rolling stays the player's, with none of the sums. Where the campaign or the GM turns entered dice off, the prompt has just the roll
-            button.
+            front of everyone; or roll real dice, enter what came up (a box for each die, or for damage the total) and press Use my dice. Damage from more than
+            one source (the weapon and Sneak Attack, say) comes a row each, named, and the rows add up. Either way Graywatch does the rest: adds the bonuses,
+            compares with the target's armour or the save's difficulty, applies the damage, and moves the turn along. The moment of rolling stays the player's,
+            with none of the sums. Where the GM turns entered dice off, the prompt has just the roll button.
           </p>
           <h3>Who it suits</h3>
           <ul>
@@ -1591,7 +1591,7 @@ const PLAY_STYLES: HelpGuide = {
           <p>The stops aren't a choice made once for the whole campaign:</p>
           <ul>
             <li>
-              <b>Each player chooses</b> where the campaign leaves it to them: one rolls (clicking, or entering their own dice), another lets the server roll.
+              <b>Each player chooses</b> where the campaign leaves it to them: one gets a prompt (the game dice, or their own), another lets the server roll.
             </li>
             <li>
               <b>Each kind of roll</b> can differ: players roll their own saves and initiative, say, while spell damage is rolled at once.

@@ -348,10 +348,16 @@ and a list of steps built from a few primitives:
   clock: in combat as its caster's turn starts, so a one-minute spell lasts
   ten full rounds (at once at a round's start if the caster has no turn);
   when the GM lets time pass, everything due runs out together.
-- **Saving throws** follow the campaign's `saveRolls`: `auto` (the server
-  rolls at once), `player` (a prompt; the player presses roll and the server
-  rolls the die then; the campaign default) or `entered` (the player types in
-  the real d20). A prompt (`save.prompted`) carries everything needed to
+- **Who rolls** a player character's saves, attacks, initiative, checks and
+  spell damage: for each kind the campaign says the server (Engine), a
+  prompt (Prompt), or each player's own choice on their account page
+  (`rolls`; an old `saveRolls` still reads). A prompted player uses the game
+  dice (the server rolls then) or enters the dice they rolled: each die, or
+  for damage a part's total, spread evenly over its dice. Entering is always
+  open unless the GM switches it off in play (`manualOff`); the old campaign
+  switch `manualRolls` is no longer read. A damage prompt has a row for each
+  source of the hit (the weapon, Sneak Attack, a smite; `from`), added
+  together. A save prompt (`save.prompted`) carries everything needed to
   finish, damage already rolled included, so it can be answered later, in
   another request, by `save.roll`. Turn actions wait while saves are pending
   (`save_pending`). After the reaction timeout anyone may close a prompt and
@@ -1222,7 +1228,7 @@ Settled with the project owner (2026-12-11):
 | Hosting | GCP, later |
 | Next engine work | spellcasting classes and rests |
 | Outside the table | invite links from the GM; one-page character editor with a live sheet, also for edits and level-up; campaign rules advisory (warnings for the GM, not refusals); point buy only in the client for now; level freely outside a campaign, by GM grant inside one |
-| Saving throws | who rolls player characters' saves is a campaign setting: server, player presses roll (default), or player enters a real die |
+| Who rolls | per kind of roll, a campaign setting: Engine, Prompt (game dice or the player's own, entered), or each player's choice |
 | Area spells | the caster gives a point or a direction; the engine finds who is caught (any part of the base); walls block |
 | Spell resources | spell slots only; components are left to the GM |
 | Durations | a game clock in seconds per scene, from the campaign's; a round is 6 s; effects end at a clock time, in combat as the caster's turn starts; the GM advances time outside combat |
@@ -1322,8 +1328,6 @@ code. Where it comes from matters:
   character's effects do when it walks into a scene that is behind, is open.
 - A dead creature keeps the effects that held it until they end; it does no
   harm, but the client may want to hide it.
-- Death saves are still rolled by the server; they could follow `saveRolls`
-  too.
 - Shaking a sleeper awake is ending the effect by hand (`effect.end` with a
   target, by the GM or the sleeper's player) for now, not a creature's
   action.
