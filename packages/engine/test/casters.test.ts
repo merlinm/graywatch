@@ -510,6 +510,20 @@ describe("Graywatch's own subclasses", () => {
       expect.arrayContaining(['original:spell:reflection', 'srd51:spell:shield', 'srd51:spell:blur', 'srd51:spell:haste']),
     );
     /* A Dance bard: a fighting style and the dances at 3rd, Extra Attack at 6th; the dances know when it wears medium armor. */
+    /* Rogue archetypes: a Nightshade's doses and Lethal Dose; a Glimmerhand's cantrips, tricks and Vanishing Trick; a Sellsword's style and two attacks. */
+    const night = autoBuild(C('rogue'), 9, 'nightshade').sheet;
+    expect(night.traits?.nightshade).toMatchObject({ doses: 4, level: 9, lethal: true });
+    expect(night.traits?.pierceResist).toContain('poison');
+    expect(night.features.find((f) => f.id === 'vials-and-tinctures')!.uses).toMatchObject({ per: 'short' });
+    const glim = autoBuild(C('rogue'), 9, 'glimmerhand').sheet;
+    expect(glim.traits?.vanishing).toBe(true);
+    expect(glim.cantrips).toHaveLength(2);
+    const grants = Object.values(glim.spellcasting?.grants ?? {});
+    expect(grants.filter((g) => g.per === 'short')).toHaveLength(3);
+    expect(grants.filter((g) => g.per === 'long')).toHaveLength(1);
+    const sell = autoBuild(C('rogue'), 6, 'sellsword').sheet;
+    expect(sell.attacksPerAction).toBe(2);
+    expect(sell.traits?.guardedStance).toBe(true);
     const dancer = autoBuild(C('bard'), 6, 'starlight').sheet;
     expect(dancer.features.map((f) => f.id)).toEqual(expect.arrayContaining(['dances', 'extra-attack']));
     expect(dancer.features.some((f) => f.id === 'style-dueling' || f.id === 'style-two-weapon')).toBe(true);

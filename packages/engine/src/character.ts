@@ -2396,6 +2396,16 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     if (f.id === 'uncanny-dodge') traits.uncannyDodge = true;
     if (f.id === 'fast-hands') traits.fastHands = true;
     if (f.id === 'guarded-stance') traits.guardedStance = true;
+    if (f.id === 'vials-and-tinctures')
+      traits.nightshade = {
+        ...traits.nightshade,
+        doses: prof,
+        dc: 8 + prof + mods.dex,
+        level: levelFor(f.id),
+        ...(traits.nightshade?.lethal ? { lethal: true } : {}),
+      };
+    if (f.id === 'lethal-dose') traits.nightshade = { doses: prof, dc: 8 + prof + mods.dex, level: levelFor(f.id), ...traits.nightshade, lethal: true };
+    if (f.id === 'vanishing-trick') traits.vanishing = true;
     if (f.id === 'bardic-inspiration') {
       const lv = levelFor('bardic-inspiration');
       traits.inspiration = { die: lv >= 15 ? 'd12' : lv >= 10 ? 'd10' : lv >= 5 ? 'd8' : 'd6' };

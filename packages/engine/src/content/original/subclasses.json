@@ -1932,36 +1932,162 @@
   ],
   "srd51:class:rogue": [
     {
-      "id": "cardsharp",
-      "label": "Cardsharp",
-      "summary": "Gamblers and swindlers whose thrown blades fly like dealt cards.",
+      "id": "glimmerhand",
+      "label": "Glimmerhand",
+      "summary": "Thieves with a little hedge magic up their sleeves: a few tricks, never a spellbook.",
       "levels": {
         "3": {
           "grants": {
-            "tools": ["playing-card-set"],
             "features": [
               {
-                "id": "dealt-blade",
-                "name": "Dealt Blade",
-                "summary": "Thrown weapons fly true: +1 to hit and +2 damage. You gain proficiency with playing cards and Sleight of Hand.",
+                "id": "hedge-craft",
+                "name": "Hedge Craft",
+                "summary": "You learn two cantrips from Mage Hand, Minor Illusion, Prestidigitation and Light. Intelligence is your spellcasting ability for your tricks.",
+                "automated": true
+              },
+              {
+                "id": "bag-of-tricks",
+                "name": "Bag of Tricks",
+                "summary": "Pick two 1st-level spells from Disguise Self, Fog Cloud, Sleep, Charm Person and Silent Image. You can cast each once per short rest without a spell slot.",
+                "automated": true
+              },
+              {
+                "id": "vanishing-trick",
+                "name": "Vanishing Trick",
+                "summary": "Once per short rest, as a bonus action, you turn invisible until the end of your next turn, or until you attack or cast a spell, and your Stealth switch turns on.",
                 "automated": true,
-                "data": {
-                  "weapon": {
-                    "needs": ["thrown"],
-                    "toHit": 1,
-                    "damage": 2
-                  }
+                "uses": {
+                  "max": 1,
+                  "per": "short"
                 }
               }
             ]
           },
           "choices": [
             {
-              "id": "skill",
-              "label": "Skill: Sleight Of Hand (another if you have it)",
-              "kind": "skill",
-              "count": 1,
-              "from": ["sleight-of-hand", "deception", "insight"]
+              "id": "cantrips",
+              "label": "Hedge Craft: two cantrips",
+              "kind": "cantrip",
+              "count": 2,
+              "from": [
+                "srd51:spell:mage-hand",
+                "srd51:spell:minor-illusion",
+                "srd51:spell:prestidigitation",
+                "srd51:spell:light"
+              ]
+            },
+            {
+              "id": "tricks",
+              "label": "Bag of Tricks: two spells",
+              "kind": "option",
+              "count": 2,
+              "options": [
+                {
+                  "id": "disguise-self",
+                  "label": "Disguise Self",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-disguise-self",
+                        "name": "Disguise Self",
+                        "summary": "Cast Disguise Self without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:disguise-self",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "fog-cloud",
+                  "label": "Fog Cloud",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-fog-cloud",
+                        "name": "Fog Cloud",
+                        "summary": "Cast Fog Cloud without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:fog-cloud",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "sleep",
+                  "label": "Sleep",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-sleep",
+                        "name": "Sleep",
+                        "summary": "Cast Sleep without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:sleep",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "charm-person",
+                  "label": "Charm Person",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-charm-person",
+                        "name": "Charm Person",
+                        "summary": "Cast Charm Person without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:charm-person",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "silent-image",
+                  "label": "Silent Image",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-silent-image",
+                        "name": "Silent Image",
+                        "summary": "Cast Silent Image without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:silent-image",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1969,65 +2095,249 @@
           "grants": {
             "features": [
               {
-                "id": "house-always-wins",
-                "name": "The House Always Wins",
-                "summary": "Add your Charisma modifier to initiative, and thrown weapons crit on a 19 or 20.",
-                "automated": true,
-                "data": {
-                  "initiative": "cha",
-                  "weapon": {
-                    "needs": ["thrown"],
-                    "critOn": 19
-                  }
-                }
+                "id": "deeper-pockets",
+                "name": "Deeper Pockets",
+                "summary": "Pick one 2nd-level spell from Invisibility, Misty Step and Mirror Image, to cast once per long rest without a spell slot, and one more 1st-level trick for your Bag of Tricks.",
+                "automated": true
               }
             ]
-          }
+          },
+          "choices": [
+            {
+              "id": "second",
+              "label": "Deeper Pockets: a 2nd-level spell",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "invisibility",
+                  "label": "Invisibility",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "pocket-invisibility",
+                        "name": "Invisibility",
+                        "summary": "Cast Invisibility without a spell slot, once per long rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:invisibility",
+                            "free": true,
+                            "per": "long"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "misty-step",
+                  "label": "Misty Step",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "pocket-misty-step",
+                        "name": "Misty Step",
+                        "summary": "Cast Misty Step without a spell slot, once per long rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:misty-step",
+                            "free": true,
+                            "per": "long"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "mirror-image",
+                  "label": "Mirror Image",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "pocket-mirror-image",
+                        "name": "Mirror Image",
+                        "summary": "Cast Mirror Image without a spell slot, once per long rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:mirror-image",
+                            "free": true,
+                            "per": "long"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "trick",
+              "label": "Deeper Pockets: one more trick",
+              "kind": "option",
+              "count": 1,
+              "options": [
+                {
+                  "id": "disguise-self",
+                  "label": "Disguise Self",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-disguise-self",
+                        "name": "Disguise Self",
+                        "summary": "Cast Disguise Self without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:disguise-self",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "fog-cloud",
+                  "label": "Fog Cloud",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-fog-cloud",
+                        "name": "Fog Cloud",
+                        "summary": "Cast Fog Cloud without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:fog-cloud",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "sleep",
+                  "label": "Sleep",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-sleep",
+                        "name": "Sleep",
+                        "summary": "Cast Sleep without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:sleep",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "charm-person",
+                  "label": "Charm Person",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-charm-person",
+                        "name": "Charm Person",
+                        "summary": "Cast Charm Person without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:charm-person",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "silent-image",
+                  "label": "Silent Image",
+                  "grants": {
+                    "features": [
+                      {
+                        "id": "trick-silent-image",
+                        "name": "Silent Image",
+                        "summary": "Cast Silent Image without a spell slot, once per short rest.",
+                        "automated": true,
+                        "data": {
+                          "castSpell": {
+                            "spell": "srd51:spell:silent-image",
+                            "free": true,
+                            "per": "short"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       }
     },
     {
-      "id": "skyrunner",
-      "label": "Skyrunner",
-      "summary": "Rooftop thieves of the spired cities, who run along ridgelines and drop from above.",
+      "id": "nightshade",
+      "label": "Nightshade",
+      "summary": "Killers who carry a case of small vials: poison for the blade, tinctures for the blood.",
       "levels": {
         "3": {
           "grants": {
+            "tools": [
+              "poisoners-kit"
+            ],
             "features": [
               {
-                "id": "rooftop-runner",
-                "name": "Rooftop Runner",
-                "summary": "+10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics.",
+                "id": "vials-and-tinctures",
+                "name": "Vials and Tinctures",
+                "summary": "You know the poisoner's kit and carry doses equal to your proficiency bonus, all back on a short rest. As a bonus action, spend a dose: coat your weapons until your next weapon hit or for a minute (one coating at a time) with Nightshade Oil (2d6 poison more; Con save against 8 + proficiency + Dex or poisoned until the end of its next turn) or Blackroot Paste (Con save or half speed and no reactions until the end of its next turn); or drink Quickwater (+15 ft speed this turn) or Steelblood (temporary hit points equal to your rogue level).",
                 "automated": true,
-                "data": {
-                  "speedBonus": 10,
-                  "speedWhen": "not-heavy"
+                "uses": {
+                  "max": 0,
+                  "per": "short",
+                  "pb": 1
                 }
+              },
+              {
+                "id": "unseen-hand",
+                "name": "Unseen Hand",
+                "summary": "A coated weapon hit made from stealth: the target makes its save with disadvantage.",
+                "automated": true
               }
             ]
-          },
-          "choices": [
-            {
-              "id": "skill",
-              "label": "Skill: Acrobatics or Athletics (another if you have it)",
-              "kind": "skill",
-              "count": 2,
-              "from": ["acrobatics", "athletics", "stealth", "perception"]
-            }
-          ]
+          }
         },
         "9": {
           "grants": {
             "features": [
               {
-                "id": "hard-to-catch",
-                "name": "Hard to Catch",
-                "summary": "+1 AC in light armor or none.",
+                "id": "lethal-dose",
+                "name": "Lethal Dose",
+                "summary": "Your poison damage ignores resistance (immunity still holds). Once per long rest, without a dose, you can coat your weapons with Dreamless: Con save or incapacitated until the end of its next turn.",
                 "automated": true,
+                "uses": {
+                  "max": 1,
+                  "per": "long"
+                },
                 "data": {
-                  "acBonus": {
-                    "value": 1
-                  }
+                  "pierceResist": [
+                    "poison"
+                  ]
                 }
               }
             ]

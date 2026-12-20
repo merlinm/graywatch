@@ -5,7 +5,19 @@
  */
 
 import { spell, spellEntry } from './spells';
-import { ASPECT_NAMES, METAMAGIC_NAMES, OVERFLOW_NAMES, SHOT_NAME, SIGIL_NAME, type Aspect, type Metamagic, type Shot, type Sigil } from './types';
+import {
+  ASPECT_NAMES,
+  METAMAGIC_NAMES,
+  OVERFLOW_NAMES,
+  SHOT_NAME,
+  SIGIL_NAME,
+  SUBSTANCE_NAMES,
+  type Aspect,
+  type Metamagic,
+  type Shot,
+  type Sigil,
+  type Substance,
+} from './types';
 
 /** An event as stored: its type, the stream it is on, and what it says. */
 export interface LogEvent {
@@ -445,6 +457,16 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return null;
     case 'defense.braced':
       return `${name(p.targetId)} reads ${name(p.creatureId)}'s next blows (Multiattack Defense)`;
+    case 'substance.used': {
+      const sub = p.substance as Substance;
+      return sub === 'quickwater' || sub === 'steelblood'
+        ? `${name(p.creatureId)} drinks ${SUBSTANCE_NAMES[sub]}`
+        : p.struck
+          ? `${SUBSTANCE_NAMES[sub]} goes into the wound: Con save, or ${sub === 'dreamless' ? 'incapacitated' : 'half speed and no reactions'} until the end of its next turn`
+          : `${name(p.creatureId)} coats their weapon with ${SUBSTANCE_NAMES[sub]}`;
+    }
+    case 'vanished':
+      return `${name(p.creatureId)} vanishes (Vanishing Trick)`;
     case 'stance.taken':
       return `${name(p.creatureId)} takes a guarded stance: +2 AC until their next turn`;
     case 'mist.walked':

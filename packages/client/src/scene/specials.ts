@@ -28,6 +28,8 @@ import {
   type Song,
   type Technique,
   type SpellZone,
+  type Substance,
+  SUBSTANCE_NAMES,
   usesStealth,
 } from '@graywatch/engine';
 import type { Action } from './actions';
@@ -262,6 +264,52 @@ function stealthActs(c: Creature): Special[] {
   ];
 }
 
+/* A Nightshade's substances and a Glimmerhand's Vanishing Trick: bonus actions, tracked with the engine off too. */
+const SUBSTANCE_GIFT: Record<Substance, (dc: number, level: number) => string> = {
+  oil: (dc) => `Coat your weapon: the next hit deals 2d6 more poison, and the target makes a DC ${dc} Con save or is poisoned until the end of its next turn`,
+  blackroot: (dc) =>
+    `Coat your weapon: the next hit calls for a DC ${dc} Con save, or the target has half speed and no reactions until the end of its next turn`,
+  quickwater: () => 'Drink: 15 ft more speed this turn',
+  steelblood: (_dc, level) => `Drink: ${level} temporary hit points`,
+  dreamless: (dc) =>
+    `Coat your weapon (once a long rest): the next hit calls for a DC ${dc} Con save, or the target is incapacitated until the end of its next turn`,
+};
+
+function rogueActs(c: Creature, bonus: string | null): Special[] {
+  const out: Special[] = [];
+  const ns = c.traits?.nightshade;
+  if (ns) {
+    const left = ns.doses - (c.usesSpent?.['vials-and-tinctures'] ?? 0);
+    const coated = c.effects.find((fx) => fx.mods.coating)?.mods.coating;
+    for (const s of ['oil', 'blackroot', 'quickwater', 'steelblood', 'dreamless'] as const) {
+      if (s === 'dreamless' && !ns.lethal) continue;
+      const spent = s === 'dreamless' ? (c.usesSpent?.['lethal-dose'] ?? 0) >= 1 : left < 1;
+      out.push({
+        key: `substance-${s}`,
+        name: SUBSTANCE_NAMES[s],
+        cost: 'bonus',
+        title: `${SUBSTANCE_GIFT[s](ns.dc, ns.level)}${s === 'dreamless' ? '' : ` (a dose; ${Math.max(0, left)} of ${ns.doses} left)`}. From stealth, the save is made with disadvantage`,
+        why: spent ? (s === 'dreamless' ? 'used: back on a long rest' : 'no doses left: back on a short rest') : bonus,
+        intent: { type: 'substance.use', creatureId: c.id, substance: s },
+        lit: coated === s,
+      });
+    }
+  }
+  if (c.traits?.vanishing) {
+    const invisible = c.conditions.includes('invisible');
+    out.push({
+      key: 'vanish',
+      name: 'Vanishing Trick',
+      cost: 'bonus',
+      title: 'Invisible until the end of your next turn, and in stealth. Your first attack ends both. Once a short rest',
+      why: (c.usesSpent?.['vanishing-trick'] ?? 0) >= 1 ? 'used: back on a short rest' : bonus,
+      intent: { type: 'vanish', creatureId: c.id },
+      lit: invisible,
+    });
+  }
+  return out;
+}
+
 export function specialActs(c: Creature, o: SpecialContext): Special[] {
   const { inCombat, isTurn, engineOff } = o;
   const t = c.turn;
@@ -272,7 +320,7 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
   if (c.conditions.includes('prone'))
     out.push({ key: 'stand', name: 'Stand up', cost: 'free', title: 'Stand up: half your movement', why: null, intent: { type: 'stand', creatureId: c.id } });
   /* With the rules engine off, Divine Smite still readies: the damage roll spends the slot and rolls its dice. */
-  out.push(...stealthActs(c));
+  out.push(...stealthActs(c), ...rogueActs(c, bonus));
   if (engineOff) return [...out, ...smiteActs(c), ...zoneActs(c, o)];
 
   /* A Defending weapon in hand: once a turn, some of its bonus moved to AC until the next turn. */

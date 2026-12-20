@@ -421,16 +421,21 @@ sub('ranger', 'fogwalker', 'Fogwalker', 'Moor-wardens who walk in the mist and s
 
 # ---------------------------------------------------------------- rogue (3, 9)
 
-sub('rogue', 'cardsharp', 'Cardsharp', 'Gamblers and swindlers whose thrown blades fly like dealt cards.', {
-    '3': G(tools=['playing-card-set'], skills=['sleight-of-hand'], features=[
-        feat('dealt-blade', 'Dealt Blade', 'Thrown weapons fly true: +1 to hit and +2 damage. You gain proficiency with playing cards and Sleight of Hand.',
-             data=rider(needs=['thrown'], toHit=1, damage=2))]),
-    '9': G(features=[feat('house-always-wins', 'The House Always Wins', 'Add your Charisma modifier to initiative, and thrown weapons crit on a 19 or 20.', data={'initiative': 'cha', 'weapon': {'needs': ['thrown'], 'critOn': 19}})]),
+sub('rogue', 'glimmerhand', 'Glimmerhand', 'Thieves with a little hedge magic up their sleeves: a few tricks, never a spellbook.', {
+    '3': G(features=[
+        feat('hedge-craft', 'Hedge Craft', 'You learn two cantrips from Mage Hand, Minor Illusion, Prestidigitation and Light. Intelligence is your spellcasting ability for your tricks.'),
+        feat('bag-of-tricks', 'Bag of Tricks', 'Pick two 1st-level spells from Disguise Self, Fog Cloud, Sleep, Charm Person and Silent Image. You can cast each once per short rest without a spell slot.'),
+        feat('vanishing-trick', 'Vanishing Trick', 'Once per short rest, as a bonus action, you turn invisible until the end of your next turn, or until you attack or cast a spell, and your Stealth switch turns on.', uses={'max': 1, 'per': 'short'})]),
+    '9': G(features=[feat('deeper-pockets', 'Deeper Pockets', 'Pick one 2nd-level spell from Invisibility, Misty Step and Mirror Image, to cast once per long rest without a spell slot, and one more 1st-level trick for your Bag of Tricks.')]),
 })
-sub('rogue', 'skyrunner', 'Skyrunner', 'Rooftop thieves of the spired cities, who run along ridgelines and drop from above.', {
-    '3': G(skills=['acrobatics', 'athletics'], features=[
-        feat('rooftop-runner', 'Rooftop Runner', '+10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics.', data={'speedBonus': 10, 'speedWhen': 'not-heavy'})]),
-    '9': G(features=[feat('hard-to-catch', 'Hard to Catch', '+1 AC in light armor or none.', data={'acBonus': {'value': 1}})]),
+# The Glimmerhand's choices (Hedge Craft's cantrips at 3rd; the Bag of Tricks spells at 3rd and 9th, and the 2nd-level spell at 9th,
+# each a feature with castSpell data, the tricks sharing feature ids so a spell is not picked twice) were added by hand to subclasses.json.
+sub('rogue', 'nightshade', 'Nightshade', 'Killers who carry a case of small vials: poison for the blade, tinctures for the blood.', {
+    '3': G(tools=['poisoners-kit'], features=[
+        feat('vials-and-tinctures', 'Vials and Tinctures', "You know the poisoner's kit and carry doses equal to your proficiency bonus, all back on a short rest. As a bonus action, spend a dose: coat your weapons until your next weapon hit or for a minute (one coating at a time) with Nightshade Oil (2d6 poison more; Con save against 8 + proficiency + Dex or poisoned until the end of its next turn) or Blackroot Paste (Con save or half speed and no reactions until the end of its next turn); or drink Quickwater (+15 ft speed this turn) or Steelblood (temporary hit points equal to your rogue level).",
+             uses={'max': 0, 'per': 'short', 'pb': 1}),
+        feat('unseen-hand', 'Unseen Hand', 'A coated weapon hit made from stealth: the target makes its save with disadvantage.')]),
+    '9': G(features=[feat('lethal-dose', 'Lethal Dose', 'Your poison damage ignores resistance (immunity still holds). Once per long rest, without a dose, you can coat your weapons with Dreamless: Con save or incapacitated until the end of its next turn.', uses={'max': 1, 'per': 'long'}, data={'pierceResist': ['poison']})]),
 })
 sub('rogue', 'sellsword', 'Sellsword', 'Blades for hire who fight in the open: half duelist, half soldier, paid by the job.', {
     '3': G(weaponProf=['martial'], features=[

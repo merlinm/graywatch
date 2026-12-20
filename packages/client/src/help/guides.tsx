@@ -916,7 +916,10 @@ const HOUSE_RULES: HelpGuide = {
           <li>
             <b>Rogue archetypes.</b> Sellsword: <i>Guarded Stance</i> is in the start menu in a fight (a bonus action, with a melee weapon in hand): +2 AC until
             your next turn starts. The fighting style you pick and <i>Second Contract</i> (two attacks from 6th level) work by themselves. Thief:{' '}
-            <i>Fast Hands</i> lights up the bonus pip once your bonus action is spent; click it for a second one.
+            <i>Fast Hands</i> lights up the bonus pip once your bonus action is spent; click it for a second one. Nightshade: each oil, paste and draught is a
+            bonus action in the start menu, with the doses left in its tip. A coating stays on your weapon until your next weapon hit, which rolls its save
+            (with disadvantage if you struck from stealth); with the engine off, the damage roll spends it and names the save to call for. Glimmerhand: your
+            tricks are in your spells, each once a short rest; <i>Vanishing Trick</i> is in the start menu and turns your Stealth switch on with it.
           </li>
           <li>
             <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the start menu;{' '}

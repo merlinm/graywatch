@@ -502,6 +502,10 @@ export interface CreatureTraits {
   fastHands?: boolean;
   /** Guarded Stance (Sellsword): a bonus action for +2 AC until the start of its next turn, with a melee weapon in hand. */
   guardedStance?: boolean;
+  /** Nightshade: its doses (proficiency bonus, a short rest), the save DC of its poisons, its rogue level (Steelblood), Lethal Dose (Dreamless, once a long rest). */
+  nightshade?: { doses: number; dc: number; level: number; lethal?: boolean };
+  /** Glimmerhand's Vanishing Trick: a bonus action once a short rest, invisible and in stealth until the end of its next turn. */
+  vanishing?: boolean;
   /** Bardic Inspiration: the die it gives (d6, d8 at bard level 5, d10 at 10, d12 at 15); its uses are `Creature.inspirationMax`. */
   inspiration?: { die: string };
   /**
@@ -1096,6 +1100,8 @@ export interface EffectMods {
   stealth?: boolean;
   /** Engine off: the attack roll was made from stealth; its damage roll adds what stealth earns (Sneak Attack). */
   stealthStruck?: boolean;
+  /** A Nightshade's coating on its weapons, spent by the next weapon hit. */
+  coating?: Coating;
   /** Bring It Down (Wyrmstalker): readied for the next weapon hit, which spends the use. */
   bringDown?: boolean;
   /** Mistwalk (Fogwalker): the next weapon attack this turn has advantage and deals 1d6 more. */
@@ -1292,7 +1298,21 @@ export interface HitCarry {
   venom?: 'ki' | 'free';
   /** The roll to hit had advantage (Ghost Shot). */
   advantaged?: boolean;
+  /** Made from stealth (a Nightshade's coating: the save is made with disadvantage). */
+  fromStealth?: boolean;
 }
+
+/** A Nightshade's substances: coatings for the blade, draughts to drink. */
+export type Coating = 'oil' | 'blackroot' | 'dreamless';
+export type Substance = Coating | 'quickwater' | 'steelblood';
+export const SUBSTANCES: readonly Substance[] = ['oil', 'blackroot', 'dreamless', 'quickwater', 'steelblood'];
+export const SUBSTANCE_NAMES: Record<Substance, string> = {
+  oil: 'Nightshade Oil',
+  blackroot: 'Blackroot Paste',
+  dreamless: 'Dreamless',
+  quickwater: 'Quickwater',
+  steelblood: 'Steelblood',
+};
 
 /**
  * A weapon attack whose player rolls their own dice: first the d20s to hit
@@ -2238,6 +2258,10 @@ export type SceneIntent =
   | { type: 'mistwalk'; creatureId: string; point: Cell }
   /** Guarded Stance (Sellsword): a bonus action, +2 AC until the start of its next turn. */
   | { type: 'guard.stance'; creatureId: string }
+  /** Nightshade: a bonus action and a dose (Dreamless: its long-rest use): a coating on its weapons, or a draught drunk. */
+  | { type: 'substance.use'; creatureId: string; substance: Substance }
+  /** Vanishing Trick (Glimmerhand): a bonus action, once a short rest. */
+  | { type: 'vanish'; creatureId: string }
   /** Call the Swarm (Circle of the Hive): a Wild Shape use, a swarm at each point. */
   | { type: 'swarm.call'; creatureId: string; points: Cell[] }
   | { type: 'shield.bash'; creatureId: string; targetId: string }
@@ -2729,6 +2753,9 @@ export type SceneEvent =
   | { type: 'defense.braced'; creatureId: string; targetId: string }
   | { type: 'mist.walked'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'stance.taken'; creatureId: string; cost: 'bonus' | 'none' }
+  /** `struck`: with the engine off, a coating spent by the damage roll (the GM calls for the save). */
+  | { type: 'substance.used'; creatureId: string; substance: Substance; cost: 'bonus' | 'none'; struck?: boolean }
+  | { type: 'vanished'; creatureId: string; cost: 'bonus' | 'none' }
   | { type: 'ghost.shot'; creatureId: string; targetId: string }
   | { type: 'swarm.called'; creatureId: string; swarms: string[]; cost: 'bonus' | 'none' }
   /** A swarm has acted this turn; the bonus action that commands one commands them all. */

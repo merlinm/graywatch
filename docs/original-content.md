@@ -268,19 +268,19 @@ _Moor-wardens who walk in the mist and strike from where no one is looking._
 
 ## Rogue
 
-### Cardsharp
+### Glimmerhand
 
-_Gamblers and swindlers whose thrown blades fly like dealt cards._
+_Thieves with a little hedge magic up their sleeves: a few tricks, never a spellbook._
 
-- **Level 3.** **Dealt Blade** (auto): Thrown weapons fly true: +1 to hit and +2 damage. You gain proficiency with playing cards and Sleight of Hand. Skill: Sleight Of Hand (another if you have it). Also: tools: playing card set.
-- **Level 9.** **The House Always Wins** (auto): Add your Charisma modifier to initiative, and thrown weapons crit on a 19 or 20.
+- **Level 3.** **Hedge Craft** (auto): You learn two cantrips from Mage Hand, Minor Illusion, Prestidigitation and Light. Intelligence is your spellcasting ability for your tricks. **Bag of Tricks** (auto): Pick two 1st-level spells from Disguise Self, Fog Cloud, Sleep, Charm Person and Silent Image. You can cast each once per short rest without a spell slot. **Vanishing Trick** (auto): Once per short rest, as a bonus action, you turn invisible until the end of your next turn, or until you attack or cast a spell, and your Stealth switch turns on. Choices: two cantrips (Mage Hand, Minor Illusion, Prestidigitation, Light); two tricks (Disguise Self, Fog Cloud, Sleep, Charm Person, Silent Image).
+- **Level 9.** **Deeper Pockets** (auto): Pick one 2nd-level spell from Invisibility, Misty Step and Mirror Image, to cast once per long rest without a spell slot, and one more 1st-level trick for your Bag of Tricks. Choices: a 2nd-level spell (Invisibility, Misty Step, Mirror Image); one more trick.
 
-### Skyrunner
+### Nightshade
 
-_Rooftop thieves of the spired cities, who run along ridgelines and drop from above._
+_Killers who carry a case of small vials: poison for the blade, tinctures for the blood._
 
-- **Level 3.** **Rooftop Runner** (auto): +10 ft speed while not in heavy armor. You gain proficiency in Acrobatics and Athletics. Skill: Acrobatics or Athletics (another if you have it).
-- **Level 9.** **Hard to Catch** (auto): +1 AC in light armor or none.
+- **Level 3.** **Vials and Tinctures** (auto): You know the poisoner's kit and carry doses equal to your proficiency bonus, all back on a short rest. As a bonus action, spend a dose: coat your weapons until your next weapon hit or for a minute (one coating at a time) with Nightshade Oil (2d6 poison more; Con save against 8 + proficiency + Dex or poisoned until the end of its next turn) or Blackroot Paste (Con save or half speed and no reactions until the end of its next turn); or drink Quickwater (+15 ft speed this turn) or Steelblood (temporary hit points equal to your rogue level). **Unseen Hand** (auto): A coated weapon hit made from stealth: the target makes its save with disadvantage. Also: tools: poisoner's kit.
+- **Level 9.** **Lethal Dose** (auto): Your poison damage ignores resistance (immunity still holds). Once per long rest, without a dose, you can coat your weapons with Dreamless: Con save or incapacitated until the end of its next turn.
 
 ### Sellsword
 

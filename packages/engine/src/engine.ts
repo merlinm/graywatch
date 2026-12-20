@@ -172,6 +172,8 @@ import {
   SHIFT_FORMS,
   type ShiftForm,
   type WizardSchool,
+  SUBSTANCES,
+  SUBSTANCE_NAMES,
 } from './types';
 import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
 import { lightCells, partyEyes, partySight } from './sight';
@@ -351,6 +353,8 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'bring.ready',
   'mistwalk',
   'guard.stance',
+  'substance.use',
+  'vanish',
   'swarm.call',
   'sun.flare',
   'smite.ready',
@@ -1556,9 +1560,9 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
 /** Conditional damage that stealth earns (Sneak Attack): what needs advantage or an ally. */
 export const stealthEarns = (x: ConditionalDamage): boolean => x.when === 'advantage-or-ally';
 
-/** Whether stealth means anything for this creature: an attack with something stealth earns. */
-export function usesStealth(c: Pick<Creature, 'attacks'>): boolean {
-  return c.attacks.some((a) => (a.conditional ?? []).some(stealthEarns));
+/** Whether stealth means anything for this creature: an attack with something stealth earns, or a Nightshade's Unseen Hand. */
+export function usesStealth(c: Pick<Creature, 'attacks' | 'traits'>): boolean {
+  return !!c.traits?.nightshade || c.attacks.some((a) => (a.conditional ?? []).some(stealthEarns));
 }
 
 /** Whether a hit earns a feature's conditional damage: once a turn, and its condition. */
@@ -1999,6 +2003,7 @@ function attackToHit(
       extras: extras.map((x) => x.id),
       crit: outcome === 'crit',
       ...(favoured(roll.mode) ? { advantaged: true } : {}),
+      ...(hiding ? { fromStealth: true } : {}),
       ...(spellId ? { spellId } : {}),
       ...(partnered ? { bonusDamage: partnered.roll } : {}),
       ...(star || shaftDice.length || mistDice.length
@@ -2061,6 +2066,8 @@ function hitParts(c: Ctx, carry: HitCarry): DamagePart[] {
     ...(smite ? [{ dice: smite.mods.smite!, bonus: 0, type: 'radiant' as const }] : []),
     /* Divine Smite, readied: its slot's radiant dice. */
     ...(divine ? [{ dice: divine.dice, bonus: 0, type: 'radiant' as const }] : []),
+    /* Nightshade Oil on the blade: 2d6 poison. */
+    ...(coatOf(attacker, carry)?.mods.coating === 'oil' ? [{ dice: '2d6', bonus: 0, type: 'poison' as const }] : []),
     /* Bring It Down, readied: 2d8 more of the weapon's own. */
     ...(bringingDown(attacker, carry) ? [{ dice: '2d8', bonus: 0, type: own ?? ('piercing' as const) }] : []),
     /* Guiding Star's light on the hit it made. */
@@ -2183,6 +2190,8 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   if (!spellId && carry.attack.id === 'unarmed' && attacker.traits?.ironBell?.resonance) ring(c, attackerId, targetId);
   /* Wyrmstalker and Fogwalker: Bring It Down, Scale-Splitter, Ghost Shot. */
   if (!spellId) huntOnHit(c, attackerId, targetId, carry, bringingDown(attacker, carry));
+  /* Nightshade: the coating on the blade goes into the wound. */
+  if (!spellId) coatingOnHit(c, attackerId, targetId, carry);
   /* Divine Smite: the hit spends the readied slot. */
   if (divine) {
     live(c, attackerId, { type: 'slot.used', targetId: attackerId, level: divine.level });
@@ -3190,6 +3199,48 @@ function wildShapeUse(c: Ctx, who: Creature, reason: string) {
 function bringingDown(attacker: Creature, carry: HitCarry): CreatureEffect | null {
   if (carry.spellId || !attacker.traits?.hunt?.bringDown || (attacker.usesSpent?.['bring-it-down'] ?? 0) >= 1) return null;
   return attacker.effects.find((x) => x.mods.bringDown) ?? null;
+}
+
+/* ---------------- Nightshade ---------------- */
+
+/** The coating on a weapon hit's blade (none on a spell's). */
+function coatOf(attacker: Creature, carry: HitCarry): CreatureEffect | null {
+  if (carry.spellId) return null;
+  return attacker.effects.find((x) => x.mods.coating) ?? null;
+}
+
+/** A coated weapon hit: the coating is spent; the target makes a Constitution save, with disadvantage if the hit came from stealth. */
+function coatingOnHit(c: Ctx, attackerId: string, targetId: string, carry: HitCarry) {
+  const a = creatureOf(c.w, attackerId);
+  const fx = a ? coatOf(a, carry) : null;
+  if (!a || !fx) return;
+  loseEffect(c, a.id, fx.id, 'it went into the wound', true);
+  const t = creatureOf(c.w, targetId);
+  if (!t || !isAlive(t) || t.death.dead || t.id === a.id) return;
+  const kind = fx.mods.coating!;
+  const f = !!c.w.scene.combat && t.inCombat;
+  const dc = a.traits?.nightshade?.dc ?? 10;
+  const effect: CreatureEffect = {
+    id: `${c.w.scene.id}/${c.w.scene.version + 1}-${kind}-${t.id}`,
+    spellId: `coating-${kind}`,
+    name: SUBSTANCE_NAMES[kind],
+    caster: refOf(c, a.id),
+    concentration: false,
+    conditions: kind === 'oil' ? ['poisoned'] : kind === 'dreamless' ? ['incapacitated'] : [],
+    mods: kind === 'blackroot' ? { speedTimes: 0.5, stifled: true } : {},
+    repeatSave: null,
+    endsOnDamage: false,
+    endsAt: f ? null : c.w.scene.clock + 6,
+    tickOn: null,
+    untilTurnEnd: f ? turnMark(c) : null,
+  };
+  requestSave(c, t, 'con', dc, SUBSTANCE_NAMES[kind], a.id, {
+    op: 'spell',
+    damage: [],
+    half: false,
+    effect,
+    ...(carry.fromStealth ? { heightened: true } : {}),
+  });
 }
 
 /* ---------------- ranger archetypes ---------------- */
@@ -8621,6 +8672,94 @@ const HANDLERS: Handlers = {
     });
   },
 
+  /* Nightshade: a bonus action (any time out of a fight) and a dose; Dreamless spends its long-rest use instead. */
+  'substance.use'(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    const n = who.traits?.nightshade ?? fail('invalid', `${who.name} carries no vials`);
+    if (!SUBSTANCES.includes(i.substance)) fail('invalid', 'oil, blackroot, dreamless, quickwater or steelblood');
+    const name = SUBSTANCE_NAMES[i.substance];
+    if (i.substance === 'dreamless') {
+      if (!n.lethal) fail('invalid', `${who.name} cannot brew Dreamless yet`);
+      const spent = who.usesSpent?.['lethal-dose'] ?? 0;
+      if (spent >= 1) fail('invalid', `${who.name} has no Dreamless left until a long rest`);
+      live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'lethal-dose', used: spent + 1, reason: name });
+    } else {
+      const spent = who.usesSpent?.['vials-and-tinctures'] ?? 0;
+      if (spent >= n.doses) fail('invalid', `${who.name} has no doses left until a short rest`);
+      live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'vials-and-tinctures', used: spent + 1, reason: name });
+    }
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    scene(c, { type: 'substance.used', creatureId: who.id, substance: i.substance, cost: inFight ? 'bonus' : 'none' });
+    const base = {
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      repeatSave: null,
+      endsOnDamage: false,
+      tickOn: null,
+    };
+    if (i.substance === 'steelblood') {
+      if (n.level > who.tempHp) live(c, who.id, { type: 'tempHp.gained', targetId: who.id, before: who.tempHp, after: n.level, source: name });
+      return;
+    }
+    if (i.substance === 'quickwater') {
+      gainEffect(c, who.id, {
+        ...base,
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-quickwater`,
+        spellId: 'quickwater',
+        name,
+        mods: { speedBonus: 15 },
+        endsAt: inFight ? null : c.w.scene.clock + 6,
+        untilTurnEnd: inFight ? turnMark(c) - 1 : null,
+      });
+      return;
+    }
+    /* A coating: one at a time, until the next weapon hit or a minute. */
+    for (const fx of who.effects.filter((x) => x.mods.coating)) loseEffect(c, who.id, fx.id, 'another coating', true);
+    gainEffect(c, who.id, {
+      ...base,
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-coating`,
+      spellId: 'coating',
+      name: `Coated: ${name}`,
+      mods: { coating: i.substance },
+      endsAt: c.w.scene.clock + 60,
+      untilTurnEnd: null,
+    });
+  },
+
+  /* Vanishing Trick (Glimmerhand): a bonus action once a short rest; invisible until the end of its next turn (or its first attack or spell), and in stealth. */
+  vanish(c, i) {
+    const who = paladinActs(c, i.creatureId, 'bonus');
+    if (!who.traits?.vanishing) fail('invalid', `${who.name} has no Vanishing Trick`);
+    const spent = who.usesSpent?.['vanishing-trick'] ?? 0;
+    if (spent >= 1) fail('invalid', `${who.name} has no Vanishing Trick left until a short rest`);
+    const inFight = c.w.scene.mode === 'combat' && who.inCombat;
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'vanishing-trick', used: spent + 1, reason: 'Vanishing Trick' });
+    scene(c, { type: 'vanished', creatureId: who.id, cost: inFight ? 'bonus' : 'none' });
+    const base = { caster: refOf(c, who.id), concentration: false, repeatSave: null, endsOnDamage: false, tickOn: null };
+    gainEffect(c, who.id, {
+      ...base,
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-vanish`,
+      spellId: 'vanishing-trick',
+      name: 'Vanishing Trick',
+      conditions: ['invisible'],
+      mods: { untilActs: true },
+      endsAt: inFight ? null : c.w.scene.clock + 12,
+      untilTurnEnd: inFight ? turnMark(c) : null,
+    });
+    if (!who.effects.some((fx) => fx.mods.stealth))
+      gainEffect(c, who.id, {
+        ...base,
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-stealth`,
+        spellId: 'stealth',
+        name: 'Stealth',
+        conditions: [],
+        mods: { stealth: true },
+        endsAt: null,
+        untilTurnEnd: null,
+      });
+  },
+
   /* Guarded Stance (Sellsword): a fight's bonus action, a melee weapon in hand: +2 AC until the start of its next turn. */
   'guard.stance'(c, i) {
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'Guarded Stance is for a turn in combat');
@@ -9539,6 +9678,15 @@ const HANDLERS: Handlers = {
       if (i.sneak !== false)
         for (const x of (attack.conditional ?? []).filter(stealthEarns))
           handRoll(c, who, x.dice, `${attack.name}: ${x.name} (from stealth), ${x.type ?? base} damage${crit}`, i.crit ? { doubleDice: true } : {});
+    }
+    /* A Nightshade's coating: spent by the damage roll; Nightshade Oil's poison on a line of its own, and the save to call for. */
+    const coat = who.effects.find((fx) => fx.mods.coating);
+    if (coat) {
+      loseEffect(c, who.id, coat.id, 'it went into the wound', true);
+      const dc = who.traits?.nightshade?.dc ?? 10;
+      if (coat.mods.coating === 'oil')
+        handRoll(c, who, '2d6', `${attack.name}: Nightshade Oil, poison damage${crit}; Con save DC ${dc} or poisoned`, i.crit ? { doubleDice: true } : {});
+      else scene(c, { type: 'substance.used', creatureId: who.id, substance: coat.mods.coating!, cost: 'none', struck: true });
     }
     for (const x of attack.conditional ?? []) {
       if (x.wound || x.oncePerTurn || x.when || !/[1-9]/.test(x.dice)) continue;
