@@ -6,6 +6,7 @@
 
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { playersRoll, rollBy, rollChoices } from '@graywatch/engine';
 import { createGateway } from '../src/gateway';
 import { seedDemo } from '../src/seed';
 import { deleteCampaign, loadScene, openSession } from '../src/store';
@@ -73,12 +74,18 @@ describe('the demo battle', () => {
     expect(me.characters.map((c: { name: string }) => c.name)).toContain('Tansy Longleap');
     expect((await bob('GET', '/demo')).body.demo).toEqual(asPlayer);
     expect(asPlayer.pick).toBe(3);
+    /* Who rolls the newcomer's dice is theirs to say: their account's choices, then the dice menu over the map. */
+    const bobId = String(me.accountId);
+    expect(rollBy(s.settings, bobId, 'saves')).toBe('player');
+    expect(rollChoices(s.settings).player).toBeNull();
 
     /* Again, as the GM: the old campaign and its characters go. */
     const asGm = (await bob('POST', '/demo', { side: 'gm' })).body;
     expect(asGm.campaignId).not.toBe(asPlayer.campaignId);
     /* As the GM, a raider has the first turn. */
     const g = (await loadScene(pool, asGm.campaignId, asGm.sceneId))!;
+    /* With the bot the only player, the server rolls everything. */
+    expect(playersRoll(g.settings)).toBe(false);
     expect(g.combat!.order[g.combat!.turnIndex]).toMatch(/^raider/);
     const after = (await bob('GET', '/me')).body;
     expect(after.campaigns.some((c: { campaignId: number }) => c.campaignId === asPlayer.campaignId)).toBe(false);

@@ -94,9 +94,12 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
   await made(null);
   await pool.query('SELECT gw.campaign_open_set($1, true, NULL)', [campaignId]);
   await joinCampaign(pool, campaignId, side === 'gm' ? botId : accountId, 'player');
-  /* The server rolls everything: nobody waits on a roll the bot would never press. */
-  const engine = Object.fromEntries(ROLL_KINDS.map((k) => [k, 'engine'])) as CampaignRolls;
-  await setCampaignRolls(pool, gm().accountId, campaignId, engine, false);
+  /*
+   * Who rolls: as a player, as each player chooses, so the newcomer's own dice settings hold (the bot, the GM, presses Roll for
+   * its own at once). With the bot the only player, the server rolls everything: nobody waits on a roll the bot would never press.
+   */
+  const say = Object.fromEntries(ROLL_KINDS.map((k) => [k, side === 'player' ? 'choice' : 'engine'])) as CampaignRolls;
+  await setCampaignRolls(pool, gm().accountId, campaignId, say, side === 'player');
 
   const lib = libraryMap(DEMO_MAP)!;
   const { sceneId } = await createScene(pool, { ...gm(), campaignId, name: DEMO_SCENE, map: lib.map, background: lib.background, steps: lib.steps });
