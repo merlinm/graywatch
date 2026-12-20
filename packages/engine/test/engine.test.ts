@@ -543,7 +543,6 @@ describe('attacks rolled by players', () => {
     expect(t.types(w)).toEqual(['attack.waiting']);
     expect(t.w.scene.attackWait).toMatchObject({ stage: 'hit', mode: 'normal', name: 'Longsword', deadline: 31_000 });
     expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('attack_pending');
-    expect(t.refuse({ type: 'attack.hit' }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'attack.damage', dice: [[3]] }, ana)).toBe('invalid'); /* to hit first */
     const hit = t.do({ type: 'attack.hit', natural: [20] }, [], ana);
     expect(ev(hit, 'attack.rolled')).toMatchObject({ outcome: 'crit', entered: true, roll: { natural: 20 } });
@@ -562,12 +561,28 @@ describe('attacks rolled by players', () => {
   it('Roll presses: the server rolls each step; a miss ends it; it may be held back before the roll', () => {
     const t = fight('player');
     t.do(sword, [], ana);
-    expect(t.refuse({ type: 'attack.hit', natural: [12] }, ana)).toBe('invalid');
     expect(t.types(t.do({ type: 'attack.cancel' }, [], ana))).toEqual(['attack.settled']);
     t.do(sword, [], ana);
     const miss = t.do({ type: 'attack.hit' }, [2], ana);
     expect(t.types(miss)).toEqual(['attack.rolled', 'attack.settled']);
     expect(t.w.scene.attackWait).toBeNull();
+  });
+
+  it('a player gives their own dice or presses Roll, step by step; a part of the damage may be its total', () => {
+    const t = fight('player');
+    t.do(sword, [], ana);
+    t.do({ type: 'attack.hit', natural: [15] }, [], ana);
+    expect(t.refuse({ type: 'attack.damage', dice: [9] }, ana)).toBe('invalid'); /* 1d8 */
+    expect(t.refuse({ type: 'attack.damage', dice: [0] }, ana)).toBe('invalid');
+    expect(ev(t.do({ type: 'attack.damage', dice: [6] }, [], ana), 'damage.dealt')).toMatchObject({ total: 9 });
+    t.do({ type: 'turn.end', creatureId: 'ana' }, [], ana);
+  });
+
+  it('with typed dice off, a player only presses Roll', () => {
+    const t = duel({ settings: { settings: { manualRolls: false, players: { [ana.userId]: rolls('manual') } } } });
+    t.do(sword, [], ana);
+    expect(t.refuse({ type: 'attack.hit', natural: [12] }, ana)).toBe('invalid');
+    expect(t.types(t.do({ type: 'attack.hit' }, [2], ana))).toEqual(['attack.rolled', 'attack.settled']);
   });
 
   it("the GM or a timeout rolls what is left; the GM's own attacks never wait", () => {
@@ -604,7 +619,6 @@ describe('death saves and checks rolled by players', () => {
   it('the turn waits for the death save the player types in', () => {
     const t = dying('manual');
     expect(t.refuse({ type: 'turn.end', creatureId: 'ana' }, ana)).toBe('death_pending');
-    expect(t.refuse({ type: 'death.roll', creatureId: 'ana' }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'death.roll', creatureId: 'ana', natural: [21] }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'death.expire' }, ana)).toBe('invalid'); /* not timed out */
     const r = t.do({ type: 'death.roll', creatureId: 'ana', natural: [14] }, [], ana);
@@ -618,7 +632,6 @@ describe('death saves and checks rolled by players', () => {
 
   it('Roll has the server roll it; the GM or a timeout rolls it for them', () => {
     const t = dying('player');
-    expect(t.refuse({ type: 'death.roll', creatureId: 'ana', natural: [14] }, ana)).toBe('invalid');
     expect(ev(t.do({ type: 'death.roll', creatureId: 'ana' }, [3], ana), 'death.save')).toMatchObject({ failures: 1 });
 
     const g = dying('player');
@@ -655,7 +668,6 @@ describe('death saves and checks rolled by players', () => {
     const t = new Table({ settings: { players: { [ana.userId]: rolls('manual') } } });
     t.hero('ana', 2, 1);
     const check = { creatureId: 'ana', kind: 'ability', key: 'str' } as const;
-    expect(t.refuse({ type: 'roll', check }, ana)).toBe('invalid');
     expect(t.refuse({ type: 'roll', check, mode: 'advantage', natural: [12] }, ana)).toBe('invalid');
     const r = t.do({ type: 'roll', check, mode: 'advantage', natural: [12, 5] }, [], ana);
     expect(ev(r, 'dice.rolled')).toMatchObject({ entered: true, total: 12 + Math.floor((t.c('ana').abilities.str - 10) / 2) });

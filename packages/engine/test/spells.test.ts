@@ -372,7 +372,6 @@ describe('saving throws: rolled by the server, or by the player', () => {
     const bite = fb.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
     expect(fb.types(bite)).toEqual(['attack.rolled', 'damage.dealt', 'save.prompted']);
     const id = fb.w.scene.prompts[0]!.id;
-    expect(fb.refuse({ type: 'save.roll', promptId: id }, ana)).toBe('invalid'); /* needs the die */
     expect(fb.refuse({ type: 'save.roll', promptId: id, natural: [21] }, ana)).toBe('invalid');
     const s = fb.do({ type: 'save.roll', promptId: id, natural: [4] }, [], ana);
     expect(ev(s, 'save.rolled')).toMatchObject({ roll: { rolls: [4], natural: 4 }, success: false, by: 'entered' });
@@ -389,8 +388,8 @@ describe('saving throws: rolled by the server, or by the player', () => {
     expect(ev(flame, 'save.rolled')).toMatchObject({ by: 'server', success: false });
   });
 
-  it('the server mode refuses entered dice', () => {
-    const t = new Table({ settings: { saveRolls: 'player' } });
+  it('with typed dice off, entered dice are refused', () => {
+    const t = new Table({ settings: { saveRolls: 'player', manualRolls: false } });
     t.hero('ana', 2, 1);
     t.monster(mob('wolf', 'w'), 3, 1);
     t.start([1, 20]);
@@ -405,14 +404,14 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     const prefs = { saves: 'manual', attacks: 'engine', initiative: 'player', checks: 'engine', spellDamage: 'engine' } as const;
     const base = { reactionTimeoutSec: null, monsterReactions: 'ask' as const, players: { me: prefs } };
     /* Player's choice: as the player says; the defaults for anyone who has not said. */
-    expect(rollBy({ ...base, rolls: all('choice') }, 'me', 'saves')).toBe('manual');
+    expect(rollBy({ ...base, rolls: all('choice') }, 'me', 'saves')).toBe('player');
     expect(rollBy({ ...base, rolls: all('choice') }, 'me', 'initiative')).toBe('player');
     expect(rollBy({ ...base, rolls: all('choice') }, 'other', 'saves')).toBe('player');
     expect(rollBy({ ...base, rolls: all('choice') }, 'other', 'attacks')).toBe('engine');
     /* The campaign's engine wins; its player has them roll, even one who would leave it to the server. */
     expect(rollBy({ ...base, rolls: all('engine') }, 'me', 'saves')).toBe('engine');
     expect(rollBy({ ...base, rolls: all('player') }, 'me', 'attacks')).toBe('player');
-    expect(rollBy({ ...base, rolls: all('player') }, 'me', 'saves')).toBe('manual');
+    expect(rollBy({ ...base, rolls: all('player') }, 'me', 'saves')).toBe('player');
     /* No manual dice in this campaign: the Roll button instead. */
     expect(rollBy({ ...base, rolls: all('choice'), manualRolls: false }, 'me', 'saves')).toBe('player');
     /* Creatures the GM runs roll on the server. */
@@ -420,10 +419,10 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     /* The GM's switches take a choice away, and give it back. */
     expect(rollBy({ ...base, rolls: all('player'), playerRollsOff: true }, 'me', 'saves')).toBe('engine');
     expect(rollBy({ ...base, rolls: all('choice'), manualOff: true }, 'me', 'saves')).toBe('player');
-    expect(rollBy({ ...base, rolls: all('choice'), manualOff: false }, 'me', 'saves')).toBe('manual');
+    expect(rollBy({ ...base, rolls: all('choice'), manualOff: false }, 'me', 'saves')).toBe('player');
     /* The player's own choice in play sets every kind, as far as the campaign and the GM allow. */
     const as = (by: 'engine' | 'player' | 'manual') => ({ ...base, rolls: all('choice'), rollAs: { me: by } });
-    expect(rollBy(as('manual'), 'me', 'attacks')).toBe('manual');
+    expect(rollBy(as('manual'), 'me', 'attacks')).toBe('player');
     expect(rollBy(as('player'), 'me', 'saves')).toBe('player');
     expect(rollBy(as('player'), 'me', 'attacks')).toBe('player');
     expect(rollBy(as('engine'), 'me', 'saves')).toBe('engine');
@@ -433,14 +432,14 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     /* Where the campaign has them roll, the server is no choice: the Roll button. */
     expect(rollBy({ ...base, rolls: all('player'), rollAs: { me: 'engine' } }, 'me', 'saves')).toBe('player');
     /* The cap scenes kept before is no longer read. */
-    expect(rollBy({ ...base, rolls: all('choice'), rollIn: { me: 'engine' } }, 'me', 'saves')).toBe('manual');
+    expect(rollBy({ ...base, rolls: all('choice'), rollIn: { me: 'engine' } }, 'me', 'saves')).toBe('player');
     /* The switch scenes kept before: typed dice or the Roll button; the server's stay the server's. */
-    expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'initiative')).toBe('manual');
+    expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'initiative')).toBe('player');
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: true } }, 'me', 'attacks')).toBe('engine');
     expect(rollBy({ ...base, rolls: all('choice'), manualIn: { me: false } }, 'me', 'saves')).toBe('player');
     /* Scenes from before: saveRolls stands in for the campaign's say on saves. */
     expect(rollBy({ ...base, players: {}, saveRolls: 'auto' }, 'me', 'saves')).toBe('engine');
-    expect(rollBy({ ...base, players: {}, saveRolls: 'entered' }, 'me', 'saves')).toBe('manual');
+    expect(rollBy({ ...base, players: {}, saveRolls: 'entered' }, 'me', 'saves')).toBe('player');
   });
 
   it("follows the GM's settings and each player's own, set on the scene", () => {
@@ -455,7 +454,6 @@ describe('roll settings: the campaign decides, or leaves it to each player', () 
     t.start([1, 20]);
     t.do({ type: 'attack', attackerId: 'w', targetId: 'ana', attackId: 'bite' }, [15, 2, 2]);
     const id = t.w.scene.prompts[0]!.id;
-    expect(t.refuse({ type: 'save.roll', promptId: id }, ana)).toBe('invalid'); /* needs the die */
     t.do({ type: 'save.roll', promptId: id, natural: [18] }, [], ana);
 
     /* The GM turns manual dice off: Ana's next save is a Roll button. */
@@ -522,12 +520,10 @@ describe('initiative rolled by players', () => {
     expect(t.w.scene.mode).toBe('free');
     expect(t.w.scene.initiative).toMatchObject({ waiting: ['ana', 'bob'], deadline: 31_000 });
     expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(3, 1)] }, ana)).toBe('initiative_pending');
-    expect(t.refuse({ type: 'initiative.roll', creatureId: 'ana' }, ana)).toBe('invalid'); /* needs her d20 */
     expect(t.refuse({ type: 'initiative.roll', creatureId: 'ana', natural: [17] }, bob)).toBe('forbidden');
     expect(t.refuse({ type: 'initiative.expire' }, ana)).toBe('invalid'); /* not timed out */
     const a = t.do({ type: 'initiative.roll', creatureId: 'ana', natural: [17] }, [700], ana);
     expect(ev(a, 'initiative.rolled')).toMatchObject({ roll: { creatureId: 'ana', roll: { natural: 17 } }, by: 'entered' });
-    expect(t.refuse({ type: 'initiative.roll', creatureId: 'bob', natural: [3] }, bob)).toBe('invalid'); /* he presses Roll */
     const b = t.do({ type: 'initiative.roll', creatureId: 'bob' }, [4, 100], bob);
     expect(t.types(b)).toContain('combat.started');
     expect(t.w.scene.mode).toBe('combat');
@@ -581,8 +577,8 @@ describe('spell damage rolled by players', () => {
     expect(t.w.scene.castWait).toMatchObject({ name: 'Burning Hands', deadline: 31_000, parts: [{ dice: '3d6', count: 3, type: 'fire' }] });
     expect(t.c('wiz').slotsUsed[1]).toBe(0); /* nothing spent yet */
     expect(t.refuse({ type: 'turn.end', creatureId: 'wiz' }, wiz)).toBe('cast_pending');
-    expect(t.refuse({ type: 'cast.roll' }, wiz)).toBe('invalid');
     expect(t.refuse({ type: 'cast.roll', dice: [[4, 4]] }, wiz)).toBe('invalid');
+    expect(t.refuse({ type: 'cast.roll', dice: [19] }, wiz)).toBe('invalid'); /* 3d6 is 3 to 18 */
     expect(t.refuse({ type: 'cast.roll', dice: [[4, 4, 7]] }, wiz)).toBe('invalid');
     /* 4+4+4 = 12, then the goblins' Dex saves: g1 5 (fails), g2 15 (saves). */
     const r = t.do({ type: 'cast.roll', dice: [[4, 4, 4]] }, [5, 15], wiz);
@@ -603,7 +599,13 @@ describe('spell damage rolled by players', () => {
     ]);
     expect(t.types(t.do({ type: 'cast.cancel' }, [], wiz))).toEqual(['cast.settled']);
     t.do(hands, [], wiz);
-    expect(t.refuse({ type: 'cast.roll', dice: [[1, 1, 1]] }, wiz)).toBe('invalid');
+    /* Or the total alone: 12 over three dice. */
+    const total = t.do({ type: 'cast.roll', dice: [12] }, [20, 20], wiz);
+    expect(t.types(total)).toContain('spell.cast');
+    t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
+    t.do({ type: 'turn.end', creatureId: 'g1' });
+    t.do({ type: 'turn.end', creatureId: 'g2' });
+    t.do(hands, [], wiz);
     expect(t.types(t.do({ type: 'cast.roll' }, [1, 1, 1, 20, 20], wiz))).toContain('spell.cast');
   });
 

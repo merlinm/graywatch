@@ -16,7 +16,7 @@ import {
   DEFAULT_ROLL_PREFS,
   ROLL_KINDS,
   campaignRollsOf,
-  rollBy,
+  ownDice,
   type CampaignRoll,
   type CampaignRolls,
   type RollBy,
@@ -40,12 +40,12 @@ const soon = (k: RollKind) => (LIVE.includes(k) ? null : <small className="roll-
 
 const BY: Record<RollBy, [string, string]> = {
   engine: ['Engine', 'The server rolls at once'],
-  player: ['Player', 'You press Roll; the server rolls the die then'],
-  manual: ['Manual', 'You roll your own dice and type in what they show'],
+  player: ['Player', 'You click to roll, or enter the dice you rolled (where the campaign allows it)'],
+  manual: ['Player', 'You click to roll, or enter the dice you rolled (where the campaign allows it)'],
 };
 const SAY: Record<CampaignRoll, [string, string]> = {
   engine: ['Engine', 'The server rolls at once, for everyone'],
-  player: ['Player', 'Every player rolls (pressing Roll, or typing their dice where allowed)'],
+  player: ['Player', 'Every player rolls (clicking to roll, or entering their dice where allowed)'],
   choice: ['Player choice', 'Each player chooses, on their account page'],
 };
 
@@ -116,7 +116,7 @@ export function PlayerRollsTable({ initial, onSaved }: { initial: RollPrefs; onS
             <span>
               {ROLL_NAMES[k]} {soon(k)}
             </span>
-            <Seg value={prefs[k]} options={['engine', 'player', 'manual']} names={BY} onPick={(v) => void choose(k, v)} />
+            <Seg value={prefs[k] === 'manual' ? 'player' : prefs[k]} options={['engine', 'player']} names={BY} onPick={(v) => void choose(k, v)} />
           </div>
         ))}
       </div>
@@ -126,21 +126,21 @@ export function PlayerRollsTable({ initial, onSaved }: { initial: RollPrefs; onS
 }
 
 const YES_NO: Record<'yes' | 'no', [string, string]> = { yes: ['Yes', 'Allowed'], no: ['No', 'Not allowed'] };
-const LEVELS: RollBy[] = ['engine', 'player', 'manual'];
+const LEVELS: RollBy[] = ['engine', 'player'];
 /* The player's choice in play: their account's, or one way for every roll. */
 type RollAs = 'account' | RollBy;
-const AS_ORDER: RollAs[] = ['account', 'player', 'engine', 'manual'];
+const AS_ORDER: RollAs[] = ['account', 'player', 'engine'];
 const AS: Record<RollAs, [string, string]> = {
   account: ['My settings', 'Each kind of roll as your account page says'],
-  player: ['Prompt', 'You press Roll for every roll'],
+  player: ['Prompt', 'Every roll asks you: click to roll, or enter your dice'],
   engine: ['Engine', 'The server rolls for you'],
-  manual: ['Manual', 'You type in your own dice for every roll'],
+  manual: ['Prompt', 'Every roll asks you: click to roll, or enter your dice'],
 };
 const AS_TEXT: Record<RollAs, string> = {
   account: 'Each kind of roll as your account page says.',
-  player: 'You press Roll for every roll.',
+  player: 'Every roll asks you: click to roll, or enter your dice.',
   engine: 'The server rolls for you.',
-  manual: 'You type in your own dice for every roll.',
+  manual: 'Every roll asks you: click to roll, or enter your dice.',
 };
 const yn = (b: boolean): 'yes' | 'no' => (b ? 'yes' : 'no');
 
@@ -155,9 +155,9 @@ type Submit = (intent: SceneIntent) => unknown;
 
 /**
  * A player's dice over the map: a mask over all their rolls in this scene,
- * never per kind. Engine leaves to the server what is left to them; Roll
- * has them press Roll in place of typed dice; Manual leaves their
- * account's choices as they are. A choice the GM or the campaign has taken
+ * never per kind. Engine leaves to the server what is left to them; Prompt
+ * asks them every roll (click to roll, or enter their dice where allowed);
+ * My settings leaves their account's choices as they are. A choice the GM or the campaign has taken
  * away is not offered, and a line says why.
  */
 export function PlayerRollPick({
@@ -185,7 +185,8 @@ export function PlayerRollPick({
     ) : null;
   const why = rollChoices(settings, engineOff);
   const offered = AS_ORDER.filter((b) => b === 'account' || !why[b]);
-  const picked = settings.rollAs?.[userId];
+  /* Manual, a choice of old, is Prompt now. */
+  const picked = settings.rollAs?.[userId] === 'manual' ? 'player' : settings.rollAs?.[userId];
   /* Engine picked while the rules engine is off: Prompt, for now. */
   const shown: RollAs = settings.playerRollsOff
     ? 'engine'
@@ -194,7 +195,7 @@ export function PlayerRollPick({
       : picked === 'engine' && engineOff && !why.player
         ? 'player'
         : 'account';
-  const manual = ROLL_KINDS.some((k) => rollBy(settings, userId, k, engineOff) === 'manual');
+  const manual = ROLL_KINDS.some((k) => ownDice(settings, userId, k, engineOff));
   return (
     <span className="time-menu rolls-menu">
       <button
@@ -263,8 +264,8 @@ export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; 
           !players
             ? "Players' rolls are off: the server rolls everything. Click to change."
             : limited
-              ? 'Manual dice are off: players press Roll. Click to change.'
-              : "Players' dice: switch off their rolls, or their manual dice, for now"
+              ? 'Entered dice are off: players click to roll. Click to change.'
+              : "Players' dice: switch off their rolls, or their entered dice, for now"
         }
         onClick={() => setOpen(!open)}
       >
@@ -286,7 +287,7 @@ export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; 
             </span>
             {campaignManual && (
               <span className="roll-row">
-                <span title="Players roll real dice and type in what they show">Roll manually</span>
+                <span title="Players may roll real dice and enter what they show">Enter their own dice</span>
                 <Seg
                   value={yn(manual)}
                   options={['yes', 'no']}
@@ -358,7 +359,7 @@ export function CampaignRollsBox({
           </div>
         ))}
         <div className="roll-row">
-          <span title="Players may roll their own dice and type in what they show">Manual rolls</span>
+          <span title="Players may roll real dice and enter what they show, as well as clicking to roll">Entered dice</span>
           <Seg value={yn(manual)} options={['yes', 'no']} names={YES_NO} disabled={busy} onPick={(v) => void save(rolls, v === 'yes')} />
         </div>
       </div>

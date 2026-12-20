@@ -73,7 +73,7 @@ import {
   type SpellDef,
   type World,
   deepEqual,
-  rollBy,
+  ownDice,
   SHOT_NAME,
   SIGIL_NAME,
   weaponEffect,
@@ -2485,7 +2485,7 @@ export function ScenePage({
       spentLoads={combat?.singleLoaded?.[actor.id] ?? []}
       isTurn={activeId === actor.id}
       engineOff={shownOff}
-      typed={(kind) => !gm && !engineOff && rollBy(scene.settings, actor.controller, kind) === 'manual'}
+      typed={(kind) => !gm && ownDice(scene.settings, actor.controller, kind, engineOff)}
       action={action}
       gm={gm}
       editable={gm}

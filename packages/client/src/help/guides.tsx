@@ -428,8 +428,8 @@ const GM_GUIDE: HelpGuide = {
                 <td />
                 <th>Who rolls</th>
                 <td>
-                  The dice icon: for this map, take players' own rolls off (the server rolls everything) or take typed dice away, for a big fight; put them back
-                  after.{' '}
+                  The dice icon: for this map, take players' own rolls off (the server rolls everything) or take entered dice away, for a big fight; put them
+                  back after.{' '}
                   <See guide="play-styles" section="mixed">
                     More.
                   </See>
@@ -605,7 +605,7 @@ const GM_GUIDE: HelpGuide = {
               <See guide="play-styles" section="mixed">
                 who rolls
               </See>
-              : rolled at once, a <b>Roll</b> button for the player, or their own die typed in.
+              : rolled at once, or a prompt for the player to click to roll or enter their own die.
             </li>
             <li>
               <b>Nobody answering?</b> While a save or a reaction is waiting, the Encounter tab lists it under <b>Waiting</b>: <b>roll it now</b> rolls the save
@@ -729,7 +729,10 @@ const GM_GUIDE: HelpGuide = {
               </tr>
               <tr>
                 <th>Who rolls</th>
-                <td>For each kind of roll (attacks, saves, checks, initiative, spell damage): the server, the player's Roll button, or dice typed in.</td>
+                <td>
+                  For each kind of roll (attacks, saves, checks, initiative, spell damage): the server, or the player (clicking to roll, or entering their own
+                  dice where allowed).
+                </td>
               </tr>
               <tr>
                 <th>Movement</th>
@@ -1363,8 +1366,7 @@ const HOUSE_RULES: HelpGuide = {
 /* The five stops along the spectrum, drawn at the top of the Play styles guide. */
 const STOPS = [
   { id: 'by-hand', name: 'All by hand', line: 'Engine off; your dice, your rulings' },
-  { id: 'typed', name: 'Your dice, typed in', line: 'Engine on; players type what they rolled' },
-  { id: 'press', name: 'Press to roll', line: 'Engine on; the Roll button rolls for you' },
+  { id: 'press', name: 'Roll or enter', line: 'Engine on; click to roll, or enter real dice' },
   { id: 'server', name: 'The server rolls', line: 'Engine on; every roll made at once' },
   { id: 'mixed', name: 'Mix and switch', line: 'Each player, each scene, as it suits' },
 ] as const;
@@ -1378,8 +1380,8 @@ function Spectrum() {
       </div>
       <div className="help-spectrum-bar" />
       <ol>
-        {STOPS.slice(0, 4).map((x, i) => (
-          <li key={x.id} style={{ left: `${(i / 3) * 100}%` }}>
+        {STOPS.slice(0, 3).map((x, i) => (
+          <li key={x.id} style={{ left: `${(i / 2) * 100}%` }}>
             <a href={helpHref('play-styles', x.id)}>
               <b>{x.name}</b>
               <span>{x.line}</span>
@@ -1533,39 +1535,20 @@ const PLAY_STYLES: HelpGuide = {
       ),
     },
     {
-      id: 'typed',
-      title: 'Your dice, typed in',
-      body: (
-        <>
-          <p>
-            <b>Engine on, players type their rolls.</b> A player rolls a real d20 (two with advantage, three with double advantage) and types what came up.
-            Graywatch does the rest: adds the bonuses, compares with the target's armour or the save's difficulty, rolls damage, applies it, and moves the turn
-            along.
-          </p>
-          <h3>Who it suits</h3>
-          <p>
-            Players who won't give up their lucky dice, but are happy not to do the sums. A good bridge for a group coming from the paper table to Graywatch.
-          </p>
-          <h3>Good for</h3>
-          <p>
-            Any campaign, played in the same room or over a call where everyone can see each other roll. It is the slowest of the engine-on stops: each roll
-            waits for someone to type it.
-          </p>
-        </>
-      ),
-    },
-    {
       id: 'press',
-      title: 'Press to roll',
+      title: 'Roll or enter your dice',
       body: (
         <>
           <p>
-            <b>Engine on, players press Roll.</b> When an attack, a save or a check is theirs, the player gets a prompt and presses the button; Graywatch rolls
-            then, in front of everyone, and carries on. The moment of rolling stays the player's, with none of the sums.
+            <b>Engine on, players roll.</b> When an attack, a save or a check is theirs, the player gets a prompt: click to roll, and Graywatch rolls then, in
+            front of everyone; or roll real dice and enter what came up, a box for each die (or, for damage, the total). Either way Graywatch does the rest:
+            adds the bonuses, compares with the target's armour or the save's difficulty, applies the damage, and moves the turn along. The moment of rolling
+            stays the player's, with none of the sums. Where the campaign or the GM turns entered dice off, the prompt is just the Roll button.
           </p>
           <h3>Who it suits</h3>
           <ul>
             <li>Online groups who still want the suspense of "is it going to hit?" to belong to the player.</li>
+            <li>Players who won't give up their lucky dice, but are happy not to do the sums.</li>
             <li>Newcomers: the sheet shows what is rolled and why, and they learn the rules by watching them play out.</li>
           </ul>
           <h3>Good for</h3>
@@ -1607,14 +1590,14 @@ const PLAY_STYLES: HelpGuide = {
           <p>The stops aren't a choice made once for the whole campaign:</p>
           <ul>
             <li>
-              <b>Each player chooses</b> where the campaign leaves it to them: one types their dice, another presses Roll, a third lets the server roll.
+              <b>Each player chooses</b> where the campaign leaves it to them: one rolls (clicking, or entering their own dice), another lets the server roll.
             </li>
             <li>
               <b>Each kind of roll</b> can differ: players roll their own saves and initiative, say, while spell damage is rolled at once.
             </li>
             <li>
-              <b>You can switch for a scene:</b> the dice icon on the map's top bar can take players' rolls off (the server rolls everything) or take typed dice
-              away, for a big fight; turn it back for the next scene.
+              <b>You can switch for a scene:</b> the dice icon on the map's top bar can take players' rolls off (the server rolls everything) or take entered
+              dice away, for a big fight; turn it back for the next scene.
             </li>
             <li>
               <b>The engine can go off and on again</b> for one moment (a collapsing bridge, a ruling of your own) and pick up from the map as it stands.
@@ -1688,11 +1671,11 @@ const PLAY_STYLES: HelpGuide = {
             <tbody>
               <tr>
                 <th>A few players, small fights, story first</th>
-                <td>All by hand, or Your dice, typed in</td>
+                <td>All by hand, or Roll or enter, with real dice</td>
               </tr>
               <tr>
                 <th>A regular group, mixed play</th>
-                <td>Press to roll, with each player's own choice</td>
+                <td>Roll or enter, with each player's own choice</td>
               </tr>
               <tr>
                 <th>Large battles, many players, one-shots</th>

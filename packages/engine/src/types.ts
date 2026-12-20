@@ -1611,7 +1611,9 @@ export function campaignRoll(settings: SceneSettings, kind: RollKind): CampaignR
 /**
  * Who rolls a kind of roll for a creature run by this account: the campaign
  * decides, or leaves it to the player. Creatures the GM runs (no
- * controller) always roll on the server.
+ * controller) always roll on the server. 'player': the player presses Roll,
+ * or gives their own dice where the campaign and the GM allow it (old
+ * choices of 'manual' read so); never 'manual'.
  */
 export function rollBy(settings: SceneSettings, controller: string | null, kind: RollKind, engineOff = false): RollBy {
   if (controller === null) return 'engine';
@@ -1634,7 +1636,8 @@ export function rollBy(settings: SceneSettings, controller: string | null, kind:
     if (sw === true && by === 'player') by = 'manual';
     if (sw === false && by === 'manual') by = 'player';
   }
-  return by === 'manual' && !manualAllowed(settings) ? 'player' : by;
+  /* Typed dice are no way of their own any more: a player who rolls presses Roll, or gives their dice where allowed. */
+  return by === 'manual' ? 'player' : by;
 }
 
 /** What a player may pick in play, and why not where they may not: the GM's switches, or the campaign's say. */
@@ -1647,6 +1650,14 @@ export function rollChoices(settings: SceneSettings, engineOff = false): Record<
     manual:
       off ?? (settings.manualRolls === false ? 'The campaign does not allow manual dice' : settings.manualOff ? 'The GM has manual dice off for now' : null),
   };
+}
+
+/**
+ * Whether a player may give their own dice for a roll of theirs (they may always press Roll instead): one they roll,
+ * not the server, where the campaign and the GM allow typed dice, with the rules engine on.
+ */
+export function ownDice(settings: SceneSettings, controller: string | null, kind: RollKind, engineOff = false): boolean {
+  return !engineOff && manualAllowed(settings) && rollBy(settings, controller, kind) === 'player';
 }
 
 /** Whether typed dice may be used in the scene: the campaign allows them and the GM has not switched them off. */
@@ -2336,13 +2347,14 @@ export type SceneIntent =
   /** The waiting attack's d20s to hit: `natural` are the player's own, typed in. */
   | { type: 'attack.hit'; natural?: number[] }
   /** The waiting attack's damage: `dice` are the player's own, part by part. */
-  | { type: 'attack.damage'; dice?: number[][] }
+  /** Each part's dice as they fell, or the part's total. */
+  | { type: 'attack.damage'; dice?: (number[] | number)[] }
   /** Takes back a waiting attack before its d20 is rolled. */
   | { type: 'attack.cancel' }
   /** Rolls what is left of a waiting attack: the GM at any time, anyone once it has timed out. */
   | { type: 'attack.expire' }
   /** The waiting spell's damage: `dice` are the player's own, part by part. The cast then goes ahead. */
-  | { type: 'cast.roll'; dice?: number[][] }
+  | { type: 'cast.roll'; dice?: (number[] | number)[] }
   /** Takes back a spell waiting for its damage roll: nothing was spent. */
   | { type: 'cast.cancel' }
   /** Has the server roll a waiting spell's damage and cast it: the GM at any time, anyone once it has timed out. */
@@ -2466,7 +2478,11 @@ export type SceneIntent =
       /** A touch spell delivered by the caster's familiar (within 100 ft), with its reaction. */
       familiar?: boolean;
     }
-  | { type: 'save.roll'; promptId: string; /** Only with saveRolls 'entered': the d20 (two if rolling with advantage or disadvantage). */ natural?: number[] }
+  | {
+      type: 'save.roll';
+      promptId: string;
+      /** The player's own d20 (two with advantage or disadvantage), where they may enter dice; without it the server rolls. */ natural?: number[];
+    }
   | { type: 'save.expire'; promptId: string }
   /** Free one creature only (shaking a sleeper awake, shrugging a spell off by hand): the GM, or whoever controls it. */
   | { type: 'effect.end'; effectId: string; targetId?: string }

@@ -90,6 +90,8 @@ import {
   rollChoices,
   rollBy,
   rollPrefsOf,
+  ownDice,
+  type RollKind,
   ABILITIES,
   CONDITIONS,
   DAMAGE_TYPES,
@@ -1742,9 +1744,7 @@ function attackWaiting(c: Ctx, stage: AttackWait['stage'], typed: unknown): Atta
   const a = view(c, w.attackerId);
   control(c, a);
   /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-  const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, a.controller, 'attacks', !engineOn(c));
-  if (typed !== undefined && by !== 'manual') fail('invalid', 'this attack is rolled on the server');
-  if (typed === undefined && by === 'manual') fail('invalid', stage === 'hit' ? 'enter the d20 you rolled' : 'enter the damage dice you rolled');
+  if (typed !== undefined && !mayType(c, a.controller, 'attacks')) fail('invalid', 'this attack is rolled on the server');
   return w;
 }
 
@@ -1762,6 +1762,41 @@ function partsToRoll(c: Ctx, carry: HitCarry): NonNullable<AttackWait['parts']> 
     });
     return { dice: terms.join('+'), count, type: p.type, bonus: p.bonus };
   });
+}
+
+/**
+ * Whether the acting player may give their own dice for this roll: one the player rolls (never the server's, never the
+ * GM's), where the campaign and the GM allow typed dice. They may always press Roll instead.
+ */
+function mayType(c: Ctx, controller: string | null, kind: RollKind): boolean {
+  return c.actor.role !== 'gm' && ownDice(c.w.scene.settings, controller, kind, !engineOn(c));
+}
+
+/**
+ * The dice a player gave for one part of a roll (like 2d6+1d8): each die as it fell, or the part's total, spread over its
+ * dice as evenly as it goes.
+ */
+function enteredDice(part: { dice: string }, given: unknown): number[] {
+  const sides = parseDice(part.dice).flatMap((t) => ('sides' in t ? Array<number>(t.count).fill(t.sides) : []));
+  if (typeof given === 'number') {
+    const most = sides.reduce((n, x) => n + x, 0);
+    if (!Number.isInteger(given) || given < sides.length || given > most) fail('invalid', `${part.dice} totals ${sides.length} to ${most}`);
+    const out = sides.map(() => 1);
+    let left = given - sides.length;
+    while (left > 0)
+      for (let k = 0; k < out.length && left > 0; k++)
+        if (out[k]! < sides[k]!) {
+          out[k]!++;
+          left--;
+        }
+    return out;
+  }
+  if (!Array.isArray(given) || given.length !== sides.length) fail('invalid', `enter each die of ${part.dice}, or its total`);
+  (given as unknown[]).forEach((n, k) => {
+    if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > sides[k]!)
+      fail('invalid', `each die is a whole number from 1 to its sides (d${sides[k]})`);
+  });
+  return given as number[];
 }
 
 /** The d20s a player typed for an attack: one, two with advantage or disadvantage, three with double. */
@@ -6967,9 +7002,7 @@ const HANDLERS: Handlers = {
     const who = view(c, i.creatureId);
     control(c, who);
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'initiative', !engineOn(c));
-    if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this initiative is rolled on the server');
-    if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
+    if (i.natural !== undefined && !mayType(c, who.controller, 'initiative')) fail('invalid', 'this initiative is rolled on the server');
     const r = rollInitiative(c, who, i.natural);
     scene(c, {
       type: 'initiative.rolled',
@@ -6986,9 +7019,7 @@ const HANDLERS: Handlers = {
     const who = view(c, i.creatureId);
     control(c, who);
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, who.controller, 'checks', !engineOn(c));
-    if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this death save is rolled on the server');
-    if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
+    if (i.natural !== undefined && !mayType(c, who.controller, 'checks')) fail('invalid', 'this death save is rolled on the server');
     if (i.natural !== undefined) typedD20s(i.natural, vigilOver(board(c), who) ? 2 : 1);
     scene(c, {
       type: 'death.done',
@@ -9581,13 +9612,14 @@ const HANDLERS: Handlers = {
 
   'attack.damage'(c, i) {
     const w = attackWaiting(c, 'damage', i.dice);
+    let dice: number[][] | undefined;
     if (i.dice !== undefined) {
       const parts = w.parts!;
-      if (!Array.isArray(i.dice) || i.dice.length !== parts.length || i.dice.some((d, k) => !Array.isArray(d) || d.length !== parts[k]!.count))
-        fail('invalid', `enter the dice for each part: ${parts.map((p) => p.dice).join(', ')}`);
+      if (!Array.isArray(i.dice) || i.dice.length !== parts.length) fail('invalid', `enter the dice for each part: ${parts.map((p) => p.dice).join(', ')}`);
+      dice = parts.map((p, k) => enteredDice(p, (i.dice as unknown[])[k]));
     }
     scene(c, { type: 'attack.settled', attackerId: w.attackerId, by: null });
-    attackDamage(c, w.carry!, i.dice);
+    attackDamage(c, w.carry!, dice);
     if (w.next) followOn(c, w.attackerId, w.next, w.ruled);
   },
 
@@ -10091,14 +10123,11 @@ const HANDLERS: Handlers = {
     const caster = view(c, w.casterId);
     control(c, caster);
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const by = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, caster.controller, 'spellDamage', !engineOn(c));
-    if (i.dice !== undefined && by !== 'manual') fail('invalid', 'this damage is rolled on the server');
-    if (i.dice === undefined && by === 'manual') fail('invalid', 'enter the damage dice you rolled');
+    if (i.dice !== undefined && !mayType(c, caster.controller, 'spellDamage')) fail('invalid', 'this damage is rolled on the server');
     let rng: Rng | undefined;
     if (i.dice !== undefined) {
-      if (!Array.isArray(i.dice) || i.dice.length !== w.parts.length || i.dice.some((d, k) => !Array.isArray(d) || d.length !== w.parts[k]!.count))
-        fail('invalid', `enter the dice for each part: ${w.parts.map((p) => p.dice).join(', ')}`);
-      const flat = i.dice.flat();
+      if (!Array.isArray(i.dice) || i.dice.length !== w.parts.length) fail('invalid', `enter the dice for each part: ${w.parts.map((p) => p.dice).join(', ')}`);
+      const flat = w.parts.flatMap((p, k) => enteredDice(p, (i.dice as unknown[])[k]));
       let k = 0;
       rng = {
         int: (sides) => {
@@ -10132,9 +10161,7 @@ const HANDLERS: Handlers = {
     const p = c.w.scene.prompts.find((x) => x.id === i.promptId) ?? fail('invalid', 'that save is not waiting');
     control(c, view(c, p.creatureId));
     /* The GM never types dice in: rolling for a player's creature, the server rolls. */
-    const mode = c.actor.role === 'gm' ? 'player' : rollBy(c.w.scene.settings, view(c, p.creatureId).controller, 'saves', !engineOn(c));
-    if (i.natural !== undefined && mode !== 'manual') fail('invalid', 'this save is rolled on the server');
-    if (i.natural === undefined && mode === 'manual') fail('invalid', 'enter the d20 you rolled');
+    if (i.natural !== undefined && !mayType(c, view(c, p.creatureId).controller, 'saves')) fail('invalid', 'this save is rolled on the server');
     answerPrompt(
       c,
       p,
@@ -10399,12 +10426,7 @@ const HANDLERS: Handlers = {
     /* A check the player rolls by hand: their d20s (two with advantage or disadvantage) stand in for the server's. */
     let rng = c.rng;
     let entered = false;
-    if (
-      i.check &&
-      c.actor.role !== 'gm' &&
-      rollBy(c.w.scene.settings, view(c, i.check.creatureId).controller, i.check.kind === 'save' ? 'saves' : 'checks', !engineOn(c)) === 'manual' &&
-      engineOn(c)
-    ) {
+    if (i.check && i.natural !== undefined && mayType(c, view(c, i.check.creatureId).controller, i.check.kind === 'save' ? 'saves' : 'checks')) {
       const dice = typedD20s(i.natural, d20Count(mode));
       let k = 0;
       rng = { int: () => dice[k++]! };

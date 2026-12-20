@@ -15053,6 +15053,29 @@ a.hm-name:hover {
   font-weight: 600;
 }
 
+/* A player's own dice: a small box a die, and for damage, or the total. */
+.dice-boxes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.typed-check .dice-boxes span,
+.dice-boxes span {
+  font-weight: normal;
+}
+.die-box {
+  width: 3.2em;
+  text-align: center;
+  padding: 3px 2px;
+}
+.die-box.die-total {
+  width: 3.8em;
+}
+.prompt .dice-hint {
+  margin: 2px 0 6px;
+}
+
 /* A damage part to roll: its dice and type, and the player's own dice beside them. */
 .damage-part {
   display: flex;

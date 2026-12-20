@@ -91,7 +91,7 @@ const CONTROLS: Part[] = [
   {
     key: 'rolls',
     title: 'Who rolls',
-    what: "for this scene: players' own rolls, typed dice, or the server for all.",
+    what: "for this scene: players' own rolls, their entered dice, or the server for all.",
     why: 'speed up a big fight, or put the dice back in hands for the moment that matters.',
   },
   { key: 'time', title: 'Time', what: 'passes minutes, hours or a rest.', why: 'torches burn down, spells end, rests cost hours: time is a resource.' },
@@ -281,7 +281,7 @@ const PLAYER_CONTROLS: Part[] = [
     key: 'p-dice',
     sel: '.topbar .rolls-menu',
     title: 'Your dice',
-    what: 'how your rolls are made here: as your account says, a Roll button each time, the server for you, or the dice you rolled yourself typed in. A choice the GM has taken away is greyed, with why. Not shown while the GM has the rules engine off, or rolls everything.',
+    what: 'how your rolls are made here: as your account says, a prompt each time (click to roll, or enter the dice you rolled), or the server for you. A choice the GM has taken away is greyed, with why. Not shown while the GM has the rules engine off, or rolls everything.',
     why: 'real dice in your hand when it matters, speed when the fight is long.',
   },
   {

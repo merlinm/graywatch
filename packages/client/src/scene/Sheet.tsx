@@ -374,15 +374,15 @@ export function Sheet({
         (h) => `Helped by ${nameOf({ id: h.helperId, sceneId: null })}: advantage on your next ability check (skills and tools too). Rolling a check uses it.`,
       ),
   ];
-  /* A check or save rolled by hand: which, and the dice typed so far. */
+  /* A check or save the player may give their own dice for: which, and the d20s given so far (Roll while there are none). */
   const [typing, setTyping] = useState<{ kind: 'ability' | 'save' | 'skill' | 'tool'; key: string; mode: RollMode } | null>(null);
-  const [typedText, setTypedText] = useState('');
+  const [typedText, setTypedText] = useState<string[]>([]);
   useEffect(() => setTyping(null), [c.id]);
   const roll = (kind: 'ability' | 'save' | 'skill' | 'tool', key: string) => {
     if (!canAct) return;
     if (typed(kind === 'save' ? 'saves' : 'checks')) {
       setTyping({ kind, key, mode: rollMode });
-      setTypedText('');
+      setTypedText([]);
       return;
     }
     submit({ type: 'roll', check: { creatureId: c.id, kind, key }, mode: rollMode, ...(gm && c.kind === 'monster' ? { secret: true } : {}) });
@@ -390,11 +390,16 @@ export function Sheet({
   };
   const enterTyped = () => {
     if (!typing) return;
-    const natural = typedText
-      .split(/[ ,/]+/)
-      .filter(Boolean)
-      .map(Number);
-    void submit({ type: 'roll', check: { creatureId: c.id, kind: typing.kind, key: typing.key }, mode: typing.mode, natural }).then((ok) => {
+    const n = d20Count(typing.mode);
+    const given = Array.from({ length: n }, (_, i) => typedText[i] ?? '').filter(Boolean);
+    if (given.length && given.length < n) return;
+    const natural = given.map(Number);
+    void submit({
+      type: 'roll',
+      check: { creatureId: c.id, kind: typing.kind, key: typing.key },
+      mode: typing.mode,
+      ...(natural.length ? { natural } : {}),
+    }).then((ok) => {
       if (ok === false) return;
       setTyping(null);
       setRollMode('normal');
@@ -1218,17 +1223,32 @@ export function Sheet({
                   : `${typing.key.toUpperCase()} ${typing.kind === 'save' ? 'save' : 'check'}`}
               {typing.mode !== 'normal' ? ` (${modeName(typing.mode)}: ${d20Count(typing.mode) === 2 ? 'both dice' : 'all three dice'})` : ''}
             </span>
-            <input
-              autoFocus
-              aria-label="Your d20"
-              size={2 + 2 * d20Count(typing.mode)}
-              placeholder={Array(d20Count(typing.mode)).fill('d20').join(' ')}
-              value={typedText}
-              onChange={(e) => setTypedText(e.target.value)}
-            />
-            <button type="submit" className="primary">
-              Enter
-            </button>
+            <span className="dice-boxes">
+              {Array.from({ length: d20Count(typing.mode) }, (_, i) => (
+                <input
+                  key={i}
+                  autoFocus={i === 0}
+                  className="die-box"
+                  inputMode="numeric"
+                  aria-label="d20"
+                  placeholder="d20"
+                  value={typedText[i] ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
+                    setTypedText((t) => Object.assign([...t], { [i]: v }));
+                  }}
+                />
+              ))}
+            </span>
+            {(() => {
+              const got = typedText.filter(Boolean).length;
+              const partial = got > 0 && got < d20Count(typing.mode);
+              return (
+                <button type="submit" className="primary" disabled={partial} title="Click to roll, or enter your dice">
+                  {got && !partial ? 'Use my dice' : 'Roll'}
+                </button>
+              );
+            })()}
             <button type="button" onClick={() => setTyping(null)}>
               Cancel
             </button>
