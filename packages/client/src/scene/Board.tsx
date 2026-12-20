@@ -27,6 +27,7 @@ import {
   type GridMap,
   groundCells,
   type Height,
+  type MapLabel,
   type MapShape,
   type MapObject,
   isHostile,
@@ -102,7 +103,7 @@ const GRID_LINE = 'rgba(0,0,0,0.18)';
 export type Tool = 'inspect' | 'ping' | 'ruler' | 'pan' | 'height' | 'shape' | 'map';
 
 /** The map editor's tools: what a drag or a click does. */
-export type EditKind = 'brush' | 'line' | 'room' | 'fill' | 'door' | 'light';
+export type EditKind = 'brush' | 'line' | 'room' | 'fill' | 'door' | 'light' | 'label';
 
 /**
  * What the map editor's tool did on the board: a brush stroke from one foot
@@ -271,6 +272,13 @@ export interface BoardProps {
   shapes: MapShape[];
   /** The GM's places of interest (the GM HUD): outlined on the ground with their names; `picked` stands out. */
   highlights?: { id: string; name: string; x: number; y: number; w: number; h: number; picked?: boolean }[];
+  /** Words on the map (labels and signs), as this viewer may see them; `picked`: the one the GM has selected. */
+  labels?: MapLabel[];
+  pickedLabel?: string | null;
+  /** A sign's plate clicked: the page opens it (to read, or for the GM to change). Missing: signs cannot be opened. */
+  onOpenLabel?(id: string): void;
+  /** The GM: every sign opens, to be changed. */
+  editLabels?: boolean;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
   shapeColor: string;
@@ -466,7 +474,53 @@ export function shapeAt(shapes: MapShape[], p: { x: number; y: number }): MapSha
 /** A shape's size in words: "15 × 20 ft", "20 ft radius". */
 export const shapeSize = (s: { kind: 'rect' | 'circle'; w: number; h: number }) => (s.kind === 'circle' ? `${s.w / 2} ft radius` : `${s.w} × ${s.h} ft`);
 
-/** A shape on the map: a see-through fill and its outline; the picked one outlined again, dashed. `label`: its size beside it (while drawing). */
+const LABEL_SIZE = { s: 26, m: 40, l: 60 } as const;
+
+/**
+ * Words on the map: a label, a place's name in large lettering that never
+ * gets in the way of a click; or a sign, a marker with a plate that opens
+ * it when clicked (`onOpen`). A hidden one, which only the GM sees, is dimmed.
+ */
+function LabelMark({ l, picked, edit, onOpen }: { l: MapLabel; picked: boolean; edit: boolean; onOpen?: (id: string) => void }) {
+  const x = (l.pos.x + 0.5) * PX;
+  const y = (l.pos.y + 0.5) * PX;
+  const cls = `map-label ${l.kind}${l.hidden ? ' hidden' : ''}${picked ? ' picked' : ''}`;
+  if (l.kind === 'label')
+    return (
+      <g className={cls} pointerEvents="none">
+        <text x={x} y={y} fontSize={LABEL_SIZE[l.size ?? 'm']} textAnchor="middle" dominantBaseline="middle">
+          {l.text}
+        </text>
+        {l.hidden && (
+          <text x={x} y={y + LABEL_SIZE[l.size ?? 'm'] * 0.75} className="label-note" textAnchor="middle">
+            hidden from players
+          </text>
+        )}
+      </g>
+    );
+  const w = Math.max(60, l.text.length * 8.6 + 22);
+  const open = onOpen && (l.more || edit);
+  return (
+    <g className={cls}>
+      <g
+        className={open ? 'sign-hit' : undefined}
+        pointerEvents={open ? 'visiblePainted' : 'none'}
+        onPointerDown={open ? (e) => e.stopPropagation() : undefined}
+        onClick={open ? () => onOpen(l.id) : undefined}
+      >
+        <title>{edit ? `${l.text}: click to change` : `${l.text}: click to read`}</title>
+        <ellipse cx={x} cy={y} rx={15} ry={11} className="sign-oval" />
+        <path d={`M${x - 1.5} ${y + 7}v-12h-6v-5h15v5h-6v12z`} className="sign-post" />
+        <rect x={x + 20} y={y - 13} width={w} height={26} rx={5} className="sign-plate" />
+        <text x={x + 31} y={y + 1} dominantBaseline="middle" className="sign-text" pointerEvents="none">
+          {l.text}
+          {l.more ? ' …' : ''}
+        </text>
+      </g>
+    </g>
+  );
+}
+
 /** A place of interest the GM marked (the GM HUD): a dashed gold frame with its name. */
 function HighlightMark({ h: a }: { h: NonNullable<BoardProps['highlights']>[number] }) {
   const x = a.x * PX;
@@ -483,6 +537,7 @@ function HighlightMark({ h: a }: { h: NonNullable<BoardProps['highlights']>[numb
   );
 }
 
+/** A shape on the map: a see-through fill and its outline; the picked one outlined again, dashed. `label`: its size beside it (while drawing). */
 function ShapeMark({ shape: s, selected, label }: { shape: MapShape; selected: boolean; label?: boolean }) {
   const common = { fill: s.color, fillOpacity: 0.18, stroke: s.color, strokeWidth: 2.5, pointerEvents: 'none' as const };
   const pick = { fill: 'none', stroke: '#fff', strokeWidth: 2, strokeDasharray: '7 5', pointerEvents: 'none' as const };
@@ -4266,7 +4321,7 @@ export function Board(props: BoardProps) {
       setEditLine(null);
       const kind = props.editKind;
       const moved = Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 5;
-      if (kind === 'fill' || kind === 'light' || (kind === 'door' && !moved)) props.onEdit?.({ kind: 'click', at: feet(e) });
+      if (kind === 'fill' || kind === 'light' || kind === 'label' || (kind === 'door' && !moved)) props.onEdit?.({ kind: 'click', at: feet(e) });
       else if ((kind === 'line' || kind === 'door') && moved) props.onEdit?.({ kind: 'line', from: g.from, to: corner(e) });
       else if (kind === 'room' && moved) props.onEdit?.({ kind: 'room', from: g.from, to: corner(e) });
       return;
@@ -5303,6 +5358,11 @@ export function Board(props: BoardProps) {
               .sort((a, b) => Number(isDead(b)) - Number(isDead(a)))
               .map(token)}
             {!tilted && shown.filter((cr) => !chosen(cr)).map(nameOf)}
+            {/* Words on the map stand above the tokens, so a sign is never hidden under a creature. */}
+            {!tilted &&
+              (props.labels ?? []).map((l) => (
+                <LabelMark key={`lb-${l.id}`} l={l} picked={l.id === props.pickedLabel} edit={!!props.editLabels} onOpen={props.onOpenLabel} />
+              ))}
             {!tilted && shown.filter(chosen).map((cr) => [token(cr), hpBar(cr), nameOf(cr)])}
             {/* A group dragged: a see-through copy of each, where it would go. */}
             {groupDrag &&

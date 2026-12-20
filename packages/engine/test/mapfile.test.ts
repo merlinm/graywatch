@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heightRects, MAP_LIMITS, MapFileError, readMapFile, rleDecode, rleEncode } from '../src';
+import { heightRects, labelSteps, MAP_LIMITS, MapFileError, readMapFile, rleDecode, rleEncode } from '../src';
 
 describe('map files', () => {
   it('run-length encodes terrain and reads it back, refusing what is not one', () => {
@@ -53,6 +53,28 @@ describe('map files', () => {
     expect(() => readMapFile({ format: 'graywatch-map', version: 1, widthFt: 5, heightFt: 5, terrain: '24.' })).toThrow(/terrain/);
     expect(() => readMapFile({ format: 'graywatch-map', version: 3 })).toThrow(/newer/);
     expect(() => readMapFile({ format: 'other' })).toThrow(/not a Graywatch map/);
+  });
+
+  it('carries labels and signs, leaving out any it cannot read or that stand off the map', () => {
+    const r = readMapFile({
+      format: 'graywatch-map',
+      version: 2,
+      widthFt: 10,
+      heightFt: 10,
+      terrain: '100.',
+      labels: [
+        { kind: 'label', pos: { x: 5, y: 5 }, text: 'Hall', size: 'l' },
+        { kind: 'sign', pos: { x: 1, y: 1 }, text: 'Beware', more: 'of the dog', hidden: true },
+        { kind: 'sign', pos: { x: 10, y: 1 }, text: 'Off the map' },
+        { kind: 'banner', pos: { x: 1, y: 1 }, text: 'No such kind' },
+        { kind: 'label', pos: { x: 1, y: 1 }, text: '  ' },
+      ],
+    });
+    expect(r.steps).toEqual([
+      { type: 'label.add', kind: 'label', pos: { x: 5, y: 5 }, text: 'Hall', size: 'l' },
+      { type: 'label.add', kind: 'sign', pos: { x: 1, y: 1 }, text: 'Beware', more: 'of the dog', hidden: true },
+    ]);
+    expect(labelSteps(null, { width: 10, height: 10 })).toEqual([]);
   });
 
   it('reads the authoring form: a character per 5 ft square, with heights, and says where a mistake is', () => {

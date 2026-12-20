@@ -2,7 +2,7 @@
  * Maps in the library (gw.map): what a new scene starts from. Each belongs
  * to the GM who added it; its owner edits it on the map page, and everyone
  * sees it and may open scenes on it. A scene opened on one
- * takes a copy of its picture, heights, light and lights, and the map's
+ * takes a copy of its picture, heights, light, lights and labels, and the map's
  * terrain as it stands; what the scene does with them stays in the scene.
  */
 
@@ -11,6 +11,7 @@ import {
   doorsOf,
   HEIGHT_CODE,
   heightLetters,
+  labelsOf,
   MAP_FILE_FORMAT,
   MAP_FILE_VERSION,
   MAP_LIMITS,
@@ -52,6 +53,8 @@ export interface MapDetails {
   heights?: string | null;
   light?: LightLevel;
   lights?: MapFile['lights'];
+  /** Labels and signs. Missing: none. */
+  labels?: MapFile['labels'];
 }
 
 interface MapRow {
@@ -117,6 +120,7 @@ function fileOf(r: MapRow): MapFile {
     doors: {},
     light: r.details.light ?? 'bright',
     lights: r.details.lights ?? [],
+    labels: r.details.labels ?? [],
   };
 }
 
@@ -207,11 +211,15 @@ function readStored(f: unknown): { name: string; width: number; height: number; 
   const drawn = doorsOf({ id: '', ...read.map });
   let heights: string | null = null;
   const lights: MapFile['lights'] = [];
+  const labels: NonNullable<MapFile['labels']> = [];
   let light: LightLevel = 'bright';
   for (const step of read.steps) {
     if (step.type === 'scene.door') for (const j of drawn.find((d) => d.key === step.door)?.cells ?? []) t[j] = step.open ? '/' : '+';
     else if (step.type === 'scene.light') light = step.level;
-    else if (step.type === 'object.add') lights.push({ pos: step.pos, name: step.name, brightFt: step.brightFt, dimFt: step.dimFt, lit: true });
+    else if (step.type === 'label.add') {
+      const { type: _t, ...l } = step;
+      labels.push(l);
+    } else if (step.type === 'object.add') lights.push({ pos: step.pos, name: step.name, brightFt: step.brightFt, dimFt: step.dimFt, lit: true });
     else if (step.type === 'object.set' && step.lit === false) {
       const l = lights[Number(step.id.slice(2)) - 1];
       if (l) l.lit = false;
@@ -223,7 +231,7 @@ function readStored(f: unknown): { name: string; width: number; height: number; 
       heights = cells.join('');
     }
   }
-  return { name: read.name, width, height, terrain: t.join(''), details: { heights, light, lights } };
+  return { name: read.name, width, height, terrain: t.join(''), details: { heights, light, lights, labels } };
 }
 
 /**
@@ -310,7 +318,7 @@ export async function deleteStoredMap(db: Db, accountId: number, mapId: number):
 /**
  * What a scene on a library map opens with: the map (owner and id), its
  * name, its picture copied into the campaign, and the intents that put
- * its heights, light and lights on the scene. Null: no such map to see.
+ * its heights, light, lights and labels on the scene. Null: no such map to see.
  */
 export async function openingOf(db: Db, accountId: number, owner: number, mapId: number) {
   const r = await mapRow(db, accountId, owner, mapId);
@@ -343,6 +351,7 @@ export async function rememberMap(db: Db, accountId: number, campaignId: number,
     heights: scene.heights ?? null,
     light: scene.light ?? 'bright',
     lights: (scene.objects ?? []).filter((o) => o.kind === 'light').map(({ pos, name, brightFt, dimFt, lit }) => ({ pos, name, brightFt, dimFt, lit })),
+    labels: labelsOf(scene),
   };
   await db.query('SELECT gw.map_remember($1, $2, $3, $4, $5)', [accountId, Number(m[2]), picture, JSON.stringify(details), libraryId ?? null]);
 }

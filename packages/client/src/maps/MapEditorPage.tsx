@@ -1,6 +1,6 @@
 /*
  * The map page: a map in the library, full screen. Its owner edits what a
- * new scene on it starts from (terrain, doors, heights, light and lights),
+ * new scene on it starts from (terrain, doors, heights, light, lights and labels),
  * and names it; everyone else only looks. Saving
  * reaches the scenes opened on it afterwards; scenes already open keep their
  * own copy.
@@ -9,6 +9,7 @@
 import {
   HEIGHT_CODE,
   heightCodes,
+  LABEL_LIMITS,
   heightLetters,
   MAP_FILE_VERSION,
   mapEdit,
@@ -23,12 +24,14 @@ import {
   type LightLevel,
   type MapFile,
   type MapLight,
+  type SceneIntent,
 } from '@graywatch/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { pickImage, upload } from '../art';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
 import { ask } from '../dialog';
+import { LabelModal, type LabelOpen } from '../scene/LabelModal';
 
 /** A map as GET /maps/<owner>/<id> gives it. */
 interface StoredMap {
@@ -51,6 +54,8 @@ interface Draft {
   heights: string | null;
   light: LightLevel;
   lights: MapFile['lights'];
+  /** Labels and signs, as the map file keeps them. */
+  labels: NonNullable<MapFile['labels']>;
 }
 
 type PageTool = EditKind | 'height' | 'pan';
@@ -63,6 +68,7 @@ const TOOLS: { tool: PageTool; label: string; note: string }[] = [
   { tool: 'door', label: 'Door', note: 'Drag across a gap in a wall: a shut door. Click a door to open or shut it' },
   { tool: 'height', label: 'Heights', note: 'Drag to paint ground high, low, or a ramp between' },
   { tool: 'light', label: 'Lights', note: 'Click to place the light picked; click a light to take it away' },
+  { tool: 'label', label: 'Labels', note: 'Click to put a label or sign there; click one to change or remove it' },
   { tool: 'pan', label: 'Move map', note: 'Drag the map around (the middle button always does)' },
 ];
 const CODES: { code: string; label: string }[] = [
@@ -90,7 +96,18 @@ function draftOf(m: StoredMap): Draft {
     heights: letters ? heightCodes(letters, m.file.version === 1 ? 1 : 2) : null,
     light: m.file.light,
     lights: m.file.lights,
+    labels: m.file.labels ?? [],
   };
+}
+
+/** A label as a map file keeps it: what is left unsaid (no more words, medium, shown) left out. */
+function tidy(l: Draft['labels'][number]): Draft['labels'][number] {
+  const out = { ...l, text: l.text.trim() };
+  if (out.more?.trim()) out.more = out.more.trim();
+  else delete out.more;
+  if (!out.hidden) delete out.hidden;
+  if (out.size === 'm' || out.kind === 'sign') delete out.size;
+  return out;
 }
 
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
@@ -106,6 +123,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [tool, setTool] = useState<PageTool>('brush');
+  const [labelKind, setLabelKind] = useState<'label' | 'sign'>('label');
+  const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
   const [ft, setFt] = useState<1 | 5>(5);
   const [code, setCode] = useState('#');
   const [level, setLevel] = useState<Height>('low');
@@ -202,6 +221,10 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   };
 
   const onEdit = (op: EditOp) => {
+    if (op.kind === 'click' && tool === 'label') {
+      const near = draft.labels.findIndex((l) => Math.hypot(l.pos.x - op.at.x, l.pos.y - op.at.y) <= 4);
+      return setLabelOpen(near >= 0 ? { label: { ...draft.labels[near]!, id: `lb${near + 1}` } } : { add: labelKind, pos: op.at });
+    }
     /* A brush drag comes as strokes, the first on one spot: that one starts the step. */
     if (op.kind !== 'stroke' || (op.from.x === op.to.x && op.from.y === op.to.y)) step();
     setDraft((d) => {
@@ -221,6 +244,30 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       else if (op.kind === 'click' && tool === 'door') terrain = mapEdit.toggleDoor(t, op.at) ?? terrain;
       return terrain === d.terrain ? d : { ...d, terrain };
     });
+  };
+  /* The label window's changes, made to the draft (labels are numbered lb1, lb2, … by their place in the list). */
+  const labelEdit = async (i: SceneIntent): Promise<boolean> => {
+    const at = 'id' in i ? Number(String(i.id).slice(2)) - 1 : -1;
+    step();
+    setDraft((d) => {
+      if (!d) return d;
+      if (i.type === 'label.add') {
+        const { type: _t, ...l } = i;
+        return { ...d, labels: [...d.labels, tidy(l)].slice(0, LABEL_LIMITS.count) };
+      }
+      if (i.type === 'label.remove') return { ...d, labels: d.labels.filter((_, k) => k !== at) };
+      if (i.type === 'label.set')
+        return {
+          ...d,
+          labels: d.labels.map((l, k) => {
+            if (k !== at) return l;
+            const { type: _t, id: _id, ...ch } = i;
+            return tidy({ ...l, ...ch });
+          }),
+        };
+      return d;
+    });
+    return true;
   };
   const paintHeight = (from: Cell, to: Cell) => {
     step();
@@ -247,6 +294,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         heights: draft.heights ? rleEncode(heightLetters(draft.heights)) : null,
         light: draft.light,
         lights: draft.lights,
+        labels: draft.labels,
       };
       const m = await api<StoredMap>('PUT', `/maps/${owner}/${mapId}`, { name: draft.name, file });
       setStored(m);
@@ -379,6 +427,21 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 </button>
               </>
             )}
+            {tool === 'label' && (
+              <>
+                <h3>To place</h3>
+                <span className="seg" role="radiogroup" aria-label="To place">
+                  {(['label', 'sign'] as const).map((k) => (
+                    <button key={k} role="radio" aria-checked={labelKind === k} className={labelKind === k ? 'on' : ''} onClick={() => setLabelKind(k)}>
+                      {k === 'label' ? 'Label' : 'Sign'}
+                    </button>
+                  ))}
+                </span>
+                <p className="muted small">
+                  {labelKind === 'label' ? 'A place’s name, seen once the party has explored there.' : 'A marker to read, seen while the party can see it.'}
+                </p>
+              </>
+            )}
             {tool === 'light' && (
               <>
                 <h3>Light to place</h3>
@@ -464,6 +527,12 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             marks={[]}
             fx={[]}
             objects={objects}
+            labels={draft.labels.map((l, i) => ({ ...l, id: `lb${i + 1}` }))}
+            editLabels={editable}
+            onOpenLabel={(id) => {
+              const i = Number(id.slice(2)) - 1;
+              if (draft.labels[i]) setLabelOpen({ label: { ...draft.labels[i]!, id } });
+            }}
             exactHp={() => true}
             canDrag={() => false}
             planPath={() => null}
@@ -490,6 +559,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             onEdit={editable ? onEdit : undefined}
             onMenu={noop}
           />
+          {labelOpen && editable && <LabelModal open={labelOpen} gm submit={labelEdit} onClose={() => setLabelOpen(null)} />}
         </main>
       </div>
     </div>

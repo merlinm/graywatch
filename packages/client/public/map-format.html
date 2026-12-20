@@ -298,13 +298,22 @@ JSON.
         <i>row 3, square 12: "X" is not one of …</i>. Nothing is added until the whole file is right.
       </p>
 
+      <h2>Labels and signs</h2>
+      <p>
+        Either form may carry <code>labels</code>: a list of words to show on the map, each with <code>kind</code> (<code>"label"</code>, a place's name in
+        large lettering, or <code>"sign"</code>, a marker to read), <code>pos</code> (<code>{ "x": 40, "y": 7 }</code>, in feet from the top left),
+        <code>text</code> (up to 60 letters), and if wanted <code>more</code> (what a sign says when clicked, up to 1000), <code>size</code> (<code>"s"</code>,
+        <code>"m"</code> or <code>"l"</code>, for a label) and <code>hidden</code> (<code>true</code>: a note only the GM sees). Players see a label once the
+        party has explored its spot, and a sign while one of them can see it. One that stands off the map is left out.
+      </p>
+
       <h2>The full form</h2>
       <p>
         Downloading a map (the download button on a map on the Maps page, <b>Download map</b> on a map's own page or on a campaign's page) writes the full form
         of a map file: the same format and version, with <code>widthFt</code> and <code>heightFt</code>, and the terrain and heights foot by foot (run-length
-        encoded) in place of <code>rows</code> and <code>heightRows</code>, which doors are open, the light, placed lights and the picture inside the file (a
-        built-in map's by name). It is meant to be made by Graywatch rather than by hand. Graywatch reads both forms, from <b>Add a map → Map file…</b> in a
-        campaign or <b>From a map file…</b> on the Maps page.
+        encoded) in place of <code>rows</code> and <code>heightRows</code>, which doors are open, the light, placed lights, labels and signs, and the picture
+        inside the file (a built-in map's by name). It is meant to be made by Graywatch rather than by hand. Graywatch reads both forms, from
+        <b>Add a map → Map file…</b> in a campaign or <b>From a map file…</b> on the Maps page.
       </p>
 
       <p class="muted"><a href="/">Graywatch</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>

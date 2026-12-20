@@ -8,7 +8,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  LABEL_LIMITS,
   statusOf,
+  type MapLabel,
   type CampaignGuide,
   type Creature,
   type GuideArea,
@@ -77,6 +79,15 @@ export interface GmHudProps {
   setShowAreas(on: boolean): void;
   pickedArea: string | null;
   setPickedArea(id: string | null): void;
+  /** The map's labels and signs (all of them, hidden ones too). */
+  labels: MapLabel[];
+  /** Opens one to change (the page's label window). */
+  onOpenLabel(l: MapLabel): void;
+  /** The kind waiting for a click on the map to be placed, if any; onPlace arms one (again: disarms). */
+  placing: MapLabel['kind'] | null;
+  onPlace(kind: MapLabel['kind']): void;
+  pickedLabel: string | null;
+  setPickedLabel(id: string | null): void;
   onClose(): void;
 }
 
@@ -86,6 +97,7 @@ const SECTIONS = [
   { key: 'game', label: 'Game effects', Page: GameEffects },
   { key: 'campaign', label: 'Campaign', Page: CampaignPanel },
   { key: 'info', label: 'Info', Page: InfoPanel },
+  { key: 'map', label: 'Map', Page: MapPanel },
 ] as const;
 type Section = (typeof SECTIONS)[number]['key'];
 
@@ -120,6 +132,126 @@ export function GmHud(p: GmHudProps) {
         <Page {...p} />
       </div>
     </div>
+  );
+}
+
+/* ---------------- the map's labels and signs ---------------- */
+
+const KIND_ICON = { label: 'Aa', sign: '⚑' } as const;
+const FILTERS = [
+  ['all', 'All'],
+  ['label', 'Labels'],
+  ['sign', 'Signs'],
+  ['hidden', 'Hidden'],
+] as const;
+
+/** Managing the map's words: find, change, hide and remove them, and put the guide's places on the map. Placing and moving happen on the map itself. */
+function MapPanel({ labels, submit, pickedLabel, setPickedLabel, onCenterAt, onOpenLabel, placing, onPlace, guide, sceneName }: GmHudProps) {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all');
+  const shown = labels.filter((l) => filter === 'all' || (filter === 'hidden' ? l.hidden : l.kind === filter));
+  const named = new Set(labels.map((l) => l.text.trim().toLowerCase()));
+  const places = (guide?.areas ?? []).filter((a) => sameScene(a.scene, sceneName) && a.name.trim() && !named.has(a.name.trim().toLowerCase()));
+  const placeLabel = (a: (typeof places)[number]): SceneIntent => ({
+    type: 'label.add',
+    kind: 'label',
+    pos: { x: Math.floor(a.x + a.w / 2), y: Math.floor(a.y + a.h / 2) },
+    text: a.name.trim().slice(0, LABEL_LIMITS.text),
+  });
+  return (
+    <>
+      <Panel title="Labels and signs">
+        <div className="hud-h">Labels and signs ({labels.length})</div>
+        <div className="hud-place">
+          {(['label', 'sign'] as const).map((k) => (
+            <button key={k} className={placing === k ? 'on' : ''} onClick={() => onPlace(k)}>
+              <span className="hud-place-icon">{KIND_ICON[k]}</span>
+              {k === 'label' ? 'Add a label' : 'Add a sign'}
+            </button>
+          ))}
+        </div>
+        {placing && <p className="hud-armed small">Click the map where the {placing} goes. Esc to stop.</p>}
+        <span className="seg hud-filter">
+          {FILTERS.map(([k, name]) => (
+            <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
+              {name}
+            </button>
+          ))}
+        </span>
+        <ul className="hud-labels">
+          {shown.map((l) => (
+            <li key={l.id} className={`${l.id === pickedLabel ? 'on' : ''} ${l.hidden ? 'is-hidden' : ''}`}>
+              <button
+                className="hud-label-row"
+                title="Find it on the map"
+                onClick={() => {
+                  setPickedLabel(l.id === pickedLabel ? null : l.id);
+                  onCenterAt(l.pos, 20);
+                }}
+              >
+                <span className="hud-place-icon">{KIND_ICON[l.kind]}</span>
+                <span className="hud-label-text">{l.text}</span>
+              </button>
+              <button className="hud-icon" title="Change it" onClick={() => onOpenLabel(l)}>
+                ✎
+              </button>
+              <button
+                className="hud-icon"
+                title={l.hidden ? 'Hidden from players: show them' : 'Players can see it: hide it'}
+                onClick={() => void submit({ type: 'label.set', id: l.id, hidden: !l.hidden })}
+              >
+                {l.hidden ? '◌' : '◉'}
+              </button>
+              <button
+                className="hud-icon"
+                title="Remove"
+                onClick={() => {
+                  void submit({ type: 'label.remove', id: l.id });
+                  if (l.id === pickedLabel) setPickedLabel(null);
+                }}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+          {!shown.length && <li className="muted small">{labels.length ? 'None of these.' : 'None yet.'}</li>}
+        </ul>
+        <p className="muted small">
+          Right-click one on the map to move it. Click a sign to change it. Players see a label once they have explored its spot, and a sign while they can see
+          it.
+        </p>
+      </Panel>
+      {places.length > 0 && (
+        <Panel title="Guide places">
+          <div className="hud-h">Guide places without a label ({places.length})</div>
+          <ul className="hud-labels">
+            {places.map((a) => (
+              <li key={a.id}>
+                <button
+                  className="hud-label-row"
+                  title="Find it on the map"
+                  onClick={() => onCenterAt({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.max(a.w, a.h) / 2 + 10)}
+                >
+                  <span className="hud-place-icon">Aa</span>
+                  <span className="hud-label-text">{a.name}</span>
+                </button>
+                <button className="hud-icon" title="Put its name on the map as a label" onClick={() => void submit(placeLabel(a))}>
+                  ＋
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="buttons">
+            <button
+              onClick={async () => {
+                for (const a of places) await submit(placeLabel(a));
+              }}
+            >
+              Label them all
+            </button>
+          </div>
+        </Panel>
+      )}
+    </>
   );
 }
 

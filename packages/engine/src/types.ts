@@ -1722,6 +1722,28 @@ export interface MapLight {
   lit: boolean;
 }
 export type MapObject = MapLight;
+
+/**
+ * Words on the map: a label (a place's name, in large lettering) or a sign (a
+ * marker with a short line; `more` is read when it is clicked). They belong
+ * to the map: a map file and a library map carry them, and a scene opened on
+ * the map starts with them. Players see a label once the party has explored
+ * its spot and a sign while one of them can see it; never a hidden one.
+ */
+export interface MapLabel {
+  id: string;
+  kind: 'label' | 'sign';
+  pos: Cell;
+  text: string;
+  more?: string;
+  /** A label's lettering. Missing: medium. */
+  size?: LabelSize;
+  /** The GM's note: players never see it. */
+  hidden?: boolean;
+}
+export type LabelSize = 's' | 'm' | 'l';
+/** At most this many labels and signs on one map; their words' longest. */
+export const LABEL_LIMITS = { count: 300, text: 60, more: 1000 } as const;
 /** At most this many objects on one map. */
 export const MAX_OBJECTS = 500;
 /** Lights the GM can place, by what they are. */
@@ -1860,6 +1882,10 @@ export interface SceneState {
   objects?: MapObject[];
   /** The last object number handed out (ids are ob1, ob2, …). */
   objectSeq?: number;
+  /** Labels and signs on the map. Missing: none. */
+  labels?: MapLabel[];
+  /** The last label number handed out (ids are lb1, lb2, …). */
+  labelSeq?: number;
   /** The GM's countdown on the map. Missing or null: none. */
   timer?: SceneTimer | null;
   /** The GM has darkened the screen: everyone at the table sees black until the GM lifts it or moves the players. Missing: not dark. */
@@ -2200,6 +2226,12 @@ export type SceneIntent =
   | { type: 'object.add'; kind: 'light'; pos: Cell; name: string; brightFt: number; dimFt: number }
   /** Takes an object off the map (GM). */
   | { type: 'object.remove'; id: string }
+  /** Puts a label or a sign on the map (GM). */
+  | { type: 'label.add'; kind: MapLabel['kind']; pos: Cell; text: string; more?: string; size?: LabelSize; hidden?: boolean }
+  /** Changes a label or sign: where it stands, its words, size, or whether players may see it (GM). An empty `more` takes it away. */
+  | { type: 'label.set'; id: string; pos?: Cell; text?: string; more?: string; size?: LabelSize; hidden?: boolean }
+  /** Takes a label or sign off the map (GM). */
+  | { type: 'label.remove'; id: string }
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
   | { type: 'zone.act'; id: string; point: Cell }
   /** Spiritual Weapon: as its caster's bonus action, move the weapon (optional) and strike a creature next to it (optional). */
@@ -2706,6 +2738,9 @@ export type SceneEvent =
   | { type: 'shape.moved'; id: string; x: number; y: number }
   | { type: 'object.added'; object: MapObject }
   | { type: 'object.removed'; id: string }
+  | { type: 'label.added'; label: MapLabel }
+  | { type: 'label.set'; id: string; label: MapLabel }
+  | { type: 'label.removed'; id: string }
   | { type: 'zone.added'; zone: SpellZone }
   | { type: 'zone.moved'; id: string; at: Cell }
   /** The caster used its zone (moved the beam, called a strike); in combat that took its action. */

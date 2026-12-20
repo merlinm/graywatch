@@ -647,8 +647,8 @@ const GM_GUIDE: HelpGuide = {
         <>
           <p>
             Press <b>C</b> on a map, or <b>HUD</b> in the top bar, to lay your board over it (again to put it away). Players never see it. Its sections are tabs
-            along its top: <b>God effects</b>, <b>Game effects</b>, <b>Campaign</b> and <b>Info</b>; it opens on the one you used last. The two effects tabs
-            stack their effects as cards, each saying what it does, with its buttons.
+            along its top: <b>God effects</b>, <b>Game effects</b>, <b>Campaign</b>, <b>Info</b> and <b>Map</b>; it opens on the one you used last. The two
+            effects tabs stack their effects as cards, each saying what it does, with its buttons.
           </p>
           <ul>
             <li>
@@ -680,13 +680,18 @@ const GM_GUIDE: HelpGuide = {
               the guide on the campaign page's <b>Guide</b> tab (an event's <b>Comes after</b> sets its order); the built-in campaigns come with theirs, and
               adding one again brings in its events' order.
             </li>
+            <li>
+              <b>Map:</b> the map's labels and signs in a list, to find (click one), change, hide from players or remove; <b>Add a label</b> and{' '}
+              <b>Add a sign</b> put a new one where you next click. The guide's places on this map with no label yet are listed below it: <b>+</b> puts a
+              place's name on the map as a label, <b>Label them all</b> every one.
+            </li>
           </ul>
         </>
       ),
     },
     {
       id: 'maps',
-      title: 'Maps: heights, lights and doors',
+      title: 'Maps: heights, lights, doors and labels',
       body: (
         <>
           <ul>
@@ -702,8 +707,15 @@ const GM_GUIDE: HelpGuide = {
               remove it. Players carry their own light from their token's right-click menu.
             </li>
             <li>
-              <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights and lights there, and
-              download them as files. A new scene starts from the map as it is; scenes already open keep their own copy.
+              <b>Labels and signs:</b> words on the map. A label is a place's name in large lettering, small, medium or large; players see it once the party has
+              explored that spot. A sign is a marker with a short line that players see while one of them can see it, and click to read the rest. Place them
+              from the GM HUD's <b>Map</b> tab (<b>Add a label</b> or <b>Add a sign</b>, then click the map) or by right-clicking the ground with no token
+              picked; click a sign, or its pencil in the HUD, to change it. Tick <b>Hidden from players</b> for a note only you see. They belong to the map: a
+              downloaded map takes them along, and a new scene on a library map starts with them.
+            </li>
+            <li>
+              <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights and labels
+              there, and download them as files. A new scene starts from the map as it is; scenes already open keep their own copy.
             </li>
           </ul>
           <p>
@@ -917,7 +929,7 @@ const HOUSE_RULES: HelpGuide = {
           </li>
           <li>
             <b>Ranger archetypes.</b> Hunter: <i>Horde Breaker</i> is in the Quick action menu after a weapon attack (click the second creature); <i>Volley</i>{' '}
-            and <i>Whirlwind Attack</i> are actions there too. <i>Giant Killer</i> shows in your Quick action menu on a Large creature&apos;s turn, once it has
+            and <i>Whirlwind Attack</i> are actions there too. <i>Giant Killer</i> shows in your Quick action menu on a Large creature's turn, once it has
             attacked you from within 5 ft. Escape the Horde and Multiattack Defense work by themselves. Wyrmstalker: <i>Scale-Splitter</i> and Dragonhide Cloak
             work by themselves; ready <i>Bring It Down</i> from the Quick action menu before the hit. Fogwalker: pick <i>Mistwalk</i> and click where you come
             out; <i>Ghost Shot</i> works by itself on a hit you made with advantage.
@@ -933,14 +945,14 @@ const HOUSE_RULES: HelpGuide = {
           </li>
           <li>
             <b>Druid circles.</b> Ash: <i>Green After Fire</i> and <i>Phoenix Seed</i> work by themselves. Stone: <i>Stonefall</i> is in the Quick action menu;{' '}
-            <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the Quick action menu, then the aspect (or pair); Hawk&apos;s Talons
-            adds a talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in
-            the start menu: click an enemy to sting it, a friend to feed it (Royal Jelly), or a place to move it. Swarms share spaces and are hard going for
-            your enemies.
+            <i>Unmoved</i> works by itself. Wild Heart: pick <i>Aspect of the Wild</i> from the Quick action menu, then the aspect (or pair); Hawk's Talons adds
+            a talon attack to your attacks. Hive: pick <i>Call the Swarm</i> and click where each swarm comes. Each swarm then has a <i>Use</i> entry in the
+            start menu: click an enemy to sting it, a friend to feed it (Royal Jelly), or a place to move it. Swarms share spaces and are hard going for your
+            enemies.
           </li>
           <li>
             <b>The Hearth Domain</b> (cleric). <i>Hearthfire</i> is in the Quick action menu: every enemy within 15 ft makes the Dexterity save.{' '}
-            <i>Banked Coals</i> is an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth&apos;s Welcome</i> and{' '}
+            <i>Banked Coals</i> is an aura: you and your side within 10 ft resist fire and have +2 AC while you are conscious. <i>Hearth's Welcome</i> and{' '}
             <i>Shared Flame</i> work by themselves.
           </li>
           <li>
@@ -966,11 +978,11 @@ const HOUSE_RULES: HelpGuide = {
           <li>
             <b>Rogue, wizard, cleric and ranger.</b> <i>Reliable Talent</i> works by itself: on a skill you are proficient in, a d20 of 9 or lower counts as 10
             (the log says so). <i>Arcane Recovery</i> is picked in the rest window: on a short rest, choose spent slots whose levels add up to half your wizard
-            level, once a day. A Circle of the Land druid&apos;s <i>Natural Recovery</i> works the same way, on half the druid level. <i>Divine Intervention</i>{' '}
-            is in the Quick action menu and on the sheet: an action that rolls percentile dice, answered at or under your cleric level, and the GM says how;
+            level, once a day. A Circle of the Land druid's <i>Natural Recovery</i> works the same way, on half the druid level. <i>Divine Intervention</i> is
+            in the Quick action menu and on the sheet: an action that rolls percentile dice, answered at or under your cleric level, and the GM says how;
             answered, it waits seven days (the GM gives it back by hand), otherwise a long rest. <i>Primeval Awareness</i> (Quick action menu) spends the lowest
             slot left and tells you in the log which of aberrations, celestials, dragons, elementals, fey, fiends and undead are on the map, not where or how
-            many. With <i>Land&apos;s Stride</i> the map&apos;s own rough ground and shallow water cost no extra movement; ice and spell-grown plants still do.{' '}
+            many. With <i>Land's Stride</i> the map's own rough ground and shallow water cost no extra movement; ice and spell-grown plants still do.{' '}
             <i>Hide in Plain Sight</i> is in the Quick action menu out of a fight: camouflaged, your Stealth checks get +10 until you move. <i>Favored Enemy</i>{' '}
             and <i>Natural Explorer</i> stay with the GM: they are about tracking, lore and travel, not the map.
           </li>
@@ -982,24 +994,24 @@ const HOUSE_RULES: HelpGuide = {
           </li>
           <li>
             <b>The School of Evocation</b> (wizard). <i>Sculpt Spells</i> works by itself: when your evocation spell asks a save of an area, creatures on your
-            own side in it, you first, then the others, up to one plus the spell&apos;s level, succeed and take no damage. Foes and neutral creatures are never
+            own side in it, you first, then the others, up to one plus the spell's level, succeed and take no damage. Foes and neutral creatures are never
             spared.
           </li>
           <li>
             <b>The other schools</b> (wizard). What needs a choice is in the Quick action menu: <i>Flicker</i>, <i>Read the Foe</i> (click the creature),
             <i>Alchemic Shift</i> (pick a change), <i>Unravel</i> (click the creature; the highest spell of 3rd level or lower that helps a foe or hurts a
-            friend ends), <i>Decoy</i> (click where), <i>Bone Servant</i> (click a fallen humanoid) and <i>Puppet&apos;s String</i> (one row per creature you
-            have charmed; click the one it attacks). <i>Doorstep</i> shows after your conjuration spell, and <i>Compelled Step</i> after a creature fails a save
+            friend ends), <i>Decoy</i> (click where), <i>Bone Servant</i> (click a fallen humanoid) and <i>Puppet's String</i> (one row per creature you have
+            charmed; click the one it attacks). <i>Doorstep</i> shows after your conjuration spell, and <i>Compelled Step</i> after a creature fails a save
             against your enchantment: click where to step, or where it walks, before your turn ends. <i>Swift Change</i> is a chip when you aim a transmutation
-            of 1st to 3rd level: lit, no slot is spent. The rest works by itself: the abjurer&apos;s glyph (a sea-green ring where the spell was aimed), Null
-            Field, Withering, Hardened Skin, Unblinking, Seen It Before, Refraction, Dazzling Shell and Volatile Summons. Null Field and Withering touch only
-            spells: each time a foe&apos;s spell deals damage (each dart of Magic Missile, say), Null Field takes its bit off.
+            of 1st to 3rd level: lit, no slot is spent. The rest works by itself: the abjurer's glyph (a sea-green ring where the spell was aimed), Null Field,
+            Withering, Hardened Skin, Unblinking, Seen It Before, Refraction, Dazzling Shell and Volatile Summons. Null Field and Withering touch only spells:
+            each time a foe's spell deals damage (each dart of Magic Missile, say), Null Field takes its bit off.
           </li>
           <li>
             <b>Druid.</b> <i>Wild Shape</i> is in the Quick action menu (a list of the beasts your level allows) and on the sheet: an action and a use. The
             token becomes the beast, with its Strength, Dexterity, Constitution, size, AC, speed, attacks and hit points; your own mind, skills and features
-            stay, and you cast no spells. Damage comes off the beast&apos;s hit points first; when they run out you are yourself again and the rest falls on
-            you. Changing back early is a bonus action; falling unconscious, the hours running out or a long rest end it too.
+            stay, and you cast no spells. Damage comes off the beast's hit points first; when they run out you are yourself again and the rest falls on you.
+            Changing back early is a bonus action; falling unconscious, the hours running out or a long rest end it too.
           </li>
           <li>
             <b>The Way of the Open Hand</b> (monk) shows a Flurry of Blows tile for each technique: <i>Topple</i>, <i>Push</i> or <i>Stifle</i>. The one you
@@ -1195,8 +1207,8 @@ const HOUSE_RULES: HelpGuide = {
         <>
           <p>
             Characters do not see in the dark, whatever their race or lineage: in the dark, everyone needs a light. Where a race or lineage would have given
-            darkvision, it gives <b>Dark-Adapted Eyes</b> instead: advantage on saving throws against being blinded. Sheets show it among the race&apos;s
-            traits, and the engine rolls those saves with advantage.
+            darkvision, it gives <b>Dark-Adapted Eyes</b> instead: advantage on saving throws against being blinded. Sheets show it among the race's traits, and
+            the engine rolls those saves with advantage.
           </p>
           <p>
             Only races and lineages change. Monsters keep their darkvision, and so do spells, class features and magic that grant it. In standard fifth edition,
@@ -1311,7 +1323,7 @@ const HOUSE_RULES: HelpGuide = {
           </li>
           <li>
             <b>Globe of Invulnerability</b> moves with its caster instead of staying where it was cast. A spell of 5th level or lower (higher with a higher
-            slot) cast from outside does nothing to anyone inside it, and an area reaching in from outside, a beam or another&apos;s aura, stops at its edge.
+            slot) cast from outside does nothing to anyone inside it, and an area reaching in from outside, a beam or another's aura, stops at its edge.
           </li>
         </ul>
       ),

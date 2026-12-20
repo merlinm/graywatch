@@ -18639,3 +18639,210 @@ button.link.danger {
   display: inline-flex;
   align-items: center;
 }
+
+/* Words on the map: labels (place names) and signs. */
+.map-label text {
+  paint-order: stroke;
+  stroke: rgba(20, 13, 4, 0.85);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.map-label.label text {
+  fill: #f3e6c4;
+  stroke-width: 6px;
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.map-label .label-note {
+  fill: #e8c46a;
+  stroke-width: 3px;
+  font: italic 600 13px var(--serif);
+}
+.map-label .sign-oval {
+  fill: #c9a25a;
+  stroke: #3b2a10;
+  stroke-width: 2px;
+}
+.map-label .sign-post {
+  stroke: #3b2a10;
+  stroke-width: 2px;
+  fill: none;
+}
+.map-label .sign-plate {
+  fill: rgba(251, 244, 226, 0.95);
+  stroke: #8a6a2a;
+  stroke-width: 1.5px;
+}
+.map-label .sign-text {
+  fill: var(--ink);
+  stroke: none;
+  font: 600 14px var(--serif);
+}
+.map-label.hidden {
+  opacity: 0.55;
+}
+.map-label.hidden .sign-plate,
+.map-label.hidden .sign-oval {
+  stroke-dasharray: 4 3;
+}
+.map-label.picked .sign-plate,
+.map-label.picked .sign-oval {
+  stroke: #ffd35a;
+  stroke-width: 3px;
+}
+.map-label.label.picked text:not(.label-note) {
+  stroke: #6b4a00;
+  fill: #ffe9a8;
+}
+
+/* The HUD's Map page. */
+.hud-h {
+  font: 700 12px var(--serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b5326;
+}
+.hud-place {
+  display: flex;
+  gap: 6px;
+}
+.hud-place button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #b99654;
+  border-radius: 8px;
+  background: #fffaf0;
+  font: 600 13px var(--serif);
+  cursor: pointer;
+}
+.hud-place button.on {
+  background: #2b1d08;
+  color: var(--gilt-light);
+  box-shadow: 0 0 0 2px #e8c46a;
+}
+.hud-armed {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #2b1d08;
+  color: var(--gilt-light);
+}
+.hud-place-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #c9a25a;
+  color: #2b1d08;
+  font: 700 11px var(--serif);
+  flex: none;
+}
+.hud-labels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hud-label-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: 13px var(--serif);
+  cursor: pointer;
+}
+.hud-labels li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.hud-labels li.is-hidden .hud-label-text {
+  font-style: italic;
+  color: #8a6a2a;
+}
+.hud-icon {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #6b5326;
+  font-size: 15px;
+  cursor: pointer;
+}
+.hud-icon:hover {
+  background: #f1e2bb;
+}
+.hud-filter {
+  align-self: flex-start;
+  flex: none;
+}
+.hud-place,
+.hud-armed,
+.hud-labels {
+  flex: none;
+}
+.hud-filter button {
+  padding: 3px 10px;
+  font: 600 12px var(--serif);
+}
+.map-label .sign-hit {
+  cursor: pointer;
+}
+.map-label .sign-hit:hover .sign-plate {
+  stroke: #ffd35a;
+}
+.label-modal {
+  width: min(440px, 92vw);
+}
+.label-modal textarea {
+  width: 100%;
+  font: 14px var(--serif);
+}
+.label-more {
+  white-space: pre-wrap;
+  font: 15px/1.5 var(--serif);
+}
+.hud-labels li.on .hud-label-row {
+  border-color: #b99654;
+  background: #fff3cf;
+}
+.hud-label-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-label-hidden {
+  font-size: 11px;
+  font-style: italic;
+  color: #8a6a2a;
+}
+.hud-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-weight: 600;
+}
+.hud-field input,
+.hud-field textarea {
+  font: 13px var(--serif);
+  font-weight: 400;
+}
+.hud-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

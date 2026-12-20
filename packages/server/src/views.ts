@@ -325,14 +325,16 @@ const omit = <T>(rec: Record<string, T>, hidden: Set<string>) => Object.fromEntr
 
 /**
  * The scene as a player may see it: hidden tokens, their monsters, and their
- * places in combat are left out. A hidden creature's turn reads as turnIndex -1.
+ * places in combat are left out, and so are the GM's hidden labels and signs.
+ * A hidden creature's turn reads as turnIndex -1.
  */
 export function redactScene(scene: SceneState): SceneState {
   const hidden = hiddenIds(scene);
+  const labels = scene.labels?.filter((l) => !l.hidden);
   /* Encounters are the GM's preparation: players see a fight once it starts. */
   /* The GM's own timer stays the GM's. */
   const timer = scene.timer?.shown ? scene.timer : null;
-  if (!hidden.size) return { ...scene, timer, encounters: [], undo: [], secretRolls: [] };
+  if (!hidden.size) return { ...scene, labels, timer, encounters: [], undo: [], secretRolls: [] };
   const combat = scene.combat && {
     ...scene.combat,
     order: scene.combat.order.filter((id) => !hidden.has(id)),
@@ -352,6 +354,7 @@ export function redactScene(scene: SceneState): SceneState {
     combat,
     pending,
     prompts: scene.prompts.filter((p) => !hidden.has(p.creatureId)),
+    labels,
     timer,
     encounters: [],
     undo: [],
@@ -380,6 +383,8 @@ export function visibleEvents<E extends { type: string; payload: unknown }>(even
     if (e.type === 'dice.rolled' && (e.payload as { secret?: boolean }).secret) continue;
     /* The GM's encounter rosters, and the GM's quiet scaling of a monster (its numbers; its HP stays in proportion). */
     if (e.type.startsWith('encounter.') || e.type === 'monster.scaled') continue;
+    /* Labels and signs: players read them on the map (as redactScene leaves them), never a hidden one's words here. */
+    if (e.type.startsWith('label.')) continue;
     /* A timer the GM keeps to themselves: for the players, no timer. */
     if (e.type === 'timer.set' && !(e.payload as { timer?: { shown?: boolean } }).timer?.shown) {
       out.push({ ...e, type: 'timer.cleared', payload: {} } as E);

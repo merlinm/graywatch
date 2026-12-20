@@ -244,6 +244,16 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'object.removed':
       s.objects = (s.objects ?? []).filter((x) => x.id !== e.id);
       break;
+    case 'label.added':
+      s.labels = [...(s.labels ?? []), structuredClone(e.label)];
+      s.labelSeq = Math.max(s.labelSeq ?? 0, Number(e.label.id.slice(2)) || 0);
+      break;
+    case 'label.set':
+      s.labels = (s.labels ?? []).map((x) => (x.id === e.id ? structuredClone(e.label) : x));
+      break;
+    case 'label.removed':
+      s.labels = (s.labels ?? []).filter((x) => x.id !== e.id);
+      break;
     case 'zone.added':
       s.zones = [...(s.zones ?? []), structuredClone(e.zone)];
       break;

@@ -131,6 +131,7 @@ import { artUrl, pickImage, tokenFile, upload } from '../art';
 import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
+import { LabelModal, type LabelOpen } from './LabelModal';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -300,6 +301,9 @@ export function ScenePage({
   const [hud, setHud] = useState(false);
   const [guide, setGuide] = useState<CampaignGuide | null>(null);
   const [showAreas, setShowAreas] = useState(true);
+  /* Labels and signs: the one picked in the HUD's list, and the one opened (to read, add or change). */
+  const [pickedLabel, setPickedLabel] = useState<string | null>(null);
+  const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
   const [pickedArea, setPickedArea] = useState<string | null>(null);
   const [lightMenu, setLightMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
@@ -1591,6 +1595,8 @@ export function ScenePage({
   const onToken = async (id: string) => {
     /* A waymark under a creature (a staked one): its square counts as the click. */
     if (action?.kind === 'link' && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
+    /* Placing or moving a label or sign (or moving a light): a token in the way counts as its square. */
+    if (movingObj && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
     if (action?.kind === 'target' && actor && id !== actor.id) {
       if (await submit(targetIntent(action, actor.id, id))) setAction(null);
       return;
@@ -1730,10 +1736,15 @@ export function ScenePage({
   };
 
   const onPoint = async (p: Cell) => {
+    if (movingObj?.startsWith('new:')) {
+      setMovingObj(null);
+      setLabelOpen({ add: movingObj === 'new:label' ? 'label' : 'sign', pos: p });
+      return;
+    }
     if (movingObj) {
       const id = movingObj;
       setMovingObj(null);
-      void submit({ type: 'object.set', id, pos: p });
+      void submit(id.startsWith('lb') ? { type: 'label.set', id, pos: p } : { type: 'object.set', id, pos: p });
       return;
     }
     if (!actor || !action) return setInspect(null);
@@ -2099,6 +2110,19 @@ export function ScenePage({
           .filter((a) => (!a.scene.trim() || a.scene.trim().toLowerCase() === scene.name.trim().toLowerCase()) && (showAreas || a.id === pickedArea))
           .map((a) => ({ id: a.id, name: a.name, x: a.x, y: a.y, w: a.w, h: a.h, picked: a.id === pickedArea }))
       : undefined;
+  /* The labels and signs this viewer sees (players are never sent hidden ones): a label once its spot is explored, a sign while in sight. The GM sees hidden ones with the HUD open. */
+  const labels = scene.labels ?? [];
+  const shownLabels = labels.filter((l) => {
+    if (gm) return hud || !l.hidden;
+    if (l.hidden) return false;
+    if (!fog || fog.tint) return true;
+    const v = fog.cells[l.pos.y * board.map.width + l.pos.x] ?? 0;
+    return l.kind === 'label' ? v !== 0 : v >= 2;
+  });
+  const labelAt = (p: Cell) =>
+    shownLabels
+      .filter((l) => Math.hypot(l.pos.x - p.x, l.pos.y - p.y) <= 4)
+      .sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.y - p.y) - Math.hypot(b.pos.x - p.x, b.pos.y - p.y))[0];
   /* Placed objects players can see: any where they have looked (all, with no fog). */
   const objects = (scene.objects ?? []).filter((o) => !fog || fog.tint || fog.cells[o.pos.y * board.map.width + o.pos.x] !== 0);
   const objectAt = (p: Cell) =>
@@ -2357,6 +2381,23 @@ export function ScenePage({
       });
       items.push({ label: 'Place a light', sub: lights, pick: (o) => o.intent && submit(o.intent) });
     }
+    /* Labels and signs: a sign here opens to read; the GM adds one here, or changes, moves or removes the one here. */
+    const lb = labelAt(menu.p);
+    if (lb && !gm && lb.more) items.push({ label: `Read “${lb.text}”`, run: () => setLabelOpen({ label: lb }) });
+    if (gm) {
+      if (lb) {
+        const what = lb.kind === 'label' ? 'label' : 'sign';
+        items.push({ label: `Change the ${what}…`, note: lb.text, run: () => setLabelOpen({ label: lb }) });
+        items.push({
+          label: lb.hidden ? `Show the ${what} to players` : `Hide the ${what} from players`,
+          run: run({ type: 'label.set', id: lb.id, hidden: !lb.hidden }),
+        });
+        items.push({ label: `Move the ${what}…`, note: 'then click where', run: () => setMovingObj(lb.id) });
+        items.push({ label: `Remove the ${what}`, run: run({ type: 'label.remove', id: lb.id }) });
+      }
+      items.push({ label: 'Add a label…', note: 'a place’s name', run: () => setLabelOpen({ add: 'label', pos: menu.p }) });
+      items.push({ label: 'Add a sign…', note: 'a marker to read', run: () => setLabelOpen({ add: 'sign', pos: menu.p }) });
+    }
     /* Overgrown ground here: the GM clears it (one held by concentration ends with it, too). */
     if (gm)
       for (const z of board.zones ?? [])
@@ -2387,6 +2428,8 @@ export function ScenePage({
   }
 
   const hint = (() => {
+    if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
+    if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
     if (movingObj) return `Click where the ${(scene?.objects ?? []).find((o) => o.id === movingObj)?.name.toLowerCase() ?? 'light'} goes (Esc: leave it).`;
     if (!action) return null;
     if (action.kind === 'move') return `Click where ${actor?.name ?? 'it'} should go (or drag the token).`;
@@ -3006,6 +3049,13 @@ export function ScenePage({
             fall={fall}
             gloom={!!scene.gloom && !gm}
             highlights={hudAreas}
+            labels={shownLabels}
+            pickedLabel={gm && hud ? pickedLabel : null}
+            editLabels={gm}
+            onOpenLabel={(id) => {
+              const l = labels.find((x) => x.id === id);
+              if (l) setLabelOpen({ label: l });
+            }}
             targets={action?.kind === 'cast' || action?.kind === 'attack' ? (action.targets ?? []) : []}
             candidates={candidates}
             path={preview.path}
@@ -3086,7 +3136,7 @@ export function ScenePage({
             turn2d={normYaw(Math.round(mapView.yaw / 90) * 90)}
             sceneLight={light}
             noLight={viewMode === 'terrain'}
-            lightMarks={gm && (viewMode === 'terrain' || !!movingObj)}
+            lightMarks={gm && (viewMode === 'terrain' || !!movingObj?.startsWith('ob'))}
             chairs={chairs}
             railEnd={
               <MapView
@@ -3275,6 +3325,12 @@ export function ScenePage({
               onCenterAt={(pos, radiusFt) => setCenterOn((o) => ({ id: '', n: (o?.n ?? 0) + 1, pos, radiusFt }))}
               showAreas={showAreas}
               setShowAreas={setShowAreas}
+              labels={labels}
+              onOpenLabel={(l) => setLabelOpen({ label: l })}
+              placing={movingObj?.startsWith('new:') ? (movingObj.slice(4) as 'label' | 'sign') : null}
+              onPlace={(kind) => setMovingObj((m) => (m === `new:${kind}` ? null : kind && `new:${kind}`))}
+              pickedLabel={pickedLabel}
+              setPickedLabel={setPickedLabel}
               pickedArea={pickedArea}
               setPickedArea={setPickedArea}
               onClose={() => setHud(false)}
@@ -3652,6 +3708,7 @@ export function ScenePage({
             />
           )}
 
+          {labelOpen && <LabelModal open={labelOpen} gm={gm} submit={submit} onClose={() => setLabelOpen(null)} />}
           <PromptModal scene={scene} board={board} mine={mine} answers={answersFor} gm={gm} submit={submit} />
           {gm && effectFor && board?.creatures[effectFor] && (
             <EffectModal

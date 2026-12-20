@@ -149,7 +149,7 @@ function NewMap({ onError }: { onError: (m: string | null) => void }) {
   );
 }
 
-/** Downloads a map as a map file (walls, doors, heights, lights and its picture), to keep, edit or add elsewhere. */
+/** Downloads a map as a map file (walls, doors, heights, lights, labels and its picture), to keep, edit or add elsewhere. */
 function MapDownload({ href, name }: { href: string; name: string }) {
   return (
     <a className="map-download" href={href} download title={`Download “${name}” as a map file`} aria-label={`Download ${name}`}>
@@ -212,7 +212,7 @@ export function MapsPage() {
         <NewMap onError={setError} />
         <p className="muted small">
           Make maps here, or add them to a campaign with “Add a map…”: both are kept here, and everyone can see them and open scenes on them. Open one to edit
-          its walls, doors, heights and lights. A new scene on a map starts from it as it stands; scenes already open keep their own copy.
+          its walls, doors, heights, lights, labels and signs. A new scene on a map starts from it as it stands; scenes already open keep their own copy.
         </p>
         {maps.mine.length ? (
           <div className="map-grid">

@@ -330,6 +330,16 @@ and a list of steps built from a few primitives:
   movement ones; the map panel also pauses revealing, covers it all again, or looks as the
   players do. Without
   fog, a dark scene is only shaded: the whole map shows.
+- **Labels and signs.** Words on the map, part of the map itself
+  (`SceneState.labels`; intents `label.add`, `label.set`, `label.remove`, the
+  GM's alone). A label is a place's name in large lettering (small, medium,
+  large); a sign is a marker with a short line and, if wanted, more to read
+  when clicked. Fog comes first: players see a label once its spot is
+  explored and a sign while it is in sight. A hidden one is the GM's note:
+  the gateway leaves it out of the scene players are sent, and players get no
+  `label.*` events at all (their page reloads the scene). Map files and
+  library maps carry them (`labels`), so a downloaded map takes them along and
+  a new scene on a library map starts with them; the map page edits them too.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it
@@ -1109,7 +1119,7 @@ Settled with the project owner (2026-12-11); colours come later.
 Edits are a draft in the page until saved. Undo and redo (buttons, Ctrl+Z,
 Ctrl+Shift+Z or Ctrl+Y) step through the draft, up to 100 steps: one per
 gesture (a whole brush drag, a wall, a room, a fill, a door, a height box, a
-light, the light level, flattening, a revert). The name and sharing are not
+light, a label or sign, the light level, flattening, a revert). The name and sharing are not
 steps and undo leaves them alone; saving keeps the history.
 
 ## Deleting a map from a campaign

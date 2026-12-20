@@ -7,6 +7,7 @@ import { doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
 import { mapImage, PICTURE_LIMITS } from '../src/assets';
 import { createGateway } from '../src/gateway';
 import { verifyStream } from '../src/store';
+import { redactScene, visibleEvents } from '../src/views';
 import { seedDemo } from '../src/seed';
 import { newPool, resetDb } from './db';
 
@@ -128,12 +129,19 @@ describe('map intake and map files', () => {
       { type: 'scene.light', level: 'dim' },
       { type: 'scene.height', from: { x: 5, y: 5 }, to: { x: 14, y: 9 }, level: 'low' },
       { type: 'object.add', kind: 'light', pos: { x: 12, y: 12 }, name: 'Torch', brightFt: 20, dimFt: 20 },
+      { type: 'label.add', kind: 'label', pos: { x: 40, y: 7 }, text: 'The Crypt Hall', size: 'l' },
+      { type: 'label.add', kind: 'sign', pos: { x: 70, y: 14 }, text: 'Loose flagstone', more: 'A pit below, DC 13', hidden: true },
     ])
       expect((await gm.intent(at, intent)).ok, intent.type).toBe(true);
     const was = (await gm.call('GET', `/api/scenes/1/${sceneId}`)).body;
 
     const alice = new Browser();
     await alice.signIn('Alice');
+    /* A player is never sent the GM's hidden sign, nor its words in the events. */
+    expect(redactScene(was.scene).labels!.map((l) => l.text)).toEqual(['The Crypt Hall']);
+    const events = (await gm.call('GET', `/api/scenes/1/${sceneId}/events?after=0`)).body;
+    expect(JSON.stringify(events)).toContain('flagstone');
+    expect(JSON.stringify(visibleEvents(events, new Set()))).not.toContain('flagstone');
     expect((await alice.call('GET', `/api/scenes/1/${sceneId}/map-file`)).status).toBe(403);
     const res = await gm.raw('GET', `/api/scenes/1/${sceneId}/map-file`);
     expect(res.headers.get('content-disposition')).toBe('attachment; filename="Hall.graywatch-map.json"');
@@ -160,6 +168,8 @@ describe('map intake and map files', () => {
       'builtin/map-crypt-hall.webp',
     ]);
     expect(now.scene.objects.map((o: any) => [o.name, o.pos, o.lit])).toEqual(was.scene.objects.map((o: any) => [o.name, o.pos, o.lit]));
+    expect(file.labels).toHaveLength(2);
+    expect(now.scene.labels).toEqual(was.scene.labels);
 
     /* A picture of the campaign's own travels in the file. */
     const pic = await sharp({ create: { width: 160, height: 100, channels: 3, background: '#a52' } })
@@ -260,6 +270,7 @@ describe('map intake and map files', () => {
       heights: rleEncode(heights),
       light: 'dim',
       lights: [{ pos: { x: 5, y: 5 }, name: 'Torch', brightFt: 20, dimFt: 20, lit: true }],
+      labels: [{ kind: 'sign', pos: { x: 3, y: 3 }, text: 'Cellar door', more: 'Mind the step' }],
     };
 
     const alice = new Browser();
@@ -289,6 +300,8 @@ describe('map intake and map files', () => {
     expect(v.scene.heights).toMatch(/^2{400}0{400}$/);
     expect(v.scene.light).toBe('dim');
     expect(v.scene.objects).toMatchObject([{ kind: 'light', name: 'Torch', pos: { x: 5, y: 5 } }]);
+    expect(v.scene.labels).toEqual([{ id: 'lb1', kind: 'sign', pos: { x: 3, y: 3 }, text: 'Cellar door', more: 'Mind the step' }]);
+    expect((await gm.call('GET', base)).body.file.labels).toEqual([{ kind: 'sign', pos: { x: 3, y: 3 }, text: 'Cellar door', more: 'Mind the step' }]);
     /* Its picture is the map's own, not a copy: members of a campaign with a scene on it see it there. */
     expect(v.scene.background).toBe(`m${cellar.accountId}.${cellar.mapId}`);
     const picUrl = `/api/campaigns/${campaignId}/map-pictures/${cellar.accountId}/${cellar.mapId}`;

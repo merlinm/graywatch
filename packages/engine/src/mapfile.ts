@@ -6,7 +6,17 @@
  */
 
 import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from './grid';
-import { MAX_OBJECTS, type GridMap, type Height, type LightLevel, type MapLight, type SceneIntent, type SceneState } from './types';
+import {
+  LABEL_LIMITS,
+  MAX_OBJECTS,
+  type GridMap,
+  type MapLabel,
+  type Height,
+  type LightLevel,
+  type MapLight,
+  type SceneIntent,
+  type SceneState,
+} from './types';
 
 export const MAP_FILE_FORMAT = 'graywatch-map';
 /** 2: heights in three levels (L low, M middle, H high, R ramp). 1: from before, when H was the ground (today's middle) and M a ramp. */
@@ -28,6 +38,8 @@ export interface MapFile {
   doors: Record<string, boolean>;
   light: LightLevel;
   lights: Omit<MapLight, 'id' | 'kind'>[];
+  /** Labels and signs on the map. Missing: none (files from before them). */
+  labels?: Omit<MapLabel, 'id'>[];
   /** The picture: `builtin/<file>`, or the image itself. Missing: none. */
   picture?: { builtin: string } | { mime: string; data: string } | null;
 }
@@ -142,7 +154,34 @@ export function mapFileOf(scene: SceneState, map: GridMap, engineVersion: string
     doors,
     light: scene.light ?? 'bright',
     lights: (scene.objects ?? []).filter((o) => o.kind === 'light').map(({ pos, name, brightFt, dimFt, lit }) => ({ pos, name, brightFt, dimFt, lit })),
+    labels: labelsOf(scene),
   };
+}
+
+/** A scene's labels and signs as a map keeps them (without their ids). */
+export function labelsOf(scene: SceneState): Omit<MapLabel, 'id'>[] {
+  return (scene.labels ?? []).map(({ id: _id, ...l }) => l);
+}
+
+/** The intents that put a map's labels and signs on a new scene; any that cannot be read are left out. */
+export function labelSteps(labels: unknown, map: { width: number; height: number }): SceneIntent[] {
+  const steps: SceneIntent[] = [];
+  if (!Array.isArray(labels)) return steps;
+  for (const l of labels.slice(0, LABEL_LIMITS.count) as Record<string, unknown>[]) {
+    if (!l || typeof l !== 'object' || (l.kind !== 'label' && l.kind !== 'sign') || typeof l.text !== 'string' || !l.text.trim()) continue;
+    const pos = l.pos as { x: number; y: number } | undefined;
+    if (!pos || !Number.isInteger(pos.x) || !Number.isInteger(pos.y) || pos.x < 0 || pos.y < 0 || pos.x >= map.width || pos.y >= map.height) continue;
+    steps.push({
+      type: 'label.add',
+      kind: l.kind,
+      pos: { x: pos.x, y: pos.y },
+      text: l.text.slice(0, LABEL_LIMITS.text),
+      ...(typeof l.more === 'string' && l.more.trim() ? { more: l.more.slice(0, LABEL_LIMITS.more) } : {}),
+      ...(l.size === 's' || l.size === 'l' ? { size: l.size } : {}),
+      ...(l.hidden === true ? { hidden: true } : {}),
+    });
+  }
+  return steps;
 }
 
 export class MapFileError extends Error {}
@@ -201,6 +240,7 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
       if (l.lit === false) steps.push({ type: 'object.set', id: `ob${n}`, lit: false });
     }
   }
+  steps.push(...labelSteps(x.labels, map));
   const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';
   return { name, map, steps };
 }
@@ -237,6 +277,7 @@ function readRows(x: Record<string, unknown>, bad: (m: string) => never, version
     for (const r of heightRects(feet, map.width, map.height, version)) steps.push({ type: 'scene.height', ...r });
   }
   if (x.light === 'dim' || x.light === 'dark') steps.push({ type: 'scene.light', level: x.light });
+  steps.push(...labelSteps(x.labels, map));
   const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';
   return { name, map: { width: map.width, height: map.height, terrain: map.terrain }, steps };
 }

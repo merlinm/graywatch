@@ -213,6 +213,38 @@ describe('the fog of war', () => {
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
+
+  it('labels and signs: the GM puts them up, changes, moves, hides and removes them; their words are checked', () => {
+    const t = new Table({ rows: ROOMS });
+    const sign = { type: 'label.add', kind: 'sign', pos: sq(2, 2), text: '  Keep   out ', more: 'By order of the warden.' } as const;
+    expect(t.refuse(sign, ana)).toBe('forbidden');
+    expect(t.refuse({ ...sign, text: '   ' })).toBe('invalid');
+    expect(t.refuse({ ...sign, text: 'x'.repeat(61) })).toBe('invalid');
+    expect(t.refuse({ ...sign, pos: { x: 999, y: 0 } })).toBe('invalid');
+    t.do(sign);
+    t.do({ type: 'label.add', kind: 'label', pos: sq(8, 2), text: 'The Vault', size: 'l', hidden: true });
+    expect(t.w.scene.labels).toEqual([
+      { id: 'lb1', kind: 'sign', pos: sq(2, 2), text: 'Keep out', more: 'By order of the warden.' },
+      { id: 'lb2', kind: 'label', pos: sq(8, 2), text: 'The Vault', size: 'l', hidden: true },
+    ]);
+    expect(t.refuse({ type: 'label.set', id: 'lb1', hidden: true }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'label.set', id: 'lb1', text: 'Keep out' })).toBe('invalid');
+    expect(t.refuse({ type: 'label.set', id: 'lb9', hidden: true })).toBe('invalid');
+    /* An empty `more` takes it away; medium is the size left unsaid. */
+    t.do({ type: 'label.set', id: 'lb1', more: '', pos: sq(3, 3) });
+    t.do({ type: 'label.set', id: 'lb2', size: 'm', hidden: false });
+    expect(t.w.scene.labels).toEqual([
+      { id: 'lb1', kind: 'sign', pos: sq(3, 3), text: 'Keep out' },
+      { id: 'lb2', kind: 'label', pos: sq(8, 2), text: 'The Vault' },
+    ]);
+    expect(t.refuse({ type: 'label.remove', id: 'lb1' }, ana)).toBe('forbidden');
+    t.do({ type: 'label.remove', id: 'lb1' });
+    t.do(sign);
+    expect(t.w.scene.labels!.map((l) => l.id)).toEqual(['lb2', 'lb3']);
+
+    const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
 });
 
 describe('the fog in blocks', () => {

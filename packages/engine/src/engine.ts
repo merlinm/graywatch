@@ -98,6 +98,9 @@ import {
   SONGS,
   LIGHTS,
   MAX_OBJECTS,
+  LABEL_LIMITS,
+  type LabelSize,
+  type MapLabel,
   INCAPACITATING,
   RuleError,
   type Ability,
@@ -553,6 +556,36 @@ function checkBonus(c: Ctx, who: Creature, kind: 'ability' | 'save' | 'skill' | 
     return { bonus: (sheet ? body(a, sheet.mods[a]) : abilityMod(who.abilities[a])) + prof, name: `${tool.name} (${a.toUpperCase()})`, ability: a };
   }
   return fail('invalid', 'kind is ability, save, skill or tool');
+}
+
+/** A label or sign as `ch` leaves it: its place on the map, its words (trimmed, not empty), size and whether players may see it. */
+function labelOf(c: Ctx, was: MapLabel, ch: { pos?: Cell; text?: string; more?: string; size?: LabelSize; hidden?: boolean }): MapLabel {
+  const out: MapLabel = { ...was };
+  if (ch.pos !== undefined) out.pos = cellIn(board(c).map, ch.pos);
+  if (ch.text !== undefined) {
+    const text = typeof ch.text === 'string' ? ch.text.replace(/\s+/g, ' ').trim() : '';
+    if (!text) fail('invalid', `a ${was.kind} needs some words`);
+    if (text.length > LABEL_LIMITS.text) fail('invalid', `at most ${LABEL_LIMITS.text} letters on the map: put the rest in what it says when clicked`);
+    out.text = text;
+  }
+  if (ch.more !== undefined) {
+    const more = typeof ch.more === 'string' ? ch.more.trim() : '';
+    if (more.length > LABEL_LIMITS.more) fail('invalid', `at most ${LABEL_LIMITS.more} letters when clicked`);
+    if (more) out.more = more;
+    else delete out.more;
+  }
+  if (ch.size !== undefined) {
+    if (ch.size !== 's' && ch.size !== 'm' && ch.size !== 'l') fail('invalid', 'a size is s, m or l');
+    if (ch.size === 'm') delete out.size;
+    else out.size = ch.size;
+  }
+  if (ch.hidden !== undefined) {
+    if (typeof ch.hidden !== 'boolean') fail('invalid', 'hidden is true or false');
+    if (ch.hidden) out.hidden = true;
+    else delete out.hidden;
+  }
+  if (!out.text) fail('invalid', `a ${was.kind} needs some words`);
+  return out;
 }
 
 function gmOnly(c: Ctx) {
@@ -6806,6 +6839,30 @@ const HANDLERS: Handlers = {
       if (rammed && !rammed.death.dead) zoneHurts(c, z, rammed);
     } else if (z.kind === 'beam') scene(c, { type: 'zone.moved', id: z.id, at: point });
     else zoneStrike(c, z, point);
+  },
+
+  'label.add'(c, i) {
+    gmOnly(c);
+    const labels = c.w.scene.labels ?? [];
+    if (labels.length >= LABEL_LIMITS.count) fail('invalid', `at most ${LABEL_LIMITS.count} labels and signs on a map: take some away first`);
+    if (i.kind !== 'label' && i.kind !== 'sign') fail('invalid', 'a label or a sign');
+    const id = `lb${(c.w.scene.labelSeq ?? 0) + 1}`;
+    const label = labelOf(c, { id, kind: i.kind, pos: i.pos, text: '' }, i);
+    scene(c, { type: 'label.added', label });
+  },
+
+  'label.set'(c, i) {
+    gmOnly(c);
+    const was = (c.w.scene.labels ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such label');
+    const label = labelOf(c, was, i);
+    if (JSON.stringify(label) === JSON.stringify(was)) fail('invalid', 'nothing to change');
+    scene(c, { type: 'label.set', id: was.id, label });
+  },
+
+  'label.remove'(c, i) {
+    gmOnly(c);
+    const was = (c.w.scene.labels ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such label');
+    scene(c, { type: 'label.removed', id: was.id });
   },
 
   'object.remove'(c, i) {
