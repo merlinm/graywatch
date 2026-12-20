@@ -2895,7 +2895,7 @@ export function ScenePage({
           </>
         )}
         <span className="spacer" />
-        <NameMenu me={me} label={`${me.displayName}${gm ? ' · GM' : ''}`} newTab onSignOut={onSignOut} admin={admin} />
+        <NameMenu me={me} gm={gm} newTab onSignOut={onSignOut} admin={admin} />
         <button className="help-link" title="What the map's controls are for" aria-label="Help on the map's controls" onClick={openHelp}>
           ?
         </button>

@@ -128,7 +128,7 @@ function LibraryLinks({ me, newTab = false, close }: { me: Me; newTab?: boolean;
   );
 }
 
-/** The Help links: the guides, the welcome, the map format, all help, About. `newTab` as for the Library. */
+/** The Help links: the guides, the welcome, the map format, all help. `newTab` as for the Library. */
 function HelpLinks({ newTab = false, close }: { newTab?: boolean; close(): void }) {
   const target = newTab ? { target: '_blank', rel: 'noopener' } : {};
   return (
@@ -147,32 +147,40 @@ function HelpLinks({ newTab = false, close }: { newTab?: boolean; close(): void 
       <a role="menuitem" href="#/help" onClick={close} {...target}>
         All help
       </a>
-      <hr />
-      <a role="menuitem" href="#/about" onClick={close} {...target}>
-        About Graywatch
-      </a>
     </>
   );
 }
 
-type Sub = 'account' | 'library' | 'help' | 'admin';
+type Sub = 'library' | 'help' | 'admin';
+
+/** An account's initials, for the menu's badge: the first letters of its first two words ("The Professor" is TP). */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (
+    words
+      .slice(0, 2)
+      .map((w) => [...w][0]!.toUpperCase())
+      .join('') || '?'
+  );
+}
 
 /**
- * Everything but where you are, in one menu under your name: your account
- * (and signing out), the Library, Help and (where this browser has unlocked
- * it) Admin, each opening to the side. `label`: what the name reads (the map
- * adds "· GM"); `newTab`: its pages open beside this one (from the map, so the
- * table stays where it is); `admin`: the Admin rows, given a way to close the menu.
+ * Who is signed in (a token of their initials), and everything but where
+ * you are in one menu behind three dots: your account, the Library, Help and (where this browser has unlocked
+ * it) Admin, these three opening to the side, then About, and signing out
+ * last, under a rule. `gm`: the map adds a GM mark; `newTab`: its pages open
+ * beside this one (from the map, so the table stays where it is); `admin`: the
+ * Admin rows, given a way to close the menu.
  */
 export function NameMenu({
   me,
-  label,
+  gm = false,
   newTab = false,
   onSignOut,
   admin,
 }: {
   me: Me;
-  label?: ReactNode;
+  gm?: boolean;
   newTab?: boolean;
   onSignOut(): void;
   admin?: ((close: () => void) => ReactNode) | null;
@@ -204,36 +212,45 @@ export function NameMenu({
     </div>
   );
   return (
-    <details ref={box} className="nav-menu main-menu" onToggle={(e) => !e.currentTarget.open && setSub(null)}>
-      <summary className="who" title="Your account, the Library, Help">
-        {label ?? me.displayName}
-      </summary>
-      <div className="nav-menu-list" role="menu" onPointerLeave={(e) => e.pointerType === 'mouse' && setSub(null)}>
-        {side(
-          'account',
-          'Account',
-          <>
-            <a role="menuitem" href="#/account" onClick={close} title="Your account: the name other players see" {...target}>
-              Your account
-            </a>
-            <button
-              type="button"
-              role="menuitem"
-              className="link"
-              onClick={() => {
-                close();
-                onSignOut();
-              }}
-            >
-              Sign out
-            </button>
-          </>,
-        )}
-        {side('library', 'Library', <LibraryLinks me={me} newTab={newTab} close={close} />)}
-        {side('help', 'Help', <HelpLinks newTab={newTab} close={close} />)}
-        {admin && side('admin', 'Admin', admin(close))}
-      </div>
-    </details>
+    <div className="who-box">
+      {/* Who is signed in: a token of their initials, only to be seen (the full name in its tip). */}
+      <span className="who-token" title={`Signed in as ${me.displayName}${gm ? ', the GM here' : ''}`} aria-label={`Signed in as ${me.displayName}`}>
+        {initials(me.displayName)}
+      </span>
+      {gm && (
+        <span className="who-gm" title="You are the GM of this map">
+          GM
+        </span>
+      )}
+      <details ref={box} className="nav-menu main-menu" onToggle={(e) => !e.currentTarget.open && setSub(null)}>
+        <summary className="who-dots" title="Menu: your account, the Library, Help" aria-label="Menu">
+          ⋯
+        </summary>
+        <div className="nav-menu-list" role="menu" onPointerLeave={(e) => e.pointerType === 'mouse' && setSub(null)}>
+          <a role="menuitem" href="#/account" onClick={close} title="Your account: the name other players see" {...target}>
+            Your account
+          </a>
+          {side('library', 'Library', <LibraryLinks me={me} newTab={newTab} close={close} />)}
+          {side('help', 'Help', <HelpLinks newTab={newTab} close={close} />)}
+          {admin && side('admin', 'Admin', admin(close))}
+          <a role="menuitem" href="#/about" onClick={close} {...target}>
+            About Graywatch
+          </a>
+          <hr />
+          <button
+            type="button"
+            role="menuitem"
+            className="link"
+            onClick={() => {
+              close();
+              onSignOut();
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </details>
+    </div>
   );
 }
 

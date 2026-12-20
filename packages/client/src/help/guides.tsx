@@ -244,8 +244,9 @@ const PLAYER_GUIDE: HelpGuide = {
       body: (
         <ul>
           <li>
-            <b>Your account</b> (your name, top right): the name the table sees; which dice tumble onto the map (none, yours, the players', everything); where
-            damage numbers rise (on the map or on the turn order); who rolls your dice, where the campaign leaves it to you; and the welcome window.
+            <b>Your account</b> (in the menu behind the three dots, top right, beside your initials): the name the table sees; which dice tumble onto the map
+            (none, yours, the players', everything); where damage numbers rise (on the map or on the turn order); who rolls your dice, where the campaign leaves
+            it to you; and the welcome window.
           </li>
           <li>
             <b>The chat button</b> at the map's foot shows the log over the map, small, medium or large at its foot or up top under the turn order (each click
@@ -898,10 +899,11 @@ const HOUSE_RULES: HelpGuide = {
           <li>
             <b>Divine Smite</b> is readied, not chosen after the hit: pick a slot level from your actions (free, at any time), and your next melee weapon hit
             spends it for the radiant dice. A miss spends nothing; pick the lit smite again to stand it down. <b>Lay on Hands</b> (a house rule) is a touch a
-            paladin level each long rest, healing up to the paladin level plus twice the Wisdom modifier; its gem shows the touches left. <b>Divine Sense</b>{' '}
-            tells you, in the log, how many celestials, fiends and undead are within 60 ft, not where. <b>Turn Undead</b> and <b>Turn the Unholy</b> leave a
-            creature that fails its save frightened and without reactions for a minute, until it is hurt; where to run is the GM's call. The paladin's auras
-            (Protection, Courage, Devotion) work by themselves while the paladin is conscious; Aura of Protection does not add to death saves.
+            paladin level each long rest, healing up to the character level plus the Wisdom and Charisma modifiers; its gem shows the touches left.{' '}
+            <b>Divine Sense</b> tells you, in the log, how many celestials, fiends and undead are within 60 ft, not where. <b>Turn Undead</b> and{' '}
+            <b>Turn the Unholy</b> leave a creature that fails its save frightened and without reactions for a minute, until it is hurt; where to run is the
+            GM's call. The paladin's auras (Protection, Courage, Devotion) work by themselves while the paladin is conscious; Aura of Protection does not add to
+            death saves.
           </li>
           <li>
             <b>The Crossroads Domain</b> (cleric). <i>Wrong Turn</i> is in the Quick action menu: every enemy within 30 ft makes the Wisdom save. For{' '}
@@ -1203,9 +1205,9 @@ const HOUSE_RULES: HelpGuide = {
       title: 'Lay on Hands, counted in touches',
       body: (
         <p>
-          A paladin lays on hands once per paladin level between long rests. Each touch (an action) heals up to the paladin level plus twice the Wisdom
-          modifier, or cures one poison or disease: a 2nd-level paladin with Wisdom 16 heals up to 8, twice a day. In standard fifth edition it is a pool of
-          five hit points a paladin level, spent a hit point at a time, and a cure costs 5 from it.
+          A paladin lays on hands once per paladin level between long rests. Each touch (an action) heals up to the character level plus the Wisdom and Charisma
+          modifiers, or cures one poison or disease: a 2nd-level paladin with Wisdom 12 and Charisma 16 heals up to 6, twice a day. In standard fifth edition it
+          is a pool of five hit points a paladin level, spent a hit point at a time, and a cure costs 5 from it.
         </p>
       ),
     },

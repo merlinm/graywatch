@@ -159,6 +159,8 @@ function Sheet({
   const [rulesFor, setRulesFor] = useState<GearAlert[] | null>(null);
   /* The inventory row whose gear is open: one weapon, armor or shield to make one of a kind. */
   const [adjustFor, setAdjustFor] = useState<string | null>(null);
+  /* The add menu's Custom: a new one-of-a-kind item, made in the adjust dialog. */
+  const [customOpen, setCustomOpen] = useState(false);
   /* The inventory row whose brands are spelled out (the info button). */
   const [infoFor, setInfoFor] = useState<string | null>(null);
   const [infoAt, setInfoAt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -313,6 +315,10 @@ function Sheet({
         <ItemSearchModal
           name={sheet.name}
           onClose={() => setAddOpen(false)}
+          onCustom={() => {
+            setAddOpen(false);
+            setCustomOpen(true);
+          }}
           onAdd={async (item, qty) => {
             try {
               const r = await session.submit(me.accountId, { characterId }, { type: 'character.inventory', op: 'add', item, qty });
@@ -324,16 +330,36 @@ function Sheet({
           }}
         />
       )}
+      {customOpen && live && (
+        <ItemAdjustModal
+          name=""
+          plain=""
+          kind="weapon"
+          mod={undefined}
+          create
+          onClose={() => setCustomOpen(false)}
+          onSave={async (mod, base) => {
+            try {
+              const r = await session.submit(me.accountId, { characterId }, { type: 'character.inventory', op: 'custom', item: base!, mod: mod ?? {} });
+              settle(r);
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
+        />
+      )}
       {(() => {
         const i = adjustFor ? sheet.items.find((x) => x.id === adjustFor) : undefined;
-        if (!i || !live || (i.kind !== 'weapon' && i.kind !== 'armor' && i.kind !== 'shield')) return null;
+        const custom = i?.base === 'custom';
+        if (!i || !live || (i.kind !== 'weapon' && i.kind !== 'armor' && i.kind !== 'shield' && !custom)) return null;
         const base = i.base ?? i.id;
         const plain = SRD_CONTENT.weapons.find((x) => x.id === base)?.name ?? SRD_CONTENT.armor.find((x) => x.id === base)?.name ?? i.name;
         return (
           <ItemAdjustModal
             name={i.name}
             plain={plain}
-            kind={i.kind}
+            kind={i.kind === 'gear' ? 'gear' : i.kind}
             mod={i.mod}
             onClose={() => setAdjustFor(null)}
             onSave={async (mod) => {
@@ -700,6 +726,7 @@ function Sheet({
                     </b>
                     <span className="cs-hit">{fmt(a.toHit)}</span>
                     {/* A plain strike (the unarmed one) says all it is on its row: no pop-out. */}
+                    {a.id === 'unarmed' && <span className="share-spell cs-gap" aria-hidden="true" />}
                     {a.id !== 'unarmed' && (
                       <AboutFeature
                         name={a.name}
@@ -885,7 +912,11 @@ function Sheet({
                   const wearable = kind !== 'gear' || !!i.slot;
                   const unskilled = !!w && !sheet.weaponProf.includes(w.category) && !sheet.weaponProf.includes(w.id);
                   /* What the row is too short to say: its brands, its magic, a pack's contents (the info button). */
-                  const info = [...(i.mod?.brands ?? []).map((b) => brandWords(b)), ...(g?.magic ? [g.magic.summary] : [])];
+                  const info = [
+                    ...(i.mod?.brands ?? []).map((b) => brandWords(b)),
+                    ...(g?.magic ? [g.magic.summary] : []),
+                    ...(i.mod?.notes ? [`Notes: ${i.mod.notes}`] : []),
+                  ];
                   return (
                     <li key={i.id}>
                       <div className="cs-row">
@@ -942,15 +973,17 @@ function Sheet({
                               onClick={() => void act({ type: 'character.inventory', op: 'equip', item: i.id, on: !on })}
                             />
                           )}
-                          {live && kind !== 'gear' && (
+                          {live && (kind !== 'gear' || i.base === 'custom') && (
                             <button
                               type="button"
                               className={`cs-adjust${i.mod ? ' on' : ''}`}
                               aria-label={`Adjust ${i.name}`}
                               title={
-                                i.mod
-                                  ? `Adjust ${i.name}: its bonus, brands and name`
-                                  : `Adjust ${i.qty > 1 ? `one ${i.name}` : i.name}: a bonus${kind === 'weapon' ? ' to hit and damage' : ' to AC'}, brands and a name of its own`
+                                kind === 'gear'
+                                  ? `${i.name}: its name and notes`
+                                  : i.mod
+                                    ? `Adjust ${i.name}: its bonus, brands, name and notes`
+                                    : `Adjust ${i.qty > 1 ? `one ${i.name}` : i.name}: a bonus${kind === 'weapon' ? ' to hit and damage' : ' to AC'}, brands and a name of its own`
                               }
                               onClick={() => setAdjustFor(i.id)}
                             >

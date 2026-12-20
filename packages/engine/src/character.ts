@@ -643,6 +643,8 @@ export interface ItemDef extends Named {
   magic?: MagicInfo;
   /** Where it is worn, for a wondrous item or ring: two rings, one of each other. */
   slot?: WornSlot;
+  /** One made one of a kind (a character's own custom item, `custom#n`): its name and notes. */
+  mod?: ItemMod;
 }
 export type WornSlot = 'head' | 'neck' | 'shoulders' | 'hands' | 'waist' | 'feet' | 'ring';
 /** How many of a slot can be worn at once. */
@@ -667,7 +669,14 @@ export const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary']
 export const baseItem = (id: string) => id.split('#')[0]!;
 
 /** Whether an adjustment changes nothing: the item is plain again. */
-export const plainMod = (m: ItemMod | null | undefined) => !m || (!m.name && !m.hit && !m.dmg && !m.ac && !m.brands?.length);
+export const plainMod = (m: ItemMod | null | undefined) => !m || (!m.name && !m.notes && !m.hit && !m.dmg && !m.ac && !m.brands?.length);
+
+/**
+ * A custom item: a thing of the table's own making, with no powers of its
+ * own; each one carried (`custom#n`) has its name and notes. Not in the
+ * content's lists: it is only ever made one of a kind.
+ */
+export const CUSTOM_ITEM: ItemDef = { id: 'custom', name: 'Custom item', category: 'custom' };
 
 const signed = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
@@ -721,12 +730,17 @@ export function attackNotes(a: Attack, items?: readonly { id: string; mod?: Item
 
 /** What an item is, for its brands: a weapon, body armor, or a shield. */
 export type GearKind = 'weapon' | 'armor' | 'shield';
+/** What an adjustment is checked as: gear (a custom item) takes a name and notes only. */
+export type ModKind = GearKind | 'gear';
 
 /** The brands each kind of item may carry. */
 export const BRANDS_FOR: Record<GearKind, readonly Brand['id'][]> = { weapon: WEAPON_BRANDS, armor: ARMOR_BRANDS, shield: SHIELD_BRANDS };
 
-/** An adjustment checked and tidied (for a weapon, armor or a shield; any, unsaid): a bonus of -5 to +5, at most four brands, a name of up to 60 letters; or what is wrong with it. */
-export function cleanMod(v: unknown, kind?: GearKind): ItemMod | string {
+/**
+ * An adjustment checked and tidied (for a weapon, armor, a shield or gear; any, unsaid): a bonus of -5 to +5,
+ * at most four brands, a name of up to 60 letters, notes of up to 500; or what is wrong with it.
+ */
+export function cleanMod(v: unknown, kind?: ModKind): ItemMod | string {
   if (v === null || v === undefined) return {};
   if (typeof v !== 'object' || Array.isArray(v)) return 'an adjustment is an object';
   const x = v as Record<string, unknown>;
@@ -734,6 +748,15 @@ export function cleanMod(v: unknown, kind?: GearKind): ItemMod | string {
   if (x.name !== undefined && x.name !== null && x.name !== '') {
     if (typeof x.name !== 'string' || x.name.trim().length > 60) return 'a name is up to 60 letters';
     if (x.name.trim()) out.name = x.name.trim();
+  }
+  if (x.notes !== undefined && x.notes !== null && x.notes !== '') {
+    if (typeof x.notes !== 'string' || x.notes.trim().length > 500) return 'notes are up to 500 letters';
+    if (x.notes.trim()) out.notes = x.notes.trim();
+  }
+  if (kind === 'gear') {
+    if (x.hit || x.dmg || x.ac) return 'a custom item has no bonuses';
+    if (Array.isArray(x.brands) && x.brands.length) return 'a custom item has no brands';
+    return out;
   }
   const bonus = (k: 'hit' | 'dmg' | 'ac') => {
     const n = x[k];
@@ -789,12 +812,13 @@ export function moddedName(plain: string, m: ItemMod): string {
   return `${plain}${bonus}${brand}`;
 }
 
-/** The content with a character's one-of-a-kind weapons and armor in it, each made from its plain item. */
+/** The content with a character's one-of-a-kind weapons, armor and custom items in it, each made from its plain item. */
 export function withGear(content: Content, inventory: { id: string; mod?: ItemMod }[] | undefined): Content {
   const own = (inventory ?? []).filter((x) => x.id.includes('#') && x.mod);
   if (!own.length) return content;
   const weapons = [...content.weapons];
   const armor = [...content.armor];
+  const items = [...content.items];
   for (const x of own) {
     const base = baseItem(x.id);
     const w = content.weapons.find((y) => y.id === base);
@@ -811,9 +835,9 @@ export function withGear(content: Content, inventory: { id: string; mod?: ItemMo
         mod: x.mod,
         ...(mithral ? { strength: 0, stealthDisadvantage: false } : {}),
       });
-    }
+    } else if (base === CUSTOM_ITEM.id) items.push({ ...CUSTOM_ITEM, id: x.id, name: x.mod!.name ?? CUSTOM_ITEM.name, mod: x.mod });
   }
-  return { ...content, weapons, armor };
+  return { ...content, weapons, armor, items };
 }
 
 /** An item's rarity for sorting and filtering: 'none' for anything not magic. */
@@ -2564,7 +2588,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         uses: f.uses?.max ?? 2,
       };
     }
-    if (f.id === 'lay-on-hands') traits.layOnHands = { uses: levelFor(f.id), heal: Math.max(1, levelFor(f.id) + 2 * mods.wis) };
+    if (f.id === 'lay-on-hands') traits.layOnHands = { uses: levelFor(f.id), heal: Math.max(1, level + mods.wis + mods.cha) };
     if (f.id === 'divine-sense') traits.divineSense = { uses: Math.max(1, 1 + mods.cha) };
     if (f.id === 'aura-of-protection' || f.id === 'aura-of-courage' || f.id === 'aura-of-devotion') {
       const a = (traits.auras ??= { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 });
@@ -2870,7 +2894,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
     const slot = kind === 'gear' ? content.items.find((x) => x.id === id)?.slot : undefined;
     const equipped =
       kind === 'weapon' ? weaponReadied(id) : kind === 'shield' ? shieldCarried && id === shieldDef?.id : kind === 'armor' ? worn?.id === id : wornGear.has(id);
-    const mod = (content.weapons.find((x) => x.id === id) ?? armor)?.mod;
+    const mod = (content.weapons.find((x) => x.id === id) ?? armor ?? content.items.find((x) => x.id === id))?.mod;
     return { id, name: itemName(id), qty, kind, equipped, ...(slot ? { slot } : {}), ...(mod ? { base: baseItem(id), mod } : {}) };
   });
 

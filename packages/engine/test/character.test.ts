@@ -960,6 +960,36 @@ describe('character stream', () => {
     expect(cleanMod({ brands: [{ id: 'resistance', type: 'fire' }] }, 'shield')).toMatch(/not a brand for a shield/);
   });
 
+  it('makes custom items: a weapon or armor of its own straight in, or a named thing with notes and no powers', () => {
+    const c = new Sheet();
+    c.do({ type: 'character.create', name: 'Brannoc' });
+    c.do({ type: 'character.saveDraft', build: dwarfFighter() });
+    c.do({ type: 'character.finalize' });
+    const sheet = () => c.s.sheet!;
+    const custom = (item: string, mod: unknown) => c.do({ type: 'character.inventory', op: 'custom', item, mod } as never);
+    /* A weapon made one of a kind as it is added: its own name, a bonus, notes. */
+    custom('srd51:weapon:rapier', { name: 'Needle', hit: 1, dmg: 1, notes: 'Taken from the duke.' });
+    const needle = sheet().items.find((x) => x.id === 'srd51:weapon:rapier#1')!;
+    expect(needle).toMatchObject({ name: 'Needle', kind: 'weapon', base: 'srd51:weapon:rapier', mod: { notes: 'Taken from the duke.' } });
+    /* A custom item: a name and notes, carried as gear; no bonuses or brands, and never nameless. */
+    custom('custom', { name: 'Locket of Ilse', notes: 'Warm to the touch.' });
+    expect(sheet().items.find((x) => x.id === 'custom#1')).toMatchObject({ name: 'Locket of Ilse', kind: 'gear', mod: { notes: 'Warm to the touch.' } });
+    expect(custom('custom', { notes: 'no name' })).toMatch(/needs a name/);
+    expect(custom('custom', { name: 'Charm', hit: 1 })).toMatch(/no bonuses/);
+    expect(custom('srd51:gear:rope-hempen-50-feet', { name: 'Rope' })).toMatch(/made from a weapon/);
+    /* Adjusted again: notes change, the name stays; it is taken away like anything else. */
+    c.do({ type: 'character.inventory', op: 'adjust', item: 'custom#1', mod: { name: 'Locket of Ilse', notes: 'Cold now.' } });
+    expect(sheet().items.find((x) => x.id === 'custom#1')!.mod).toEqual({ name: 'Locket of Ilse', notes: 'Cold now.' });
+    expect(c.do({ type: 'character.inventory', op: 'adjust', item: 'custom#1', mod: null })).toMatch(/needs a name/);
+    /* Notes alone make a plain item one of a kind. */
+    c.do({ type: 'character.inventory', op: 'adjust', item: 'srd51:weapon:battleaxe', mod: { notes: 'Notched.' } });
+    expect(sheet().items.find((x) => x.id === 'srd51:weapon:battleaxe#1')!.mod).toEqual({ notes: 'Notched.' });
+    expect(cleanMod({ notes: 'x'.repeat(501) })).toMatch(/up to 500/);
+    c.do({ type: 'character.inventory', op: 'remove', item: 'custom#1' });
+    expect(sheet().items.some((x) => x.id === 'custom#1')).toBe(false);
+    expect(replayCharacter('ch-1', c.log)).toEqual(c.s);
+  });
+
   it('keeps a thrown set apart: darts go there, a dagger readied to throw, and slots for wondrous items', () => {
     const c = new Sheet();
     c.do({ type: 'character.create', name: 'Brannoc' });

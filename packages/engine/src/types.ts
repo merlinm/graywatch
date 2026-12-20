@@ -227,6 +227,8 @@ export const SHIELD_BRANDS = ['arrow-catching'] as const;
 /** An item made one of a kind: its own name, a bonus to hit and damage (weapons) or to AC (armor, shields), and brands (weapons). */
 export interface ItemMod {
   name?: string;
+  /** What the table notes about it, in its own words: up to 500 letters. */
+  notes?: string;
   hit?: number;
   dmg?: number;
   ac?: number;
@@ -430,7 +432,7 @@ export interface CreatureTraits {
   divineSmite?: boolean;
   /**
    * Lay on Hands (house rule): `uses` touches a long rest (Vitals.usesSpent['lay-on-hands']),
-   * each healing up to `heal` (paladin level + twice the Wisdom modifier) or curing a poison.
+   * each healing up to `heal` (character level + the Wisdom and Charisma modifiers) or curing a poison.
    */
   layOnHands?: { uses: number; heal: number };
   /** Preserve Life (Life Domain): Channel Divinity, `pool` hit points shared among creatures within 30 ft, none above half its maximum. */

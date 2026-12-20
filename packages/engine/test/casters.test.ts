@@ -182,7 +182,10 @@ describe('half casters that prepare', () => {
     expect(five.casting!.always).toEqual(sp('protection-from-evil-and-good', 'sanctuary', 'lesser-restoration', 'zone-of-truth'));
     expect(five.features.find((f) => f.id === 'lay-on-hands')?.uses).toEqual({ max: 5, per: 'long' });
     /* House rule: a touch a paladin level, healing the level and twice the Wisdom modifier. */
-    expect(five.traits?.layOnHands).toEqual({ uses: 5, heal: Math.max(1, 5 + 2 * Math.floor((five.abilities.wis - 10) / 2)) });
+    expect(five.traits?.layOnHands).toEqual({
+      uses: 5,
+      heal: Math.max(1, 5 + Math.floor((five.abilities.wis - 10) / 2) + Math.floor((five.abilities.cha - 10) / 2)),
+    });
     expect(five.features.find((f) => f.id === 'divine-sense')?.uses).toEqual({ max: 4, per: 'long' });
     expect(five.attacksPerAction).toBe(2);
   });

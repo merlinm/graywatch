@@ -83,9 +83,12 @@ export function searchItems(q: string, kind: string, source: string, rarity: str
 export function ItemSearchModal({
   name,
   onAdd,
+  onCustom,
   onClose,
 }: {
   name: string;
+  /** Custom: a weapon, armor or shield of its own, or a custom item, made in the adjust dialog. */
+  onCustom?(): void;
   /** Resolves to an error message, or null when added. */
   onAdd(item: string, qty: number): Promise<string | null>;
   onClose(): void;
@@ -184,6 +187,16 @@ export function ItemSearchModal({
         {added.length > 0 && <p className="hp-hint">Added: {added.join(', ')}.</p>}
         {error && <p className="error">{error}</p>}
         <div className="hp-buttons">
+          {onCustom && (
+            <button
+              type="button"
+              className="item-custom"
+              title="A weapon, armor or shield of its own, or a custom item with a name and notes"
+              onClick={onCustom}
+            >
+              Custom…
+            </button>
+          )}
           <label className="item-qty">
             How many{' '}
             <input type="number" min={1} max={999} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(999, Math.floor(Number(e.target.value) || 1))))} />

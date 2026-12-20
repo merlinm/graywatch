@@ -2,6 +2,7 @@ import {
   baseItem,
   checkAbilities,
   cleanMod,
+  CUSTOM_ITEM,
   DEFAULT_RULES,
   plainMod,
   withGear,
@@ -167,6 +168,11 @@ export type CharacterIntent =
    * damage or to AC, and brands. One taken from a stack stands alone (`base#n`); one made plain again goes back to it.
    */
   | { type: 'character.inventory'; op: 'adjust'; item: string; mod: ItemMod | null }
+  /**
+   * A new one-of-a-kind item, straight into the inventory: made from a plain weapon, armor or shield (its
+   * numbers, with the adjustment's), or a custom item (`custom`: a name, notes, and no powers).
+   */
+  | { type: 'character.inventory'; op: 'custom'; item: string; mod: ItemMod }
   /** Whether the Attack action brings the off hand's strike along, with a weapon in each hand. */
   | { type: 'character.inventory'; op: 'dual'; on: boolean }
   /** Choose the spells prepared today (clerics, wizards), after finalizing. */
@@ -1260,6 +1266,29 @@ function inventoryChange(
     return { ...built, equipped: { ...built.equipped, hand: i.hand } };
   }
   const itemId = typeof i.item === 'string' ? i.item : '';
+  /* A new one of a kind, made from a plain weapon, armor or shield, or a custom item. */
+  if (i.op === 'custom') {
+    const w = content.weapons.find((x) => x.id === itemId);
+    const a = content.armor.find((x) => x.id === itemId);
+    if (itemId.includes('#') || (!w && !a && itemId !== CUSTOM_ITEM.id))
+      fail('invalid', 'a custom item is made from a weapon, armor, a shield, or nothing (custom)');
+    const mod = cleanMod(i.mod, w ? 'weapon' : a ? (a.category === 'shield' ? 'shield' : 'armor') : 'gear');
+    if (typeof mod === 'string') fail('invalid', mod);
+    if (!w && !a && !(mod as ItemMod).name) fail('invalid', 'a custom item needs a name');
+    const inventory: NonNullable<CharacterBuild['inventory']> = (built.inventory ?? sheet.items.map((x) => ({ id: x.id, qty: x.qty }))).map((x) => ({ ...x }));
+    if (inventory.length >= 200) fail('invalid', 'too many kinds of item');
+    let n = 1;
+    while (inventory.some((x) => x.id === `${itemId}#${n}`)) n++;
+    inventory.push({ id: `${itemId}#${n}`, qty: 1, ...(plainMod(mod as ItemMod) ? {} : { mod: mod as ItemMod }) });
+    /* Plain (a weapon with nothing changed): just one more of it. */
+    if (plainMod(mod as ItemMod)) {
+      inventory.pop();
+      const at = inventory.find((x) => x.id === itemId);
+      if (at) at.qty = Math.min(9999, at.qty + 1);
+      else inventory.push({ id: itemId, qty: 1 });
+    }
+    return { ...built, inventory };
+  }
   /* A character's own one-of-a-kind items are content too, while it carries them. */
   content = withGear(content, built.inventory);
   const weapon = content.weapons.find((w) => w.id === itemId);
@@ -1286,9 +1315,12 @@ function inventoryChange(
   switch (i.op) {
     case 'adjust': {
       if (!held) fail('invalid', `${sheet.name} has no ${name}`);
-      if (!weapon && !armor) fail('invalid', 'only weapons, armor and shields are adjusted');
-      const mod = cleanMod(i.mod, weapon ? 'weapon' : armor?.category === 'shield' ? 'shield' : 'armor');
+      const custom = baseItem(itemId) === CUSTOM_ITEM.id;
+      if (!weapon && !armor && !custom) fail('invalid', 'only weapons, armor, shields and custom items are adjusted');
+      const mod = cleanMod(i.mod, weapon ? 'weapon' : armor ? (armor.category === 'shield' ? 'shield' : 'armor') : 'gear');
       if (typeof mod === 'string') fail('invalid', mod);
+      /* A custom item keeps its name: made plain, it would be nothing. */
+      if (custom && !(mod as ItemMod).name) fail('invalid', 'a custom item needs a name; remove it to be rid of it');
       const at = inventory.find((x) => x.id === itemId)!;
       const base = baseItem(itemId);
       if (itemId.includes('#')) {

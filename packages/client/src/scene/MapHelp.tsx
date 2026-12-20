@@ -311,9 +311,9 @@ const PLAYER_CONTROLS: Part[] = [
   },
   {
     key: 'p-name',
-    sel: '.topbar .nav-menu',
-    title: 'Your name',
-    what: "Account (your name at the table, your settings, signing out); the Library of the game's rules; Help, with the guides, the welcome window and a demo battle.",
+    sel: '.topbar .who-box',
+    title: 'You, and the menu',
+    what: "your initials (and GM, at your own table); the three dots open the menu: your account (your name at the table, your settings), the Library of the game's rules, Help with the guides, the welcome window and a demo battle, About, and Sign out.",
     why: 'look a spell or an item up without leaving the map: it opens in a new tab.',
   },
 ];
@@ -876,11 +876,15 @@ export function MapHelp({
   /* When the top bar's cards would not all fit: 1 smaller cards, 2 also over the left panel, 3 also more columns. */
   const [squeeze, setSqueeze] = useState(0);
   const compact = squeeze > 0;
+  /* A side's cards: in more columns, one at a time, while they would not all fit in one (up to three). */
+  const [sideCols, setSideCols] = useState(1);
+  const cardsRef = useRef<HTMLDivElement | null>(null);
 
   /* Measure the screen as it is, and again whenever the window changes size. */
   useLayoutEffect(() => {
     const again = () => {
       setSqueeze(0);
+      setSideCols(1);
       setM(measure(set));
     };
     again();
@@ -892,6 +896,7 @@ export function MapHelp({
     onPanel(areaList.find((a) => a.key === k)?.panel ?? null);
     onArea?.(k);
     setSqueeze(0);
+    setSideCols(1);
     setArea(k);
   };
   const back = () => (area ? pick(null) : onClose());
@@ -949,8 +954,9 @@ export function MapHelp({
       const left = areaBox.x + areaBox.w + 56;
       return { left, top: 64, width: Math.max(300, Math.min(612, size.w - left - 80)), height: size.h - 64 - 130, kind: 'column' };
     }
-    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: 300, height: size.h - 64 - 120, kind: 'column' };
-    if (open.key === 'right') return { left: areaBox.x - 56 - 300, top: 64, width: 300, height: size.h - 128, kind: 'column' };
+    const sideW = sideCols * 300 + (sideCols - 1) * 12;
+    if (open.key === 'left') return { left: areaBox.x + areaBox.w + 56, top: 64, width: sideW, height: size.h - 64 - 120, kind: 'column' };
+    if (open.key === 'right') return { left: areaBox.x - 56 - sideW, top: 64, width: sideW, height: size.h - 128, kind: 'column' };
     if (open.key === 'bottom') {
       const width = Math.min(size.w - 40, 960);
       return { left: (size.w - width) / 2, top: 128, width, height: Math.min(areaBox.y - 40, size.h - 144) - 128, kind: 'row' };
@@ -969,14 +975,21 @@ export function MapHelp({
    * (a card 200 px at the least), filled one by one, each as wide as the
    * width allows.
    */
+  const sides = !!open && (open.key === 'left' || open.key === 'right');
   const footGrid =
-    (foot && cardsAt?.kind === 'row') || (quick && cardsAt)
-      ? (() => {
-          const columns = Math.max(1, Math.min(parts.length, Math.floor((cardsAt.width + 12) / 212)));
-          return { rows: Math.ceil(parts.length / columns), cardW: Math.min(280, Math.floor((cardsAt.width - 12 * (columns - 1)) / columns)) };
-        })()
-      : null;
+    sides && cardsAt && sideCols > 1
+      ? { rows: Math.ceil(parts.length / sideCols), cardW: 300 }
+      : (foot && cardsAt?.kind === 'row') || (quick && cardsAt)
+        ? (() => {
+            const columns = Math.max(1, Math.min(parts.length, Math.floor((cardsAt.width + 12) / 212)));
+            return { rows: Math.ceil(parts.length / columns), cardW: Math.min(280, Math.floor((cardsAt.width - 12 * (columns - 1)) / columns)) };
+          })()
+        : null;
   const cols = cardsAt?.kind === 'grid' ? Math.max(1, Math.min(squeeze > 2 ? 6 : 4, Math.floor((cardsAt.width + 10) / (squeeze > 2 ? 190 : 240)))) : 1;
+
+  /* Other cards (the rules engine switched): back to one column, to grow again as they need. */
+  const partKeys = parts.map((p) => p.key).join();
+  useEffect(() => setSideCols(1), [partKeys]);
 
   /* Lines from each part's card to the part, once the cards are laid out; and the top's cards squeezed until they fit. */
   useLayoutEffect(() => {
@@ -1008,7 +1021,14 @@ export function MapHelp({
     setLines(out);
     const g = gridRef.current;
     if (g && open?.key === 'top' && squeeze < 3 && g.scrollHeight > g.clientHeight + 1) setSqueeze(squeeze + 1);
-  }, [m, area, squeeze, pickH]); /* eslint-disable-line react-hooks/exhaustive-deps */
+    /* A side's cards that run past the foot: another column, while the screen has room for it. */
+    const cb = cardsRef.current;
+    if (cb && sides && sideCols < 3 && cb.scrollHeight > cb.clientHeight + 1) {
+      const wider = (sideCols + 1) * 300 + sideCols * 12;
+      const room = open!.key === 'left' ? size.w - (areaBox!.x + areaBox!.w + 56) - 14 : areaBox!.x - 56 - 14;
+      if (wider <= room) setSideCols(sideCols + 1);
+    }
+  }, [m, area, squeeze, pickH, sideCols, parts.length]); /* eslint-disable-line react-hooks/exhaustive-deps */
 
   const shown = open ? [...controls, ...parts].flatMap((c) => (boxes[c.key] ? [boxes[c.key]!] : [])) : areas.flatMap((a) => rings[a.key]);
   const partCards = parts.map((c, i) => (
@@ -1172,7 +1192,8 @@ export function MapHelp({
       </div>
       {open && cardsAt && (
         <div
-          className={`map-help-cards ${cardsAt.kind} ${compact || (footGrid && footGrid.cardW < 240) ? 'compact' : ''}`}
+          ref={cardsRef}
+          className={`map-help-cards ${cardsAt.kind} ${sides ? 'side' : ''} ${compact || (footGrid && footGrid.cardW < 240) ? 'compact' : ''}`}
           onClick={(e) => e.stopPropagation()}
           style={{ left: cardsAt.left, top: cardsAt.top, width: cardsAt.width, height: cardsAt.height }}
         >

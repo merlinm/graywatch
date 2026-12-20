@@ -6371,11 +6371,6 @@ a {
 .crumbs [aria-current] {
   color: #f6e3b4;
 }
-.topnav .who {
-  margin-left: auto;
-  font-style: italic;
-  color: var(--on-leather);
-}
 .topnav .signout,
 .topbar button.link {
   color: var(--gilt);
@@ -9472,6 +9467,11 @@ button.primary.ignite:not(:disabled) {
 .cs-row .share-spell {
   align-self: center;
 }
+/* An empty slot where a row has no pop-out, so every to-hit lines up. */
+.share-spell.cs-gap {
+  cursor: default;
+  visibility: hidden;
+}
 .log li.chat.spell {
   background: rgba(255, 250, 235, 0.8);
   border: 1px solid rgba(138, 106, 42, 0.35);
@@ -9665,9 +9665,6 @@ button.primary.ignite:not(:disabled) {
 .topnav .nav-menu + .nav-menu {
   margin-left: 18px;
 }
-.topnav .nav-menu + .who {
-  margin-left: 0;
-}
 .nav-menu {
   position: relative;
 }
@@ -9718,15 +9715,57 @@ button.primary.ignite:not(:disabled) {
   color: var(--ink);
   text-decoration: none;
 }
-/* The one menu under your name: the Library, Help and Admin open to its left, one at a time. */
-.topnav .main-menu {
+/* Who is signed in, then the one menu behind three dots: the Library, Help and Admin open to its left, one at a time. */
+.topnav .who-box {
   margin-left: auto;
 }
-.topnav .main-menu summary.who,
-.topbar .main-menu summary.who {
-  font-variant: normal;
-  font-style: italic;
-  letter-spacing: normal;
+.who-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The account's initials: a round token, only to be seen. */
+.who-token {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #c79a5a;
+  background: linear-gradient(180deg, #6d4524, #3a220f);
+  color: #f1d29a;
+  font:
+    600 12px/1 Georgia,
+    serif;
+  letter-spacing: 0.04em;
+  cursor: default;
+  user-select: none;
+}
+.who-gm {
+  font:
+    600 11px/1 Georgia,
+    serif;
+  letter-spacing: 0.08em;
+  color: #f1d29a;
+  border: 1px solid #c79a5a;
+  border-radius: 3px;
+  padding: 2px 4px;
+  cursor: default;
+  user-select: none;
+}
+.nav-menu summary.who-dots {
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 8px 6px;
+  letter-spacing: 0;
+}
+.nav-menu summary.who-dots::after {
+  content: none;
+}
+/* Signed in as a player by the admin: the token red. */
+html.acting .who-token {
+  border-color: #e8473a;
+  color: #e8473a;
 }
 .nav-sub {
   position: relative;
@@ -10561,13 +10600,6 @@ button.danger:disabled,
 /* The account page, and the nudge to choose a name. */
 .account-page .card {
   max-width: 36rem;
-}
-a.who {
-  color: inherit;
-  text-decoration: none;
-}
-a.who:hover {
-  text-decoration: underline;
 }
 .choose-name {
   margin: 0 0 0.75rem;
@@ -14683,6 +14715,9 @@ a.hm-name:hover {
 }
 .cs-adjust.on {
   color: var(--crimson);
+  /* Only the gear goes red: not the lit button's red fill. */
+  background: none;
+  border: none;
 }
 .cs-adjust:hover {
   box-shadow: 0 0 0 2px rgba(201, 162, 74, 0.7);
@@ -14812,6 +14847,30 @@ a.hm-name:hover {
 }
 .adj-row select {
   flex: 1;
+}
+/* Notes: a few lines of the table's own words, under the name. */
+.adj-notes {
+  align-items: flex-start;
+}
+.adj-notes textarea {
+  flex: 1;
+  padding: 4px 8px;
+  font: inherit;
+  font-variant: normal;
+  letter-spacing: normal;
+  resize: vertical;
+}
+/* A new one's type, and what it is made from. */
+.adj-type {
+  flex-wrap: wrap;
+  gap: 14px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+.adj-type label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* The list of what can go in a slot: what the slot is for, then the items, each with its alarm. */
@@ -15991,6 +16050,12 @@ a.hm-name:hover {
   flex-direction: column;
   gap: 12px;
 }
+/* A side's, when one column would run past the foot: column by column from the top. */
+.map-help-cards.side .map-help-list.flow {
+  justify-content: start;
+  align-items: start;
+  gap: 12px;
+}
 /* The foot's: column by column, left to right as their buttons are, so the lines down to them do not cross. */
 .map-help-cards.row .map-help-list {
   margin-top: auto;
@@ -17118,10 +17183,6 @@ table.admin-players td:nth-child(3) {
 button.link.danger {
   color: var(--crimson);
 }
-/* Signed in as a player by the admin: the name in the top bar, red. */
-html.acting .who {
-  color: #e8473a;
-}
 
 /* ---------- the GM HUD (C): god effects, game effects and the campaign guide on the left, info cards on the right ---------- */
 /* The GM HUD's button: the map's top right corner, the chat button's size, the map seen through it. */
@@ -18200,12 +18261,6 @@ html.acting .who {
   .topbar {
     gap: 9px;
     padding: 0 10px;
-  }
-}
-/* Then the account's name. */
-@media (max-width: 1100px) {
-  .topbar > .who {
-    display: none;
   }
 }
 /* In a fight: a red badge, the round in it. */

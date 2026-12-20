@@ -701,7 +701,7 @@
             {
               "id": "lay-on-hands",
               "name": "Lay on Hands",
-              "summary": "House rule: as an action, touch a creature to restore hit points equal to your paladin level plus twice your Wisdom modifier, or to cure one disease or neutralize one poison. One use per paladin level, back after a long rest. Not on undead or constructs.",
+              "summary": "House rule: as an action, touch a creature to restore hit points equal to your character level plus your Wisdom and Charisma modifiers, or to cure one disease or neutralize one poison. One use per paladin level, back after a long rest. Not on undead or constructs.",
               "automated": true,
               "uses": { "max": 0, "per": "long", "perLevel": 1 }
             }
