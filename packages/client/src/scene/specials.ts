@@ -28,6 +28,7 @@ import {
   type Song,
   type Technique,
   type SpellZone,
+  usesStealth,
 } from '@graywatch/engine';
 import type { Action } from './actions';
 
@@ -238,6 +239,29 @@ function smiteActs(c: Creature): Special[] {
   return out;
 }
 
+/*
+ * Stealth (house rule): the table's call, not the engine's. On, the next attack has advantage and earns
+ * Sneak Attack (and whatever else waits on stealth); that attack turns it off, hit or miss. Free, any time;
+ * shown only to a creature with something that stealth earns.
+ */
+function stealthActs(c: Creature): Special[] {
+  if (!usesStealth(c)) return [];
+  const on = c.effects.some((fx) => fx.mods.stealth);
+  return [
+    {
+      key: 'stealth',
+      name: 'Stealth',
+      cost: 'free',
+      title: on
+        ? 'In stealth: the next attack has advantage and earns Sneak Attack, then stealth ends. Click to drop it'
+        : 'When the table agrees you are unseen: the next attack has advantage and earns Sneak Attack. That attack ends it',
+      why: null,
+      intent: { type: 'stealth.set', creatureId: c.id, on: !on },
+      lit: on,
+    },
+  ];
+}
+
 export function specialActs(c: Creature, o: SpecialContext): Special[] {
   const { inCombat, isTurn, engineOff } = o;
   const t = c.turn;
@@ -248,6 +272,7 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
   if (c.conditions.includes('prone'))
     out.push({ key: 'stand', name: 'Stand up', cost: 'free', title: 'Stand up: half your movement', why: null, intent: { type: 'stand', creatureId: c.id } });
   /* With the rules engine off, Divine Smite still readies: the damage roll spends the slot and rolls its dice. */
+  out.push(...stealthActs(c));
   if (engineOff) return [...out, ...smiteActs(c), ...zoneActs(c, o)];
 
   /* A Defending weapon in hand: once a turn, some of its bonus moved to AC until the next turn. */

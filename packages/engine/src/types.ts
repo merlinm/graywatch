@@ -1084,6 +1084,10 @@ export interface EffectMods {
   divineSmite?: number;
   /** Stunning Strike, readied: the next melee weapon hit spends 1 ki and the target saves (Con) or is stunned. */
   stunningStrike?: boolean;
+  /** Stealth on (house rule): the next attack roll has advantage and earns what stealth earns (Sneak Attack), then it is spent. */
+  stealth?: boolean;
+  /** Engine off: the attack roll was made from stealth; its damage roll adds what stealth earns (Sneak Attack). */
+  stealthStruck?: boolean;
   /** Bring It Down (Wyrmstalker): readied for the next weapon hit, which spends the use. */
   bringDown?: boolean;
   /** Mistwalk (Fogwalker): the next weapon attack this turn has advantage and deals 1d6 more. */
@@ -2221,6 +2225,8 @@ export type SceneIntent =
   | { type: 'horde.break'; creatureId: string; targetId: string; attackId: string }
   | { type: 'hunt.volley'; creatureId: string; targetId: string; attackId?: string }
   | { type: 'bring.ready'; creatureId: string; on: boolean }
+  /** Stealth (house rule): on, the next thing conditioned on stealth takes it as so, and spends it; the table agrees when it may be on. */
+  | { type: 'stealth.set'; creatureId: string; on: boolean }
   | { type: 'mistwalk'; creatureId: string; point: Cell }
   /** Call the Swarm (Circle of the Hive): a Wild Shape use, a swarm at each point. */
   | { type: 'swarm.call'; creatureId: string; points: Cell[] }
@@ -2357,7 +2363,13 @@ export type SceneIntent =
   | { type: 'pin.pull'; creatureId: string }
   /** Dice only, at no one (with the engine off): an attack's d20 to hit, or its damage (doubled dice when `crit`). */
   | { type: 'attack.roll'; creatureId: string; attackId: string; mode?: RollMode }
-  | { type: 'damage.roll'; creatureId: string; attackId: string; crit?: boolean }
+  | {
+      type: 'damage.roll';
+      creatureId: string;
+      attackId: string;
+      crit?: boolean;
+      /** From stealth: false leaves its dice (Sneak Attack) out. */ sneak?: boolean;
+    }
   /** Give up this turn's movement to steady ranged shots (Bracing Shot). */
   | { type: 'brace'; creatureId: string }
   /** The action and a spell slot (the lowest left, or `level`): which of the creature types the ranger senses nearby (Primeval Awareness). */

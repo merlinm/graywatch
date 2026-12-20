@@ -24,6 +24,7 @@ import {
   type RollMode,
   type SpellEntry,
   attackNotes,
+  stealthEarns,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
 import type { Action } from './actions';
@@ -122,6 +123,12 @@ export function StartMenu({
   const box = useRef<HTMLDivElement>(null);
   /* The engine off: the next roll to hit's edge, as on the sheet; back to normal once rolled. */
   const [hitMode, setHitMode] = useState<RollMode>('normal');
+  /* Stealth on: advantage chosen for the next roll to hit (the player may change it); struck from it, the damage roll adds Sneak Attack. */
+  const hidden = c.effects.some((fx) => fx.mods.stealth);
+  const struck = c.effects.some((fx) => fx.mods.stealthStruck);
+  useEffect(() => {
+    if (hidden && engineOff) setHitMode('advantage');
+  }, [hidden, engineOff]);
 
   const t = c.turn;
   const offTurn = inCombat && !isTurn;
@@ -170,6 +177,11 @@ export function StartMenu({
     const notes = attackNotes(a, character?.sheet?.items);
     return notes.length ? { book: { notes, share: () => void submit({ type: 'attack.share', creatureId: c.id, attackId: a.id }) } } : {};
   };
+  const sneaks = (a: Attack) =>
+    (a.conditional ?? [])
+      .filter(stealthEarns)
+      .map((x) => x.name)
+      .join(', ');
   const attackTile = (a: Attack): Tile =>
     engineOff
       ? {
@@ -191,7 +203,20 @@ export function StartMenu({
             },
             ...(a.damage.length
               ? [
-                  { label: 'Roll damage', icon: ATK_ICONS.damage, go: () => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id }) },
+                  {
+                    label: struck && sneaks(a) ? `Roll damage, with ${sneaks(a)} (from stealth)` : 'Roll damage',
+                    icon: ATK_ICONS.damage,
+                    go: () => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id }),
+                  },
+                  ...(struck && sneaks(a)
+                    ? [
+                        {
+                          label: `Roll damage, leaving out ${sneaks(a)}`,
+                          icon: ATK_ICONS.damage,
+                          go: () => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, sneak: false }),
+                        },
+                      ]
+                    : []),
                   {
                     label: 'Roll critical damage: every damage die twice',
                     icon: ATK_ICONS.crit,

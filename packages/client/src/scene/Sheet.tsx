@@ -37,6 +37,7 @@ import {
   type CharacterSheet,
   type WeaponEffectDef,
   attackNotes,
+  stealthEarns,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -326,6 +327,17 @@ export function Sheet({
   useEffect(() => {
     if (!attacking && !engineOff) setHitMode('normal');
   }, [attacking, engineOff]);
+  /* Stealth on, engine off: advantage chosen for the next roll to hit; struck from it, the damage roll adds Sneak Attack unless left out. */
+  const hidden = c.effects.some((fx) => fx.mods.stealth);
+  const struck = c.effects.some((fx) => fx.mods.stealthStruck);
+  useEffect(() => {
+    if (hidden && engineOff) setHitMode('advantage');
+  }, [hidden, engineOff]);
+  const sneaks = (a: Attack) =>
+    (a.conditional ?? [])
+      .filter(stealthEarns)
+      .map((x) => x.name)
+      .join(', ');
   const rollHit = (a: Attack) => {
     void submit({ type: 'attack.roll', creatureId: c.id, attackId: a.id, mode: hitMode });
     setHitMode('normal');
@@ -902,11 +914,21 @@ export function Sheet({
                             <button
                               disabled={!canAct || !a.damage.length}
                               aria-label="Roll damage"
-                              title="Roll damage"
+                              title={struck && sneaks(a) ? `Roll damage, with ${sneaks(a)} (from stealth)` : 'Roll damage'}
                               onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id })}
                             >
                               <AtkIcon d={ATK_ICONS.damage} />
                             </button>
+                            {struck && !!sneaks(a) && (
+                              <button
+                                disabled={!canAct}
+                                aria-label={`Roll damage without ${sneaks(a)}`}
+                                title={`Roll damage, leaving out ${sneaks(a)} (struck from stealth, but the table rules it out)`}
+                                onClick={() => void submit({ type: 'damage.roll', creatureId: c.id, attackId: a.id, sneak: false })}
+                              >
+                                <AtkIcon d={ATK_ICONS.damage} />
+                              </button>
+                            )}
                             <button
                               disabled={!canAct || !a.damage.length}
                               aria-label="Roll critical damage"

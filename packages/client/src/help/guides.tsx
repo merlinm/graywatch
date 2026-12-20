@@ -475,6 +475,14 @@ const GM_GUIDE: HelpGuide = {
               anyone's hit points until you or the player adjust them.
             </li>
             <li>
+              <b>Stealth</b> still switches on and off (see{' '}
+              <See guide="house-rules" section="stealth">
+                Stealth
+              </See>
+              ). While it is on, the next roll to hit is set to advantage (change it if you rule otherwise); that roll ends stealth, and the damage roll that
+              follows adds Sneak Attack on a line of its own. A second damage button leaves it out, if the table decides it doesn't apply.
+            </li>
+            <li>
               <b>Spells</b> spend their slot and are drawn on the map where they were aimed, so everyone sees what was cast; nothing is rolled, and you rule on
               saves and harm.
             </li>
@@ -1119,6 +1127,42 @@ const HOUSE_RULES: HelpGuide = {
       ),
     },
     {
+      id: 'stealth',
+      title: 'Stealth',
+      body: (
+        <>
+          <p>
+            <b>The idea.</b> Whether someone is hidden depends on light, cover, noise, who is looking and where, and what they did last turn. A computer can
+            only guess at that, and in many video games hiding is the rule that breaks the game. So Graywatch does not judge hiding at all. The GM and the
+            player agree that a creature is unseen, and the engine carries out what follows. The table makes the ruling; the engine does the dice.
+          </p>
+          <p>
+            <b>How it works.</b> A creature with something that depends on stealth (Sneak Attack, so far) has a <b>Stealth</b> switch in its start menu and on
+            its sheet. Press it when the table agrees: it is free, at any time, on anyone's turn, and the GM can press it too. While it is on, the creature
+            shows a <i>Stealth</i> effect, and the next thing that depends on stealth assumes it holds:
+          </p>
+          <ul>
+            <li>
+              The next attack roll, a weapon's or a spell's, has advantage, and it earns Sneak Attack even if a disadvantage cancels that advantage. Sorting out
+              those cases (does the fire light you up, are you too close) is the GM's ruling, not the engine's.
+            </li>
+            <li>
+              That first attack ends stealth, hit or miss. Nothing else does: moving, casting or being seen are for the table to call, and the switch can be
+              turned off by hand. If the table agrees you are still hidden, turn it on again.
+            </li>
+            <li>
+              Stealth does nothing else: it costs no action, rolls no Stealth check, and gives no defence. Roll the check yourself if the GM asks for one
+              (Graywatch's rogue features that care about stealth will read the same switch).
+            </li>
+          </ul>
+          <p>
+            Monsters get the switch only when they have something it would settle. In standard fifth edition, hiding takes an action and a Stealth check, and an
+            attack from hiding has advantage and reveals you; Graywatch keeps the outcome and leaves the judging to the people.
+          </p>
+        </>
+      ),
+    },
+    {
       id: 'weapons',
       title: 'Weapons and hands',
       body: (
@@ -1330,6 +1374,14 @@ const PLAY_STYLES: HelpGuide = {
               <b>The table decides how much help it wants.</b> Rolling a real die is part of the fun for many players, and the rules are part of the fun for
               many GMs. Nobody should have to give that up to play here. So help comes in steps, not all or nothing, and each step can be chosen per campaign,
               per player and per scene.
+            </li>
+            <li>
+              <b>Where judgement and rules meet, people rule and the engine carries it out.</b> Some rules hang on a judgement the map can't make, such as
+              whether a rogue is hidden. There Graywatch asks for the decision, not the facts: a switch the table agrees to press (see{' '}
+              <See guide="house-rules" section="stealth">
+                Stealth
+              </See>
+              ), after which the engine rolls the right dice and keeps the bookkeeping, engine on or off.
             </li>
             <li>
               <b>Nothing is locked in.</b> Moving along the line never changes your maps, characters or campaigns, so a group can start by hand and lean on the

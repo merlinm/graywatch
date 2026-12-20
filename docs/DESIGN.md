@@ -26,6 +26,15 @@ complete game state.
    actions within the current turn. Rulings are audited, never hidden.
 6. **Rules content is data.** Monsters, weapons and later spells and class
    features come from SRD 5.1 as data records with their source and licence.
+7. **People rule on judgement; the engine carries it out.** Where a rule hangs
+   on something the map can't judge (whether a creature is hidden), the engine
+   asks for the decision, not the facts: a switch the table agrees to press,
+   after which it rolls the right dice, engine on or off. Stealth is the first
+   (`stealth.set`: the next attack has advantage and earns Sneak Attack, even
+   if a disadvantage cancels it; that attack ends it, hit or miss). With the
+   engine off, `attack.roll` spends it and leaves a "struck from stealth" mark
+   until the turn ends, so the following `damage.roll` adds the dice unless
+   sent `sneak: false`. Features that depend on stealth read the same flag.
 
 ## The model
 

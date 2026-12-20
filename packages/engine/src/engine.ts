@@ -351,6 +351,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'swarm.call',
   'sun.flare',
   'smite.ready',
+  'stealth.set',
   'stun.ready',
   'stillness',
   'wholeness',
@@ -1549,8 +1550,16 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
   }
 }
 
+/** Conditional damage that stealth earns (Sneak Attack): what needs advantage or an ally. */
+export const stealthEarns = (x: ConditionalDamage): boolean => x.when === 'advantage-or-ally';
+
+/** Whether stealth means anything for this creature: an attack with something stealth earns. */
+export function usesStealth(c: Pick<Creature, 'attacks'>): boolean {
+  return c.attacks.some((a) => (a.conditional ?? []).some(stealthEarns));
+}
+
 /** Whether a hit earns a feature's conditional damage: once a turn, and its condition. */
-function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creature, mode: RollMode, used: string[], natural: number): boolean {
+function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creature, mode: RollMode, used: string[], natural: number, stealth = false): boolean {
   if (x.oncePerTurn && used.includes(x.id)) return false;
   if (x.vs && !x.vs.includes(target.creatureType)) return false;
   if (x.not?.includes(target.creatureType)) return false;
@@ -1558,6 +1567,8 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
   if (x.when === 'wounded') return target.hp < target.maxHp;
   if (x.when === 'bloodied') return target.hp < target.maxHp / 2;
   if (x.when === 'advantage-or-ally') {
+    /* From stealth (the table's call): earned, whatever else cancels the advantage. */
+    if (stealth) return true;
     if (hindered(mode)) return false;
     if (favoured(mode)) return true;
     /* Another creature hostile to the target, able to act, within 5 ft of it. */
@@ -1635,6 +1646,11 @@ function prepareAttack(
   /* Escape the Horde: an opportunity attack on a Hunter who chose it rolls with disadvantage. */
   if (!ruled && reaction && t.traits?.hunt?.escapeHorde && c.w.scene.pending?.moverId === t.id) {
     ctx.disadvantage = [...ctx.disadvantage, 'Escape the Horde'];
+    ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
+  }
+  /* Stealth on: the attack comes from hiding, with advantage. */
+  if (!ruled && attacker.effects.some((fx) => fx.mods.stealth)) {
+    ctx.advantage = [...ctx.advantage, 'from stealth'];
     ctx.mode = resolveMode(ctx.advantage.length, ctx.disadvantage.length);
   }
   /* Mistwalk: the Fogwalker's first weapon attack out of the mist has advantage. */
@@ -1893,7 +1909,10 @@ function attackToHit(
   if (attacker.raging !== undefined && isHostile(attacker, t)) feedRage(c, attacker.id);
   /* Extra damage that only sometimes applies (Sneak Attack): which of it this hit earns. */
   const used = c.w.scene.combat?.turns[attackerId]?.usedOnce ?? [];
-  const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used, roll.natural));
+  /* Stealth: spent by this attack roll, hit or miss; a hit earns what stealth earns. */
+  const hiding = attacker.effects.find((fx) => fx.mods.stealth);
+  if (hiding) loseEffect(c, attackerId, hiding.id, 'attacked from stealth', true);
+  const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used, roll.natural, !!hiding));
   scene(c, {
     type: 'attack.rolled',
     attackerId,
@@ -8526,6 +8545,34 @@ const HANDLERS: Handlers = {
     for (const x of targets) if (canShoot(c, a.id, x.id, attack.id)) resolveAttack(c, a.id, x.id, attack.id, false, undefined, 'volley');
   },
 
+  /* Stealth (house rule): on or off, at any time, by its controller or the GM; on only for a creature with something that stealth earns. */
+  'stealth.set'(c, i) {
+    noPending(c);
+    const who = view(c, i.creatureId);
+    control(c, who);
+    const old = who.effects.find((fx) => fx.mods.stealth);
+    if (!i.on) {
+      const on = old ?? fail('invalid', `${who.name} is not in stealth`);
+      loseEffect(c, who.id, on.id, 'stealth off');
+      return;
+    }
+    if (old) fail('invalid', `${who.name} is already in stealth`);
+    if (!usesStealth(who)) fail('invalid', `${who.name} has nothing that stealth earns`);
+    gainEffect(c, who.id, {
+      id: `${c.w.scene.id}/${c.w.scene.version + 1}-stealth`,
+      spellId: 'stealth',
+      name: 'Stealth',
+      caster: refOf(c, who.id),
+      concentration: false,
+      conditions: [],
+      mods: { stealth: true },
+      repeatSave: null,
+      endsOnDamage: false,
+      endsAt: null,
+      tickOn: null,
+    });
+  },
+
   /* Bring It Down (Wyrmstalker): readied (or stood down) for the next weapon hit; once a short rest. */
   'bring.ready'(c, i) {
     const who = view(c, i.creatureId);
@@ -9391,6 +9438,28 @@ const HANDLERS: Handlers = {
     const d20 = d20Expr(mode);
     const toHit = attack.toHit + (who.weaponBonus ?? 0);
     handRoll(c, who, `${d20}${toHit < 0 ? '-' : '+'}${Math.abs(toHit)}`, `${attack.name}: to hit${mode === 'normal' ? '' : ` (${modeName(mode)})`}`);
+    /* Stealth: spent by this roll; its damage roll adds what stealth earns. A miss rolls no damage, and the mark goes at the end of the turn. */
+    const hiding = who.effects.find((fx) => fx.mods.stealth);
+    for (const fx of who.effects) if (fx.mods.stealthStruck) loseEffect(c, who.id, fx.id, 'a new attack', true);
+    if (hiding) {
+      loseEffect(c, who.id, hiding.id, 'attacked from stealth', true);
+      const fight = !!c.w.scene.combat && who.inCombat;
+      gainEffect(c, who.id, {
+        id: `${c.w.scene.id}/${c.w.scene.version + 1}-struck`,
+        spellId: 'stealth',
+        name: 'Struck from stealth',
+        caster: refOf(c, who.id),
+        concentration: false,
+        conditions: [],
+        mods: { stealthStruck: true },
+        repeatSave: null,
+        endsOnDamage: false,
+        endsAt: fight ? null : c.w.scene.clock + 6,
+        tickOn: null,
+        untilTurnEnd: fight ? turnMark(c) : null,
+        ...(fight ? { untilTurnEndOf: who.id } : {}),
+      });
+    }
     /* It spends the attack, as advice: nothing is refused for it. */
     if (!engineOn(c) && c.w.scene.combat?.turns[who.id]) scene(c, { type: 'attack.made', creatureId: who.id, attackId: attack.id });
   },
@@ -9417,6 +9486,14 @@ const HANDLERS: Handlers = {
       ),
     );
     const base = parts[0]!.type;
+    /* Struck from stealth: what stealth earns (Sneak Attack) comes with it, unless the player leaves it out. */
+    const struck = who.effects.find((fx) => fx.mods.stealthStruck);
+    if (struck) {
+      loseEffect(c, who.id, struck.id, 'its damage was rolled', true);
+      if (i.sneak !== false)
+        for (const x of (attack.conditional ?? []).filter(stealthEarns))
+          handRoll(c, who, x.dice, `${attack.name}: ${x.name} (from stealth), ${x.type ?? base} damage${crit}`, i.crit ? { doubleDice: true } : {});
+    }
     for (const x of attack.conditional ?? []) {
       if (x.wound || x.oncePerTurn || x.when || !/[1-9]/.test(x.dice)) continue;
       if (x.natural20 ? !i.crit : !x.vs?.length && !x.not?.length) continue;
