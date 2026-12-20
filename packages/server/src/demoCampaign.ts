@@ -76,23 +76,22 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
   const me = await actorFor(pool, accountId);
   const bot = await actorFor(pool, botId);
 
-  /* The old demo goes: its campaign (by whoever made it), then its characters. */
-  const old = (
-    await pool.query<{ campaign_id: number; maker: number | null; character_ids: number[] }>(
-      `SELECT d.campaign_id, c.account_id AS maker, d.character_ids
-       FROM gw.demo d
-       LEFT JOIN gw.campaign c ON c.campaign_id = d.campaign_id
-       WHERE d.account_id = $1`,
-      [accountId],
-    )
-  ).rows[0];
-  if (old) {
-    if (old.maker) await deleteCampaign(pool, Number(old.maker) === accountId ? me() : bot(), Number(old.campaign_id));
-    await pool.query('SELECT gw.demo_forget($1)', [old.character_ids]);
+  /*
+   * Every demo the account started goes, finished or not: each campaign
+   * (by whoever made it), which takes the characters made for it; or, the
+   * campaign gone already, just the characters.
+   */
+  const old = (await pool.query<{ campaign_id: number; maker: number | null }>('SELECT * FROM gw.demo_made_of($1)', [accountId])).rows;
+  for (const o of old) {
+    const gone = o.maker && (await deleteCampaign(pool, Number(o.maker) === accountId ? me() : bot(), Number(o.campaign_id)));
+    if (!gone) await pool.query('SELECT gw.demo_drop($1)', [o.campaign_id]);
   }
 
   const gm = side === 'gm' ? me : bot;
   const campaignId = await createCampaign(pool, gm().accountId, DEMO_TITLE);
+  /* Written down at once, so a demo that fails part way is still cleared by the next. */
+  const made = (characterId: number | null) => pool.query('SELECT gw.demo_made_add($1, $2, $3)', [accountId, campaignId, characterId]);
+  await made(null);
   await pool.query('SELECT gw.campaign_open_set($1, true, NULL)', [campaignId]);
   await joinCampaign(pool, campaignId, side === 'gm' ? botId : accountId, 'player');
   /* The server rolls everything: nobody waits on a roll the bot would never press. */
@@ -112,6 +111,7 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
     const owner = side === 'player' && i === pick ? me : bot;
     const { characterId } = await createCharacter(pool, { ...owner(), name: c.build.details.name ?? '' });
     characterIds.push(characterId);
+    await made(characterId);
     const act = async (by: () => Actor, intent: CharacterIntent) => ok(await submitCharacterIntent(pool, { ...by(), characterId, intent }), intent.type);
     await act(owner, { type: 'character.saveDraft', build: c.build });
     await act(owner, { type: 'character.finalize' });

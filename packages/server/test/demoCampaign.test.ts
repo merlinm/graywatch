@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGateway } from '../src/gateway';
 import { seedDemo } from '../src/seed';
-import { loadScene } from '../src/store';
+import { deleteCampaign, loadScene, openSession } from '../src/store';
 import { newPool, resetDb } from './db';
 
 const pool = newPool();
@@ -96,5 +96,29 @@ describe('the demo battle', () => {
     const accounts = (await (await fetch(`http://${base}/api/dev/accounts`)).json()) as { displayName: string }[];
     expect(accounts.map((a) => a.displayName)).not.toContain('Graywatch (demo)');
     expect((await bob('POST', '/demo', { side: 'player', pick: 9 })).status).toBe(400);
+  });
+
+  it('leaves nothing behind: a demo deleted from the campaign page, or one that never finished starting', async () => {
+    const alice = await signIn('Alice');
+    const party = async () =>
+      Number((await pool.query('SELECT count(*)::int AS n FROM gw.character ch JOIN gw.account a USING (account_id) WHERE a.bot')).rows[0].n);
+    const before = await party();
+    const gm = (await alice('POST', '/demo', { side: 'gm' })).body;
+    expect(await party()).toBe(before + 5);
+    const aliceId = Number((await pool.query('SELECT account_id FROM gw.campaign WHERE campaign_id = $1', [gm.campaignId])).rows[0].account_id);
+
+    /* Alice deletes it herself: its party goes there and then. */
+    const sessionId = await openSession(pool, aliceId);
+    expect(await deleteCampaign(pool, { accountId: aliceId, sessionId, intentNo: 1 }, gm.campaignId)).toBe(true);
+    expect(await party()).toBe(before);
+    expect((await pool.query('SELECT count(*)::int AS n FROM gw.demo_made WHERE campaign_id = $1', [gm.campaignId])).rows[0].n).toBe(0);
+
+    /* One that stopped half way (written down, never finished) goes with the next. */
+    const half = (await alice('POST', '/demo', { side: 'player', pick: 0 })).body;
+    await pool.query('DELETE FROM gw.demo WHERE campaign_id = $1', [half.campaignId]);
+    await alice('POST', '/demo', { side: 'gm' });
+    expect((await pool.query('SELECT count(*)::int AS n FROM gw.campaign WHERE campaign_id = $1', [half.campaignId])).rows[0].n).toBe(0);
+    expect(await party()).toBe(before + 5);
+    expect((await alice('GET', '/me')).body.characters.map((c: { name: string }) => c.name)).not.toContain('Garrick Thornfield');
   });
 });
