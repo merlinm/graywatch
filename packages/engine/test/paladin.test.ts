@@ -308,31 +308,27 @@ describe("the paladin's own (SRD)", () => {
     replays(t);
   });
 
-  it('Lay on Hands: heals what a touched creature is missing from the pool, cures poison for 5', () => {
+  it('Lay on Hands (house rule): a use heals up to its amount, or cures poison; one use a paladin level', () => {
     const t = new Table({ rows: HALL });
-    t.hero('pal', 2, 1, paladin({ layOnHands: { pool: 15 } }));
+    t.hero('pal', 2, 1, paladin({ layOnHands: { uses: 2, heal: 8 } }));
     t.hero('ana', 3, 1, { hp: 8 });
     t.hero('bo', 9, 1, { hp: 8 });
     t.start([20, 15, 10]);
     expect(t.refuse({ type: 'lay.hands', creatureId: 'pal', targetId: 'bo' }, pal)).toBe('out_of_range');
     const r = t.do({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana' }, [], pal);
-    expect(ev(r, 'hands.laid')).toMatchObject({ amount: 12, cured: false });
-    expect(t.c('ana').hp).toBe(20);
-    expect(t.c('pal').usesSpent?.['lay-on-hands']).toBe(12);
+    expect(ev(r, 'hands.laid')).toMatchObject({ amount: 8, cured: false });
+    expect(t.c('ana').hp).toBe(16);
+    expect(t.c('pal').usesSpent?.['lay-on-hands']).toBe(1);
     expect(t.c('pal').turn.actionUsed).toBe(true);
     for (const id of ['pal', 'ana', 'bo']) t.do({ type: 'turn.end', creatureId: id }, [], player(id));
     t.do({ type: 'gm.set', targetId: 'ana', set: { conditions: ['poisoned'] } });
-    /* 3 left: not enough for a cure. */
-    expect(t.refuse({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana', cure: true }, pal)).toBe('invalid');
+    /* The second and last use: a cure. */
+    expect(ev(t.do({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana', cure: true }, [], pal), 'hands.laid')).toMatchObject({ cured: true });
+    expect(t.c('ana').conditions).not.toContain('poisoned');
+    expect(t.c('pal').usesSpent?.['lay-on-hands']).toBe(2);
+    for (const id of ['pal', 'ana', 'bo']) t.do({ type: 'turn.end', creatureId: id }, [], player(id));
+    expect(t.refuse({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana' }, pal)).toBe('invalid');
     replays(t);
-
-    const u = new Table({ rows: HALL });
-    u.hero('pal', 2, 1, paladin({ layOnHands: { pool: 15 } }));
-    u.hero('ana', 3, 1, { conditions: ['poisoned'] });
-    u.start([20, 15]);
-    expect(ev(u.do({ type: 'lay.hands', creatureId: 'pal', targetId: 'ana', cure: true }, [], pal), 'hands.laid')).toMatchObject({ amount: 5, cured: true });
-    expect(u.c('ana').conditions).not.toContain('poisoned');
-    expect(u.c('pal').usesSpent?.['lay-on-hands']).toBe(5);
   });
 
   it('Divine Sense: counts the undead, fiends and celestials within 60 ft', () => {
@@ -510,7 +506,7 @@ describe('the Shackled Knight', () => {
     const t = new Table({ rows: HALL });
     t.hero('pal', 2, 1, oath({ shackles: { rangeFt: 10 } }));
     t.hero('ana', 4, 1, {});
-    t.hero('bo', 4, 2, { hp: 10, sheet: { traits: { layOnHands: { pool: 10 } } } }, { side: 'foe' });
+    t.hero('bo', 4, 2, { hp: 10, sheet: { traits: { layOnHands: { uses: 2, heal: 6 } } } }, { side: 'foe' });
     t.hero('cy', 10, 1, { hp: 10 }, { side: 'foe' });
     expect(t.c('pal').resist).toContain('necrotic');
     expect(t.c('ana').resist).toContain('necrotic');

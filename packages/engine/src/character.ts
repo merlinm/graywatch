@@ -64,7 +64,7 @@ export interface FeatureGrant {
   /**
    * Uses between rests. The sheet works out the number: `max`, plus the
    * modifier of `plusMod` (Bardic Inspiration: Charisma, at least 1 in all),
-   * plus `perLevel` for each character level (Lay on Hands: 5).
+   * plus `perLevel` for each class level (Lay on Hands: 1).
    */
   uses?: {
     max: number;
@@ -2564,7 +2564,7 @@ export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): De
         uses: f.uses?.max ?? 2,
       };
     }
-    if (f.id === 'lay-on-hands') traits.layOnHands = { pool: 5 * levelFor(f.id) };
+    if (f.id === 'lay-on-hands') traits.layOnHands = { uses: levelFor(f.id), heal: Math.max(1, levelFor(f.id) + 2 * mods.wis) };
     if (f.id === 'divine-sense') traits.divineSense = { uses: Math.max(1, 1 + mods.cha) };
     if (f.id === 'aura-of-protection' || f.id === 'aura-of-courage' || f.id === 'aura-of-devotion') {
       const a = (traits.auras ??= { rangeFt: levelFor(f.id) >= 18 ? 30 : 10 });

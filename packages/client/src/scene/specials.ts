@@ -485,21 +485,21 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
   out.push(...smiteActs(c));
   const hands = c.traits?.layOnHands;
   if (hands) {
-    const pool = hands.pool - (c.usesSpent?.['lay-on-hands'] ?? 0);
+    const left = hands.uses - (c.usesSpent?.['lay-on-hands'] ?? 0);
     out.push({
       key: 'lay-hands',
       name: 'Lay on Hands',
       cost: 'action',
-      title: `Touch a creature (or yourself) to heal what it is missing, from your pool (${pool} of ${hands.pool} left); not undead or constructs`,
-      why: action ?? (pool < 1 ? 'the pool is empty until a long rest' : null),
+      title: `Touch a creature (or yourself) to heal up to ${hands.heal} hit points (${left} of ${hands.uses} uses left); not undead or constructs`,
+      why: action ?? (left < 1 ? 'none left until a long rest' : null),
       pick: { kind: 'target', intent: 'lay.hands', name: 'Lay on Hands', send: { type: 'lay.hands', creatureId: c.id } },
     });
     out.push({
       key: 'lay-hands-cure',
       name: 'Lay on Hands: cure poison',
       cost: 'action',
-      title: `Touch a poisoned creature to end its poison, for 5 from your pool (${pool} left)`,
-      why: action ?? (pool < 5 ? 'it takes 5 from the pool' : null),
+      title: `Touch a poisoned creature to end its poison, for one use (${left} left)`,
+      why: action ?? (left < 1 ? 'none left until a long rest' : null),
       pick: { kind: 'target', intent: 'lay.hands', name: 'Lay on Hands: cure', send: { type: 'lay.hands', creatureId: c.id, cure: true } },
     });
   }

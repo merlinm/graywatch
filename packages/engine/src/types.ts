@@ -428,8 +428,11 @@ export interface CreatureTraits {
   intimidating?: { dc: number };
   /** Divine Smite: it can ready a slot for its next melee weapon hit. */
   divineSmite?: boolean;
-  /** Lay on Hands: a pool of `pool` hit points a long rest (Vitals.usesSpent['lay-on-hands']). */
-  layOnHands?: { pool: number };
+  /**
+   * Lay on Hands (house rule): `uses` touches a long rest (Vitals.usesSpent['lay-on-hands']),
+   * each healing up to `heal` (paladin level + twice the Wisdom modifier) or curing a poison.
+   */
+  layOnHands?: { uses: number; heal: number };
   /** Preserve Life (Life Domain): Channel Divinity, `pool` hit points shared among creatures within 30 ft, none above half its maximum. */
   preserveLife?: { pool: number };
   /** Blessed Healer (Life Domain): its healing spell of 1st level or higher on another heals it 2 + the spell's level. */

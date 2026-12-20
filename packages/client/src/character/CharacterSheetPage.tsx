@@ -31,7 +31,7 @@ import { ApiError, api, session, type CharacterView, type Me, type SubmitResult 
 import { Portrait } from './Portrait';
 import { classSubText, nameOf } from '../home/Home';
 import { HpModal } from './HpModal';
-import { ConcBadge, ReactionBadge, ShareFeature, ShareSpell, spellMeta } from '../spellText';
+import { AboutFeature, ConcBadge, FeatureTextModal, ReactionBadge, ShareSpell, spellMeta, type FeatureText } from '../spellText';
 import { SpellTextButton, SpellTextModal } from '../spellFullText';
 import { ArmorAlarm, ArmorBadge, ArmorRulesModal, type GearAlert } from './ArmorAlarm';
 import { EquipSlots, GLYPH, Glyph } from './EquipSlots';
@@ -205,12 +205,6 @@ function Sheet({
     }
   };
   const spend = (resource: ResourceKey, used: number) => act({ type: 'character.resource', resource, used });
-  /* The picture: on the sheet, its edit page and its token on every map. */
-  const setPicture = async (intent: CharacterIntent): Promise<string | null> => {
-    const r = await session.submit(me.accountId, { characterId }, intent);
-    settle(r);
-    return r.ok ? null : r.message;
-  };
   /* A feature's uses, ticked on its row in Attacks & Features. */
   const UsesOf = ({ f }: { f: CharacterSheet['features'][number] }) =>
     f.uses ? (
@@ -238,6 +232,8 @@ function Sheet({
   const spells = useMemo(() => (sheet.spellcasting?.spells ?? []).map((id) => spellEntry(id)).filter((s): s is SpellEntry => !!s), [sheet]);
   /* The spell whose whole text is open in its pop-out. */
   const [textOf, setTextOf] = useState<SpellEntry | null>(null);
+  /* A feature's or an attack's whole description, from its speech bubble. */
+  const [aboutOf, setAboutOf] = useState<FeatureText | null>(null);
   const byLevel = useMemo(() => {
     const m = new Map<number, SpellEntry[]>();
     for (const s of [...spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))) m.set(s.level, [...(m.get(s.level) ?? []), s]);
@@ -443,14 +439,14 @@ function Sheet({
             {note && <span className="cs-note">{note}</span>}
           </nav>
           <div className="cs-identity">
-            <Portrait
-              characterId={characterId}
-              art={view.state.portrait}
-              fx={view.state.build.details.portraitFx}
-              name={sheet.name}
-              size={52}
-              submit={owns ? setPicture : undefined}
-            />
+            {/* The owner's picture opens Name & story on the edit page (where the picture changes too). */}
+            {owns ? (
+              <a className="cs-portrait-link" href={`#/character/${characterId}/story`} title="Name and story" aria-label={`${sheet.name}: name and story`}>
+                <Portrait characterId={characterId} art={view.state.portrait} fx={view.state.build.details.portraitFx} name={sheet.name} size={52} />
+              </a>
+            ) : (
+              <Portrait characterId={characterId} art={view.state.portrait} fx={view.state.build.details.portraitFx} name={sheet.name} size={52} />
+            )}
             <div>
               <h1>{sheet.name}</h1>
               <div className="cs-lineage">
@@ -695,13 +691,15 @@ function Sheet({
                       {a.notProficient && <NoProf />}
                     </b>
                     <span className="cs-hit">{fmt(a.toHit)}</span>
-                    <ShareFeature name={a.name} onShare={shareAttack(a)} why={shareWhy} />
+                    {/* A plain strike (the unarmed one) says all it is on its row: no pop-out. */}
+                    {a.id !== 'unarmed' && (
+                      <AboutFeature
+                        name={a.name}
+                        onOpen={() => setAboutOf({ name: a.name, text: attackLine(a, fmt), onShare: shareAttack(a), why: shareWhy })}
+                      />
+                    )}
                   </div>
-                  <div className="cs-sub">
-                    {a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ')} ·{' '}
-                    {a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`}
-                    {a.bonusAction && ' · bonus action'}
-                  </div>
+                  <div className="cs-sub">{attackLine(a, fmt)}</div>
                 </li>
               ))}
               {sheet.attacks.length === 0 && <li className="cs-none">No attacks.</li>}
@@ -730,9 +728,13 @@ function Sheet({
                               with the GM
                             </span>
                           )}
-                          <ShareFeature name={f.name} onShare={shareFeature(f)} why={shareWhy} />
+                          {f.summary && (
+                            <AboutFeature
+                              name={f.name}
+                              onOpen={() => setAboutOf({ name: f.name, text: f.summary, gm: !f.automated, onShare: shareFeature(f), why: shareWhy })}
+                            />
+                          )}
                         </div>
-                        <div className="cs-sub">{f.summary}</div>
                       </li>
                     ))}
                 </ul>
@@ -775,9 +777,13 @@ function Sheet({
                       <b>{f.name}</b>
                       <UsesOf f={f} />
                       {!f.automated && <span className="cs-tag table">with the GM</span>}
-                      <ShareFeature name={f.name} onShare={shareFeature(f)} why={shareWhy} />
+                      {f.summary && (
+                        <AboutFeature
+                          name={f.name}
+                          onOpen={() => setAboutOf({ name: f.name, text: f.summary, gm: !f.automated, onShare: shareFeature(f), why: shareWhy })}
+                        />
+                      )}
                     </div>
-                    <div className="cs-sub">{f.summary}</div>
                   </li>
                 ))}
               </ul>
@@ -1045,6 +1051,7 @@ function Sheet({
             )}
           </Panel>
           {textOf && <SpellTextModal spell={textOf} meta={spellMeta(textOf)} onClose={() => setTextOf(null)} />}
+          {aboutOf && <FeatureTextModal f={aboutOf} onClose={() => setAboutOf(null)} />}
           {rulesFor && <ArmorRulesModal alerts={rulesFor} str={sheet.abilities.str} onClose={() => setRulesFor(null)} />}
           {goldOpen && (
             <GoldModal
@@ -1237,4 +1244,14 @@ function NotesModal({ name, notes, onSave, onClose }: { name: string; notes: str
       </form>
     </div>
   );
+}
+
+/** An attack's line: its damage, its reach or range, and a bonus action's mark. */
+function attackLine(
+  a: { damage: { dice: string; bonus?: number; type: string }[]; kind: string; rangeFt?: [number, number]; reachFt?: number; bonusAction?: boolean },
+  fmt: (n: number) => string,
+) {
+  const dmg = a.damage.map((d) => `${d.dice}${d.bonus ? fmt(d.bonus) : ''} ${d.type}`).join(' + ');
+  const at = a.kind === 'ranged' && a.rangeFt ? `range ${a.rangeFt[0]}/${a.rangeFt[1]} ft` : `reach ${a.reachFt ?? 5} ft`;
+  return `${dmg} · ${at}${a.bonusAction ? ' · bonus action' : ''}`;
 }

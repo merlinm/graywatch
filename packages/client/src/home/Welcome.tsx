@@ -111,7 +111,7 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
                   : 'A short fight on a ready-made map: play one of the party, or run the raiders as the GM. The other side plays itself.'}
               </span>
             </button>
-            <button className="welcome-choice" onClick={() => void close()}>
+            <button className="welcome-choice" onClick={() => void close('#/')}>
               <b>Go to my campaigns</b>
               <span>Your campaigns and characters, on your home page.</span>
             </button>

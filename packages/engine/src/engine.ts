@@ -8030,19 +8030,17 @@ const HANDLERS: Handlers = {
     if (!isAlive(t) || t.death.dead) fail('target_dead', `${t.name} is dead`);
     if (t.creatureType === 'undead' || t.creatureType === 'construct') fail('invalid', `Lay on Hands does nothing for ${t.creatureType}s`);
     if (t.id !== who.id && !withinFt(who, t, 5)) fail('out_of_range', `${t.name} is out of reach: a touch takes 5 ft`);
+    /* House rule: a touch a paladin level each long rest, healing up to the paladin level and twice the Wisdom modifier, or curing a poison. */
     const spent = who.usesSpent?.['lay-on-hands'] ?? 0;
-    const left = hands.pool - spent;
-    let amount: number;
+    if (spent >= hands.uses) fail('invalid', `${who.name} has no Lay on Hands left until a long rest`);
+    let amount = 0;
     if (i.cure) {
       if (!t.conditions.includes('poisoned')) fail('invalid', `${t.name} is not poisoned`);
-      if (left < 5) fail('invalid', `${who.name} has ${left} left in the pool; a cure takes 5`);
-      amount = 5;
     } else {
-      if (left < 1) fail('invalid', `${who.name}'s pool is empty until a long rest`);
-      amount = Math.min(left, t.maxHp - t.hp);
+      amount = Math.min(hands.heal, t.maxHp - t.hp);
       if (amount < 1) fail('invalid', `${t.name} is not hurt`);
     }
-    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'lay-on-hands', used: spent + amount, reason: 'Lay on Hands' });
+    live(c, who.id, { type: 'uses.spent', targetId: who.id, featureId: 'lay-on-hands', used: spent + 1, reason: 'Lay on Hands' });
     scene(c, { type: 'hands.laid', creatureId: who.id, targetId: t.id, amount, cured: !!i.cure });
     if (!i.cure) {
       heal(c, t, amount);

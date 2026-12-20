@@ -100,7 +100,17 @@ const factionOf = (raceId: string) => {
   return f && FACTIONS[f].name;
 };
 
-export function CharacterPage({ me, characterId, reloadMe }: { me: Me; characterId: number; reloadMe?: () => void }) {
+export function CharacterPage({
+  me,
+  characterId,
+  reloadMe,
+  tab,
+}: {
+  me: Me;
+  characterId: number;
+  reloadMe?: () => void;
+  /** The tab to open on. */ tab?: string;
+}) {
   const [view, setView] = useState<CharacterView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -143,7 +153,7 @@ export function CharacterPage({ me, characterId, reloadMe }: { me: Me; character
   return view.state.status === 'draft' ? (
     <DraftEditor view={view} submit={submit} reload={load} reloadMe={reloadMe} />
   ) : (
-    <FinishedCharacter view={view} me={me} submit={submit} reload={load} />
+    <FinishedCharacter view={view} me={me} submit={submit} reload={load} {...(tab ? { tab } : {})} />
   );
 }
 
@@ -767,7 +777,19 @@ function RaceCallout({ race, sub, preview }: { race: RaceDef; sub?: SubraceDef |
 
 /* ------------------------------------------------------- finished character */
 
-function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; me: Me; submit: Submit; reload: () => Promise<void> }) {
+function FinishedCharacter({
+  view,
+  me,
+  submit,
+  reload,
+  tab: opening,
+}: {
+  view: CharacterView;
+  me: Me;
+  submit: Submit;
+  reload: () => Promise<void>;
+  tab?: string;
+}) {
   /* A new picture (header or Name & story card): sent at once, its own intent. */
   const setPicture: Submit = async (i) => {
     const e = await submit(i);
@@ -913,7 +935,7 @@ function FinishedCharacter({ view, me, submit, reload }: { view: CharacterView; 
       </div>
     ) : null;
 
-  const [tab, setTab] = useState('level');
+  const [tab, setTab] = useState(opening ?? 'level');
   const crumbs: Crumb[] = [
     { id: 'level', label: `Levels · ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
     { id: 'abilities', label: 'Abilities', left: adjustEdited ? 1 : null },

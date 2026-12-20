@@ -3886,12 +3886,12 @@ function TurnPips({
         ☉<span className="turn-pip-count">{divinity}</span>
       </span>
     );
-  const pool = c.traits?.layOnHands ? c.traits.layOnHands.pool - (c.usesSpent?.['lay-on-hands'] ?? 0) : null;
+  const pool = c.traits?.layOnHands ? Math.max(0, c.traits.layOnHands.uses - (c.usesSpent?.['lay-on-hands'] ?? 0)) : null;
   const hands =
     pool === null ? null : (
       <span
         className={`turn-pip hands ${pool > 0 ? '' : 'spent'}`}
-        title={`Lay on Hands: ${pool} of ${c.traits!.layOnHands!.pool} hit points left in the pool until a long rest`}
+        title={`Lay on Hands: ${pool} of ${c.traits!.layOnHands!.uses} uses left until a long rest, each healing up to ${c.traits!.layOnHands!.heal}`}
         aria-label={`Lay on Hands, ${pool} left`}
       >
         ✚<span className="turn-pip-count">{pool}</span>

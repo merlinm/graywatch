@@ -620,7 +620,7 @@ item's rarity, or `none`). The item search filters by source and rarity.
   features.
 - **Uses that grow**: a feature's `uses` can add an ability modifier
   (`plusMod`: Bardic Inspiration, Divine Sense) or a number per level
-  (`perLevel`: Lay on Hands, 5 a level); the sheet works out the number. A
+  (`perLevel`: Lay on Hands, 1 a paladin level); the sheet works out the number. A
   pool over 12 shows as a count with − and + instead of a mark per use.
 - Content JSON is kept short-objects-on-one-line;
   `packages/engine/scripts/format-content.py` writes it that way.

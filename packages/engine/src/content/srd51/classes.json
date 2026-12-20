@@ -701,9 +701,9 @@
             {
               "id": "lay-on-hands",
               "name": "Lay on Hands",
-              "summary": "A pool of healing, five times your paladin level, refilled by a long rest. As an action, touch a creature to restore hit points from the pool, or spend 5 to cure one disease or neutralize one poison. Not on undead or constructs.",
+              "summary": "House rule: as an action, touch a creature to restore hit points equal to your paladin level plus twice your Wisdom modifier, or to cure one disease or neutralize one poison. One use per paladin level, back after a long rest. Not on undead or constructs.",
               "automated": true,
-              "uses": { "max": 0, "per": "long", "perLevel": 5 }
+              "uses": { "max": 0, "per": "long", "perLevel": 1 }
             }
           ],
           "items": [{ "id": "srd51:armor:chain-mail" }, { "id": "srd51:item:holy-symbol" }]

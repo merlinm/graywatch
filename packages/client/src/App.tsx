@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]], #/about (signed out too). */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/story (opened at Name & story), #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]], #/about (signed out too). */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -81,12 +81,23 @@ export function App() {
   };
   /* The Admin rows of the menu under the name, where this browser has unlocked it. */
   const adminRows = admin?.admin || admin?.impersonating ? (close: () => void) => <AdminItems state={admin} onChange={reloadAdmin} close={close} /> : null;
+  /* Straight from signing in (or asked for): the welcome window, over whatever page the sign-in came back to, the map too. */
+  const welcome = (hash === '#/welcome' || (greet && me.showWelcome)) && (
+    <Welcome
+      me={me}
+      onClose={(changed) => {
+        setGreet(false);
+        if (changed) void load();
+      }}
+    />
+  );
   const scene = /^#\/scene\/(\d+)\/(\d+)$/.exec(hash);
   /* The full-window pages draw their own frame; the confirm window goes with them, or their questions are never shown. */
   if (scene)
     return (
       <>
         <ScenePage key={hash} me={me} campaignId={Number(scene[1])} sceneId={Number(scene[2])} onSignOut={signOut} admin={adminRows} />
+        {welcome}
         <DialogHost />
       </>
     );
@@ -95,11 +106,12 @@ export function App() {
     return (
       <>
         <MapEditorPage key={hash} owner={Number(mapPage[1])} mapId={Number(mapPage[2])} />
+        {welcome}
         <DialogHost />
       </>
     );
   const fullSheet = /^#\/character\/(\d+)\/sheet$/.exec(hash);
-  const character = /^#\/character\/(\d+)$/.exec(hash);
+  const character = /^#\/character\/(\d+)(\/story)?$/.exec(hash);
   const campaign = /^#\/campaign\/(\d+)$/.exec(hash);
   const tokens = /^#\/campaign\/(\d+)\/tokens$/.exec(hash);
   const lore = /^#\/(classes|races)(?:\/([a-z0-9-]+))?(?:\/([a-z0-9-]+))?$/.exec(hash);
@@ -123,7 +135,7 @@ export function App() {
         ) : fullSheet ? (
           <CharacterSheetPage key={hash} me={me} characterId={Number(fullSheet[1])} />
         ) : character ? (
-          <CharacterPage key={hash} me={me} characterId={Number(character[1])} reloadMe={load} />
+          <CharacterPage key={hash} me={me} characterId={Number(character[1])} reloadMe={load} {...(character[2] ? { tab: 'story' } : {})} />
         ) : campaign ? (
           <CampaignPage key={hash} me={me} campaignId={Number(campaign[1])} reloadMe={load} />
         ) : tokens ? (
@@ -167,15 +179,7 @@ export function App() {
           <Home me={me} reloadMe={load} />
         )}
       </main>
-      {(hash === '#/welcome' || (greet && me.showWelcome)) && (
-        <Welcome
-          me={me}
-          onClose={(changed) => {
-            setGreet(false);
-            if (changed) void load();
-          }}
-        />
-      )}
+      {welcome}
       <DialogHost />
     </div>
   );

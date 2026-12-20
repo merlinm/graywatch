@@ -377,7 +377,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(p.creatureId)} opens their wounds as an offering (${p.amount} piercing)${p.healed.length ? `: ${p.healed.map(name).join(', ')} regain${p.healed.length === 1 ? 's' : ''} ${p.amount} hit points` : ''}`;
     case 'hands.laid':
       return p.cured
-        ? `${name(p.creatureId)} lays on hands: ${name(p.targetId)}'s poison is cured (5 from the pool)`
+        ? `${name(p.creatureId)} lays on hands: ${name(p.targetId)}'s poison is cured`
         : `${name(p.creatureId)} lays on hands: ${name(p.targetId)} regains ${p.amount} hit points`;
     case 'divine.sensed': {
       const found = (['celestial', 'fiend', 'undead'] as const).filter((k) => p.sensed[k] > 0).map((k) => `${p.sensed[k]} ${k}${p.sensed[k] === 1 ? '' : 's'}`);

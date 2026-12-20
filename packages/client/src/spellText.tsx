@@ -114,6 +114,78 @@ export function ShareFeature({ name, onShare, why }: { name: string; onShare?: (
   );
 }
 
+/** A feature's speech bubble: opens its whole description, which has the button that posts it. */
+export function AboutFeature({ name, onOpen }: { name: string; onOpen(): void }) {
+  const title = `${name}: what it does, and post it to the table's chat`;
+  return (
+    <button
+      type="button"
+      className="share-spell"
+      title={title}
+      aria-label={title}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>
+        <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z" fill="currentColor" />
+      </svg>
+    </button>
+  );
+}
+
+/** What a feature (or an attack) is, shown in full */
+export interface FeatureText {
+  name: string;
+  text: string;
+  /** Settled at the table with the GM. */
+  gm?: boolean;
+  /** Posts it to the table's chat; or `why` it cannot. */
+  onShare?: (() => void) | undefined;
+  why?: string | undefined;
+}
+
+/** A feature's whole description in a pop-out, with Send to chat: closes on Esc, a click outside, or Close. */
+export function FeatureTextModal({ f, onClose }: { f: FeatureText; onClose(): void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="hp-modal spell-text-modal" role="dialog" aria-label={f.name}>
+        <h2>{f.name}</h2>
+        {f.gm && (
+          <div className="st-badges">
+            <span className="cs-tag table" title="Shown on the sheet; the GM rules on it">
+              with the GM
+            </span>
+          </div>
+        )}
+        <p>{f.text}</p>
+        <div className="hp-buttons">
+          <button
+            type="button"
+            disabled={!f.onShare}
+            title={f.onShare ? `Post ${f.name} to the table's chat` : f.why}
+            onClick={() => {
+              f.onShare?.();
+              onClose();
+            }}
+          >
+            Send to chat
+          </button>
+          <button type="button" className="primary" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** A shared feature as the log shows it: its words as they were when shared. */
 export function SharedFeature({ who, name, summary }: { who: string; name: string; summary: string }) {
   return (
