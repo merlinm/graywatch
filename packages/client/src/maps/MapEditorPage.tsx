@@ -727,7 +727,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             imageSrc={(a) => artUrl(a, null)}
             arrange={
               editable && tool === 'picture'
-                ? { picked: pickedImage, onPick: setPickedImage, onChange: (id, to) => void imageEdit({ type: 'image.set', id, ...to }) }
+                ? { picked: pickedImage, onPick: setPickedImage, onChange: (id, to) => imageEdit({ type: 'image.set', id, ...to }) }
                 : null
             }
             editLabels={editable}

@@ -15,6 +15,7 @@ import {
   HEIGHT_CODE,
   standing,
   tokenScale,
+  drawnFt,
   heightAt,
   heightGrid,
   laddersList,
@@ -304,7 +305,7 @@ export interface BoardProps {
   arrange?: {
     picked: string | null;
     onPick(id: string | null): void;
-    onChange(id: string, to: { x: number; y: number; w: number; h: number; rot: number }): void;
+    onChange(id: string, to: { x: number; y: number; w: number; h: number; rot: number }): unknown;
   } | null;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
@@ -2952,7 +2953,10 @@ export function Board(props: BoardProps) {
   const heightCanvas = useRef<HTMLCanvasElement>(null);
   /* Lower ground, smaller token: the map's highest level is full size. A flat map draws every token full size. */
   const scaleAt = (p: Cell) => tokenScale({ map, heights: props.heights }, p);
-  const radius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
+  /* A token as drawn on the flat map: smaller than its base, so the ground round it shows. */
+  const radius = (cr: Creature, at: Cell = cr.pos) => (drawnFt(cr.sizeFt) / 2) * PX * scaleAt(at) - 1;
+  /* Its whole base: what a click finds it by, and how big a figure stands in the 3D view. */
+  const baseRadius = (cr: Creature, at: Cell = cr.pos) => (cr.sizeFt / 2) * PX * scaleAt(at) - 2;
   const [drag, setDrag] = useState<{ id: string; to: Cell; plan: MovePlan | null } | null>(null);
   /* A creature thrown back slides there: redrawn each frame until the last slide is over. */
   const shoves = props.fx.filter((f): f is Extract<Fx, { kind: 'shove' }> => f.kind === 'shove');
@@ -3039,6 +3043,14 @@ export function Board(props: BoardProps) {
   };
   /* The pointer's angle (degrees, 0 straight up, clockwise) from a point, both in feet. */
   const angleFrom = (cx: number, cy: number, p: { x: number; y: number }) => (Math.atan2(p.x - cx, -(p.y - cy)) * 180) / Math.PI;
+  /*
+   * What a drag left (a picture, a group's shift or turn) stays drawn where it was dropped until the server has
+   * answered and the board shows it there (or back): no flash at the old place in between.
+   */
+  const holdUntil = <T,>(set: (f: (v: T | null) => T | null) => void, value: T, answer: unknown) => {
+    set(() => value);
+    void Promise.resolve(answer).finally(() => set((v) => (v === value ? null : v)));
+  };
   /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
   const [landing, setLanding] = useState<{ id: string; to: Cell } | null>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -4028,7 +4040,7 @@ export function Board(props: BoardProps) {
     const q = at(e);
     const base = shown
       .filter((cr) => cr.id !== skip)
-      .map((cr) => ({ id: cr.id, d: Math.hypot(q.x * PX - c(cr.pos.x), q.y * PX - c(cr.pos.y)) - radius(cr) }))
+      .map((cr) => ({ id: cr.id, d: Math.hypot(q.x * PX - c(cr.pos.x), q.y * PX - c(cr.pos.y)) - baseRadius(cr) }))
       .filter((x) => x.d <= 0)
       .sort((a, b) => a.d - b.d)[0];
     return base?.id ?? null;
@@ -4472,18 +4484,19 @@ export function Board(props: BoardProps) {
       return;
     }
     if (g?.kind === 'turn') {
-      const deg = groupTurn?.deg ?? 0;
-      setGroupTurn(null);
-      if (deg) void props.onGroupTurn?.(g.cx, g.cy, Math.round(deg * 10) / 10);
+      const turned = groupTurn;
+      if (!turned?.deg) return setGroupTurn(null);
+      holdUntil(setGroupTurn, turned, props.onGroupTurn?.(g.cx, g.cy, Math.round(turned.deg * 10) / 10));
       return;
     }
     if (g?.kind === 'image') {
-      setImageDrag(null);
-      if (!g.dragging) return;
+      if (!g.dragging) return setImageDrag(null);
       const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, stretch: e.altKey, maxX: map.width, maxY: map.height });
       const was = g.was;
-      if (to.x !== was.x || to.y !== was.y || to.w !== was.w || to.h !== was.h || (to.rot ?? 0) !== (was.rot ?? 0))
-        props.arrange?.onChange(g.id, { x: to.x, y: to.y, w: to.w, h: to.h, rot: to.rot ?? 0 });
+      if (to.x !== was.x || to.y !== was.y || to.w !== was.w || to.h !== was.h || (to.rot ?? 0) !== (was.rot ?? 0)) {
+        const dropped = { ...was, ...to };
+        holdUntil(setImageDrag, dropped, props.arrange?.onChange(g.id, { x: to.x, y: to.y, w: to.w, h: to.h, rot: to.rot ?? 0 }));
+      } else setImageDrag(null);
       return;
     }
     if (g?.kind === 'shapeMove') {
@@ -4536,7 +4549,7 @@ export function Board(props: BoardProps) {
         const q = onScreen({ x: c(cr.pos.x), y: c(cr.pos.y) }, zAt(cr.pos), v);
         const inside = (y: number) => q.x >= sx0 && q.x <= sx1 && y >= sy0 && y <= sy1;
         /* A standing card's face is over its square: either counts. */
-        const r = radius(cr);
+        const r = baseRadius(cr);
         const d = 2 * r;
         const face = tilted && !props.view3d?.chips && !isDead(cr) ? (d + Math.max(6, d * 0.45) - r) * cam.rise * zoom : 0;
         return inside(q.y) || (face > 0 && inside(q.y - face));
@@ -4562,17 +4575,18 @@ export function Board(props: BoardProps) {
       return;
     }
     if (g.group) {
-      setGroupDrag(null);
       const lead = g.id ? board.creatures[g.id]?.pos : g.from;
-      if (g.to && lead) void props.onGroupDrop?.((g.id ?? g.pic)!, g.to, { dx: g.to.x - lead.x, dy: g.to.y - lead.y });
+      if (!g.to || !lead) return setGroupDrag(null);
+      const by = { dx: g.to.x - lead.x, dy: g.to.y - lead.y };
+      holdUntil(setGroupDrag, by, props.onGroupDrop?.((g.id ?? g.pic)!, g.to, by));
       return;
     }
     if (g.pic && g.dragging) {
-      setImageDrag(null);
       const was = props.images?.find((m) => m.id === g.pic);
-      if (!was) return;
+      if (!was) return setImageDrag(null);
       const to = dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, stretch: false, maxX: map.width, maxY: map.height });
-      if (to.x !== was.x || to.y !== was.y) void props.onShiftImages?.([was.id], to.x - was.x, to.y - was.y);
+      if (to.x !== was.x || to.y !== was.y) holdUntil(setImageDrag, { ...was, ...to }, props.onShiftImages?.([was.id], to.x - was.x, to.y - was.y));
+      else setImageDrag(null);
       return;
     }
     if (g.dragging && g.id && g.strike && props.onStrike) {
@@ -4658,7 +4672,8 @@ export function Board(props: BoardProps) {
   });
   /** A token: its rings, its base or picture; the chosen one lifts off the map with a halo. */
   const token = (cr: Creature) => {
-    const r = radius(cr);
+    /* In the 3D view a figure stands as big as its base, on a base as big. */
+    const r = tilted ? baseRadius(cr) : radius(cr);
     const cx = c(cr.pos.x);
     const cy = c(cr.pos.y);
     const exact = props.exactHp(cr);
@@ -4672,6 +4687,8 @@ export function Board(props: BoardProps) {
         style={{ cursor: tokenCursor(cr.id) }}
         transform={flatUp(cx, cy)}
       >
+        {/* Its whole base answers the pointer, though the token is drawn smaller. */}
+        <circle cx={cx} cy={cy} r={baseRadius(cr)} fill="transparent" />
         {props.activeId === cr.id && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#e8b923" strokeWidth={3} />}
         {group.includes(cr.id) && (
           <circle className="group-ring" cx={cx} cy={cy} r={r + 3.5} fill="none" stroke="#7fd3ff" strokeWidth={2.5} strokeDasharray="5 3" />
@@ -4806,7 +4823,7 @@ export function Board(props: BoardProps) {
    * Its rings (chosen, active, targeted) stay on the board under it.
    */
   const standee = (cr: Creature) => {
-    const r = radius(cr);
+    const r = baseRadius(cr);
     const d = 2 * r;
     const post = Math.max(6, d * 0.45);
     const tall = d + post;
@@ -4887,7 +4904,7 @@ export function Board(props: BoardProps) {
    * facing the viewer. The edge is a stack of discs a pixel apart.
    */
   const chip = (cr: Creature) => {
-    const r = radius(cr);
+    const r = baseRadius(cr);
     const d = 2 * r;
     const h = Math.max(3, Math.round(d * 0.12));
     const dead = isDead(cr);
@@ -4968,7 +4985,7 @@ export function Board(props: BoardProps) {
    * names do on the flat map.
    */
   const chipLabel = (cr: Creature) => {
-    const r = radius(cr);
+    const r = baseRadius(cr);
     const h = Math.max(3, Math.round(2 * r * 0.12));
     const v = viewOf(cam, zoom, offset);
     const p = onScreen({ x: c(cr.pos.x), y: c(cr.pos.y) }, zAt(cr.pos) + h, v);
@@ -5000,7 +5017,7 @@ export function Board(props: BoardProps) {
     const at = cr?.pos ?? f.at;
     const v = viewOf(cam, zoom, offset);
     const q = onScreen({ x: c(at.x), y: c(at.y) }, zAt(at), v);
-    const r = cr ? radius(cr) : PX / 2 - 2;
+    const r = cr ? baseRadius(cr) : PX / 2 - 2;
     const d = 2 * r;
     const lie = r * Math.cos(rad(cam.tilt)) * zoom;
     const lift =
@@ -5021,7 +5038,7 @@ export function Board(props: BoardProps) {
   /** A figure's shadow on the board under it, thrown away from a light near it. */
   const shadow = (cr: Creature) => {
     if (isDead(cr)) return null;
-    const d = 2 * radius(cr);
+    const d = 2 * baseRadius(cr);
     /* A chip is low: its shadow is round, a little wider than it, and thrown only a short way. */
     const chips = !!props.view3d?.chips;
     const far = shadowOf(cr, d);
@@ -5222,7 +5239,7 @@ export function Board(props: BoardProps) {
   );
   /** A token's rings and base, lying on the ground where it stands (in the 3D view, at its height). */
   const flatToken = (cr: Creature) => {
-    const R = radius(cr) + 16;
+    const R = baseRadius(cr) + 16;
     const cx = c(cr.pos.x);
     const cy = c(cr.pos.y);
     return (
@@ -5702,7 +5719,7 @@ export function Board(props: BoardProps) {
                 <circle
                   cx={c(props.ghost.pos.x)}
                   cy={c(props.ghost.pos.y)}
-                  r={(props.ghost.sizeFt / 2) * PX - 2}
+                  r={(drawnFt(props.ghost.sizeFt) / 2) * PX - 1}
                   fill={SIDE_COLORS.foe}
                   stroke="#fff"
                   strokeWidth={1.5}
@@ -5712,7 +5729,7 @@ export function Board(props: BoardProps) {
                     href={props.artUrl(props.ghost.art)}
                     cx={c(props.ghost.pos.x)}
                     cy={c(props.ghost.pos.y)}
-                    r={(props.ghost.sizeFt / 2) * PX - 2}
+                    r={(drawnFt(props.ghost.sizeFt) / 2) * PX - 1}
                     id="place-ghost"
                     scale={artScale}
                     down={false}

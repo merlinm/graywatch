@@ -948,10 +948,14 @@ Settled with the project owner (2026-12-11); colours come later.
   ground, M a ramp) are still read. Scenes and events from before heights
   went to 1 ft counted in 5 ft squares: events without `ft` are read that
   way, and migration 008 spread stored snapshots to feet
-  (`upgradeHeights` does the same in the engine). Seen from above, lower
-  ground draws tokens smaller (`tokenScale`): full size on the map's
-  highest level, a tenth smaller each level down (100, 90, 80% with all
-  three), a ramp half a level above its lower end.
+  (`upgradeHeights` does the same in the engine). A token is drawn
+  smaller than its base (`drawnFt`: the base less the foot a side that foes
+  may crowd into, so 3 ft for a 5-ft base; a tiny one keeps 3/5), so the
+  ground round it shows and foes never look to overlap; a click still finds
+  it anywhere on its base, and the 3D view's figures keep the base's size.
+  Seen from above, height changes it (`tokenScale`): as drawn on the middle
+  level and on a flat map, a tenth bigger on high ground and a tenth
+  smaller on low, a ramp half a level above its lower end.
   A **ledge** (two different levels side by side, low beside high
   included) can't be crossed, so moves and paths go by a ramp (the
   ground under a creature's centre decides which side it is on).

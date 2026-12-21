@@ -3198,7 +3198,7 @@ export function ScenePage({
                 ? {
                     picked: pickedImage,
                     onPick: setPickedImage,
-                    onChange: (id, to) => void submit({ type: 'image.set', id, ...to }),
+                    onChange: (id, to) => submit({ type: 'image.set', id, ...to }),
                   }
                 : null
             }
@@ -3272,7 +3272,18 @@ export function ScenePage({
             onToken={onToken}
             group={group}
             groupable={groupable}
-            onGroup={combat && !engineOff ? undefined : setGroup}
+            onGroup={
+              combat && !engineOff
+                ? undefined
+                : (ids) => {
+                    setGroup(ids);
+                    /* Pictures alone picked out: the token picked before is let go. */
+                    if (ids.length && !action && ids.every((id) => !board.creatures[id])) {
+                      setInspect(null);
+                      if (gm) setSelected(null);
+                    }
+                  }
+            }
             onGroupDrop={dropGroup}
             onGroupTurn={turnGroup}
             onShiftImages={gm && !action ? (ids, dx, dy) => submit({ type: 'images.shift', ids, dx, dy }) : undefined}

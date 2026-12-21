@@ -55,7 +55,7 @@ export function heightCode(level: string, legacy: boolean): string | undefined {
 /** Each level's rank: low 0, middle 1, high 2. A ramp has none: it is between. */
 export const LEVEL_RANK: Record<Exclude<Height, 'ramp'>, number> = { low: 0, middle: 1, high: 2 };
 const RANK_OF_CODE: Record<string, number> = { '0': 0, '2': 1, '3': 2 };
-/** How much smaller a token is drawn for each level below the map's highest: lower ground is further from the eye. */
+/** How much bigger a token is drawn for each level up: higher ground is nearer the eye. */
 export const LEVEL_SHRINK = 0.1;
 /** Heights were once kept by 5 ft square; older scenes and events still say so. */
 export const LEGACY_HEIGHT_SQUARE = 5;
@@ -104,25 +104,24 @@ export function standing(board: Pick<Board, 'map' | 'heights'>, p: Cell): { rank
   return { rank: low ? low - 1 : 1, ramp: true };
 }
 
-let topMemo: { key: string; top: number } | null = null;
-
 /**
- * How big a token at `p` is drawn, against its full size: full on the
- * map's highest level, a tenth smaller for each level below (on a ramp,
- * half a level above the lowest it joins). A flat map draws every token full size.
+ * How big a token at `p` is drawn, against its size on the middle level:
+ * the same on every map, a tenth bigger on high ground and a tenth smaller
+ * on low (on a ramp, half a level above the lowest it joins). A flat map is
+ * all middle.
  */
 export function tokenScale(board: Pick<Board, 'map' | 'heights'>, p: Cell): number {
-  const hs = board.heights;
-  if (!hs) return 1;
-  if (topMemo?.key !== hs) {
-    let top = 1;
-    if (hs.includes(HEIGHT_CODE.high)) top = 2;
-    else if (!hs.includes(HEIGHT_CODE.middle) && !hs.includes(HEIGHT_CODE.ramp)) top = hs.includes(HEIGHT_CODE.low) ? 0 : 1;
-    topMemo = { key: hs, top };
-  }
+  if (!board.heights) return 1;
   const s = standing(board, p);
-  return 1 - LEVEL_SHRINK * Math.max(0, topMemo.top - s.rank - (s.ramp ? 0.5 : 0));
+  return 1 + LEVEL_SHRINK * (s.rank + (s.ramp ? 0.5 : 0) - 1);
 }
+
+/**
+ * How wide a creature's token is drawn, in feet, on the middle level: its
+ * base less the foot on each side that bases not on one side may crowd into
+ * (CROWD_FT), so foes never look to overlap; a tiny one keeps 3/5 of its base.
+ */
+export const drawnFt = (sizeFt: number) => Math.max(sizeFt - 2 * CROWD_FT, sizeFt * 0.6);
 
 /** Can a melee attack go between creatures standing at `a` and `b`? Not across levels, unless one of them is on a ramp or a ladder. */
 export function meleeAcross(board: Pick<Board, 'map' | 'heights'>, a: Cell, b: Cell): boolean {
