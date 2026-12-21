@@ -20,6 +20,7 @@ import {
 import { abilityMod } from './rules';
 import { monster, otherSpeeds, weaponEffectsOf } from './content';
 import { MONSTER_ART } from './tokenArt';
+import { pieceLights } from './pieces';
 import { spellEntry } from './spells';
 import { applyLive, effectMaxHp, freshSlots, freshTurn, liveTarget } from './vitals';
 import { HEIGHT_CODE, heightCode, heightGrid, LEGACY_HEIGHT_SQUARE, SIZE_FT, upgradeHeights, withDoors, withinFt } from './grid';
@@ -1394,11 +1395,13 @@ export function boardOf(w: World): Board {
   if (!w.map || w.map.id !== w.scene.map.id) throw new Error(`map ${w.scene.map.id} is not loaded`);
   const creatures: Record<string, Creature> = {};
   for (const id of w.scene.tokenOrder) creatures[id] = creatureOf(w, id)!;
+  const map = withDoors(w.map, w.scene.doors);
   return {
-    map: withDoors(w.map, w.scene.doors),
+    map,
     creatures,
     heights: upgradeHeights(w.map, w.scene.heights),
-    objects: w.scene.objects ?? [],
+    /* Lights placed of old, and the pieces that give light. */
+    objects: w.scene.images?.some((m) => m.light) ? [...(w.scene.objects ?? []), ...pieceLights(map, w.scene.images)] : (w.scene.objects ?? []),
     zones: w.scene.zones ?? [],
   };
 }

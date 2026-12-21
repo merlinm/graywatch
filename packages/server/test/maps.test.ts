@@ -167,9 +167,14 @@ describe('map intake and map files', () => {
       'dim',
       'builtin/map-crypt-hall.webp',
     ]);
-    expect(now.scene.objects.map((o: any) => [o.name, o.pos, o.lit])).toEqual(was.scene.objects.map((o: any) => [o.name, o.pos, o.lit]));
+    /* The file's old light and sign come in as lantern and signpost pieces. */
+    expect(now.scene.objects).toEqual([]);
     expect(file.labels).toHaveLength(2);
-    expect(now.scene.labels).toEqual(was.scene.labels);
+    expect(now.scene.labels).toEqual(was.scene.labels.filter((l: any) => l.kind === 'label'));
+    expect(now.scene.images).toMatchObject([
+      { art: 'builtin/props/signpost.svg', look: 'token', name: 'Loose flagstone', sign: { more: 'A pit below, DC 13' }, hidden: true },
+      { art: 'builtin/props/lantern.svg', look: 'token', name: 'Torch', light: { brightFt: 20, dimFt: 20, lit: true } },
+    ]);
 
     /* A picture of the campaign's own travels in the file. */
     const pic = await sharp({ create: { width: 160, height: 100, channels: 3, background: '#a52' } })
@@ -299,8 +304,11 @@ describe('map intake and map files', () => {
     expect(v.map.terrain.slice(400, 440)).toBe('#'.repeat(40));
     expect(v.scene.heights).toMatch(/^2{400}0{400}$/);
     expect(v.scene.light).toBe('dim');
-    expect(v.scene.objects).toMatchObject([{ kind: 'light', name: 'Torch', pos: { x: 5, y: 5 } }]);
-    expect(v.scene.labels).toEqual([{ id: 'lb1', kind: 'sign', pos: { x: 3, y: 3 }, text: 'Cellar door', more: 'Mind the step' }]);
+    expect([v.scene.objects, v.scene.labels]).toEqual([[], []]);
+    expect(v.scene.images).toMatchObject([
+      { art: 'builtin/props/signpost.svg', name: 'Cellar door', sign: { more: 'Mind the step' } },
+      { art: 'builtin/props/lantern.svg', name: 'Torch', light: { brightFt: 20, dimFt: 20, lit: true } },
+    ]);
     expect((await gm.call('GET', base)).body.file.labels).toEqual([{ kind: 'sign', pos: { x: 3, y: 3 }, text: 'Cellar door', more: 'Mind the step' }]);
     /* Its picture is the map's own, not a copy: members of a campaign with a scene on it see it there. */
     expect(v.scene.background).toBe(`m${cellar.accountId}.${cellar.mapId}`);

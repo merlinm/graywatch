@@ -304,7 +304,8 @@ JSON.
         large lettering, or <code>"sign"</code>, a marker to read), <code>pos</code> (<code>{ "x": 40, "y": 7 }</code>, in feet from the top left),
         <code>text</code> (up to 60 letters), and if wanted <code>more</code> (what a sign says when clicked, up to 1000), <code>size</code> (<code>"s"</code>,
         <code>"m"</code> or <code>"l"</code>, for a label) and <code>hidden</code> (<code>true</code>: a note only the GM sees). Players see a label once the
-        party has explored its spot, and a sign while one of them can see it. One that stands off the map is left out.
+        party has explored its spot, and a sign while one of them can see it. One that stands off the map is left out. Graywatch now draws signs as pictures
+        (below, with <code>sign</code>); a file's signs, and its placed lights, become signpost and lantern pictures when the map is read.
       </p>
 
       <h2>Pictures</h2>
@@ -315,9 +316,11 @@ JSON.
         top left), <code>w</code> and <code>h</code> (its size in feet, from 0.5 to 400), and if wanted <code>rot</code> (degrees turned clockwise),
         <code>layer</code> (<code>"floor"</code>, under the creatures, or <code>"over"</code>, over them, such as a roof that turns see-through above a
         creature), <code>name</code>, <code>hidden</code> (<code>true</code>: only the GM sees it), <code>scenery</code> (<code>true</code>: it stays put in
-        play, moved only while arranging the map) and <code>look</code> (<code>"token"</code>: drawn as a round token like a creature's, square, 5 to 30 ft in
-        5-ft steps, on the squares and never turned). Reading the file puts each picture inside it in your own library of pictures (the <b>Pictures</b> page),
-        under its name. One whose centre lies off the map is left out.
+        play, moved only while arranging the map), <code>look</code> (<code>"token"</code>: drawn as a round token like a creature's, square, 2.5, 5, 10, 15,
+        20, 25 or 30 ft across, on the squares and never turned), <code>light</code> (<code>{ "brightFt": 20, "dimFt": 20, "lit": true }</code>: it gives light,
+        in whole feet up to 120 each) and <code>sign</code> (<code>{ "more": "…" }</code>: players can click it to read its <code>name</code> and, if given,
+        <code>more</code>, up to 1000 letters; a sign needs a name). Reading the file puts each picture inside it in your own library of pictures (the
+        <b>Pictures</b> page), under its name. One whose centre lies off the map is left out.
       </p>
 
       <h2>The full form</h2>

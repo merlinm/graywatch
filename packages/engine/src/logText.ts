@@ -523,7 +523,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'object.added':
       return `GM: places a ${String(p.object.name).toLowerCase()}`;
     case 'object.removed':
-      return 'GM: takes a light away';
+      return p.adopted ? null : 'GM: takes a light away';
     case 'object.set':
       return p.after.lit === true ? 'A light is lit' : p.after.lit === false ? 'A light goes out' : 'GM: moves a light';
     case 'fog.set':

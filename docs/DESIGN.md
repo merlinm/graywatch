@@ -370,12 +370,21 @@ and a list of steps built from a few primitives:
   drags a loose one at any time and a box gathers it with tokens; a group
   dropped moves its pictures with one `images.shift`. Scenery is handled
   only from the HUD's Map tab or the map editor. A picture's `look` is
-  `token` for a round piece drawn like a creature's token, its name under
-  it (a crate, a statue): the engine keeps it square in 5-ft steps (5 to
-  30), centred on the squares as a creature of that size stands, never
-  turned and on the floor; it is drawn over the grid, under the fog, and
-  picked before floor pictures. This is a step toward one kind of map piece
-  grown from `MapImage` (signs and lights next, then blocking and areas).
+  `token` for a round piece drawn like a creature's token (a crate, a
+  statue): the engine keeps it square, 2.5 ft or 5 to 30 in 5-ft steps
+  (`TOKEN_SIDES`, `tokenAt` in pieces.ts), a quarter-square one in a quarter
+  square's centre, others centred on the squares as a creature of that size
+  stands, never turned and on the floor; it is drawn over the grid, under
+  the fog, and picked before floor pictures; its name shows under it at 5 ft
+  and up, or while picked. A picture can carry a `light` (bright and dim
+  feet, lit) and a `sign` (`more`, read on a click; the name is its line).
+  Lit pieces join the board's lights for sight (`pieceLights`, at the
+  nearest open square under the piece); `image.lit` lets anyone douse or
+  light a piece they can see. The older placed lights (`objects`) and sign
+  labels still replay, but `pieces.adopt` (sent once by the GM's client when
+  a scene has any, and by the server after a new scene's map steps) turns
+  them into lantern and signpost pieces with ordinary events; map files and
+  the map editor convert them on reading. Blocking and areas come next.
   Downloads carry the pictures inside the file; reading one uploads them to
   the reader's own pictures first.
 - **Linked characters.** A caster and the creatures their effect holds can be

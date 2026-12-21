@@ -920,6 +920,9 @@ export async function createScene(
     await run({ type: 'scene.create', name: sceneName, mapId: versionId, ...(input.fog === false ? { fog: false } : {}) });
     if (input.background) await run({ type: 'scene.background', art: input.background });
     for (const intent of input.steps ?? []) await run(intent);
+    /* Signs and lights of old (a map file, a library map): carried by pieces from the start; kept as they are if the map's pictures leave no room. */
+    if ((input.steps ?? []).some((i) => i.type === 'object.add' || (i.type === 'label.add' && i.kind === 'sign')))
+      await sceneInTx(c, { ...input, sceneId: n.scene_id, intent: { type: 'pieces.adopt' } }, step++);
     for (const p of n.placements) {
       const def = monster(p.ref);
       if (!def) throw coded(`unknown monster ${p.ref}`, 'invalid');

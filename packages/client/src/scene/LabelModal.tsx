@@ -1,13 +1,24 @@
 /*
  * A label or sign on the map, opened. The GM writes a new one or changes
  * one (its words, what it says when clicked, its size, whether players see
- * it); anyone else reads a sign.
+ * it); anyone else reads a sign. A new sign is a piece (a signpost token
+ * carrying the sign); a sign of old, not yet made a piece, is changed as it is.
  */
 
-import { LABEL_LIMITS, type Cell, type LabelSize, type MapLabel, type SceneIntent } from '@graywatch/engine';
+import { LABEL_LIMITS, SIGN_ART, tokenAt, type Cell, type LabelSize, type MapImage, type MapLabel, type SceneIntent } from '@graywatch/engine';
 import { useEffect, useState } from 'react';
 
-export type LabelOpen = { label: MapLabel } | { add: MapLabel['kind']; pos: Cell };
+export type LabelOpen = { label: MapLabel } | { piece: MapImage } | { add: MapLabel['kind']; pos: Cell };
+
+/** A sign piece opened as a sign is: its line, what it says, whether it is hidden. */
+const asSign = (m: MapImage): MapLabel => ({
+  id: m.id,
+  kind: 'sign',
+  pos: { x: Math.floor(m.x), y: Math.floor(m.y) },
+  text: m.name ?? '',
+  ...(m.sign?.more ? { more: m.sign.more } : {}),
+  ...(m.hidden ? { hidden: true } : {}),
+});
 
 const SIZES: [LabelSize, string][] = [
   ['s', 'Small'],
@@ -15,8 +26,22 @@ const SIZES: [LabelSize, string][] = [
   ['l', 'Large'],
 ];
 
-export function LabelModal({ open, gm, submit, onClose }: { open: LabelOpen; gm: boolean; submit(intent: SceneIntent): Promise<boolean>; onClose(): void }) {
-  const was = 'label' in open ? open.label : null;
+export function LabelModal({
+  open,
+  gm,
+  submit,
+  onClose,
+  map,
+}: {
+  open: LabelOpen;
+  gm: boolean;
+  submit(intent: SceneIntent): Promise<boolean>;
+  onClose(): void;
+  /** The map's size, to stand a new signpost on its squares. */
+  map: { width: number; height: number };
+}) {
+  const piece = 'piece' in open ? open.piece : null;
+  const was = 'label' in open ? open.label : piece ? asSign(piece) : null;
   const kind = was?.kind ?? ('add' in open ? open.add : 'sign');
   const [text, setText] = useState(was?.text ?? '');
   const [more, setMore] = useState(was?.more ?? '');
@@ -70,7 +95,22 @@ export function LabelModal({ open, gm, submit, onClose }: { open: LabelOpen; gm:
         onSubmit={(e) => {
           e.preventDefault();
           if (!words.text) return;
-          if (was) void send({ type: 'label.set', id: was.id, ...words });
+          if (piece) void send({ type: 'image.set', id: piece.id, name: words.text, sign: { more: words.more }, hidden: words.hidden });
+          else if (was) void send({ type: 'label.set', id: was.id, ...words });
+          else if ('add' in open && kind === 'sign')
+            void send({
+              type: 'image.add',
+              art: SIGN_ART,
+              x: tokenAt(open.pos.x + 0.5, 5, map.width),
+              y: tokenAt(open.pos.y + 0.5, 5, map.height),
+              w: 5,
+              h: 5,
+              look: 'token',
+              scenery: true,
+              name: words.text,
+              sign: words.more ? { more: words.more } : {},
+              ...(words.hidden ? { hidden: true } : {}),
+            });
           else if ('add' in open) void send({ type: 'label.add', kind, pos: open.pos, ...words, more: words.more || undefined });
         }}
       >
@@ -78,7 +118,7 @@ export function LabelModal({ open, gm, submit, onClose }: { open: LabelOpen; gm:
         <p className="muted small">
           {kind === 'label'
             ? 'A place’s name in large lettering. Players see it once the party has explored that spot.'
-            : 'A marker with a short line. Players see it while one of them can see that spot, and click it to read the rest.'}
+            : 'A signpost with a short line. Players see it while one of them can see it, and click it to read the rest.'}
         </p>
         <label className="effect-field">
           On the map
@@ -108,7 +148,12 @@ export function LabelModal({ open, gm, submit, onClose }: { open: LabelOpen; gm:
         {error && <p className="error small">{error}</p>}
         <div className="hp-buttons">
           {was && (
-            <button type="button" className="danger" disabled={busy} onClick={() => void send({ type: 'label.remove', id: was.id })}>
+            <button
+              type="button"
+              className="danger"
+              disabled={busy}
+              onClick={() => void send(piece ? { type: 'image.remove', id: piece.id } : { type: 'label.remove', id: was.id })}
+            >
               Remove
             </button>
           )}

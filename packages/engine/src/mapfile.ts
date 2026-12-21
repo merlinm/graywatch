@@ -13,6 +13,7 @@ import {
   MAX_OBJECTS,
   type GridMap,
   type MapImage,
+  type PieceLight,
   type MapLabel,
   type Height,
   type LightLevel,
@@ -198,9 +199,27 @@ export function imagesIn(images: unknown, map: { width: number; height: number }
       ...(m.hidden === true ? { hidden: true } : {}),
       ...(m.scenery === true ? { scenery: true } : {}),
       ...(m.look === 'token' ? { look: 'token' as const } : {}),
+      ...lightIn(m.light),
+      ...(m.sign && typeof m.sign === 'object' && name
+        ? {
+            sign:
+              typeof (m.sign as { more?: unknown }).more === 'string' && (m.sign as { more: string }).more.trim()
+                ? { more: (m.sign as { more: string }).more.trim().slice(0, LABEL_LIMITS.more) }
+                : {},
+          }
+        : {}),
     });
   }
   return out;
+}
+
+/** A piece's light as a map file carries it, if it can be read. */
+function lightIn(l: unknown): { light?: PieceLight } {
+  if (!l || typeof l !== 'object') return {};
+  const { brightFt, dimFt, lit } = l as Record<string, unknown>;
+  const ft = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 120;
+  if (!ft(brightFt) || !ft(dimFt) || (brightFt as number) + (dimFt as number) === 0) return {};
+  return { light: { brightFt: brightFt as number, dimFt: dimFt as number, lit: lit !== false } };
 }
 
 /** The intents that put pictures on a new scene. */

@@ -9,6 +9,7 @@ import { Gloom } from './Gloom';
 import { dragImage, imageAt, ImageHandles, ImageLayer, isToken, underCover, type ImageHandle } from './MapImages';
 import {
   statusOf,
+  pieceLights,
   doorOpen,
   doorsOf,
   HEIGHT_CODE,
@@ -287,6 +288,8 @@ export interface BoardProps {
   pickedLabel?: string | null;
   /** A sign's plate clicked: the page opens it (to read, or for the GM to change). Missing: signs cannot be opened. */
   onOpenLabel?(id: string): void;
+  /** A click on a piece that is a sign: open it (to read, or for the GM to change). */
+  onOpenPiece?(id: string): void;
   /** The GM: every sign opens, to be changed. */
   editLabels?: boolean;
   /** Pictures placed on the map, as this viewer may see them, in drawing order; `imageSrc` gives each one's address. */
@@ -3328,11 +3331,14 @@ export function Board(props: BoardProps) {
     if (!lighting || (props.sceneLight ?? 'bright') === 'bright') return [];
     return [
       ...(props.objects ?? []).filter((o) => o.lit).map((o) => ({ id: o.id, at: o.pos, reach: o.brightFt + o.dimFt })),
+      ...pieceLights(map, props.images)
+        .filter((o) => o.lit)
+        .map((o) => ({ id: o.id, at: o.pos, reach: o.brightFt + o.dimFt })),
       ...Object.values(board.creatures)
         .filter((cr) => cr.light && !cr.hidden)
         .map((cr) => ({ id: cr.id, at: cr.pos, reach: LIGHTS[cr.light!].brightFt + LIGHTS[cr.light!].dimFt })),
     ];
-  }, [lighting, props.sceneLight, props.objects, board.creatures]);
+  }, [lighting, props.sceneLight, props.objects, props.images, map, board.creatures]);
   /** Which way a figure's shadow falls (px): away from the nearest light it is in, more the nearer. */
   const shadowOf = (cr: Creature, size: number) => {
     let best: { dx: number; dy: number; d: number; reach: number } | null = null;
@@ -4539,6 +4545,15 @@ export function Board(props: BoardProps) {
       props.onToken(g.id);
     } else {
       if (group.length) props.onGroup?.([]);
+      /* A click on a sign opens it. */
+      const sign =
+        props.onOpenPiece && props.tool === 'inspect' && !props.aiming
+          ? imageAt(
+              (props.images ?? []).filter((m) => m.sign),
+              at(e),
+            )
+          : null;
+      if (sign) return props.onOpenPiece!(sign.id);
       /* A click on bare map picks the shape there, if any (the newest on top); elsewhere, none. */
       if (props.tool === 'inspect' && !props.aiming) props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
       props.onPoint(feet(e));
@@ -5403,6 +5418,7 @@ export function Board(props: BoardProps) {
               w={w}
               h={h}
               outlined={group}
+              picked={props.arrange?.picked}
             />
           )}
           {fog && <canvas ref={fogCanvas} className="fog" style={{ width: w, height: h }} />}

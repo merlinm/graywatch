@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  TOKEN_SIDES,
   LABEL_LIMITS,
   statusOf,
   type MapImage,
@@ -26,7 +27,6 @@ import { api } from '../api';
 import { artUrl } from '../art';
 import { PicturePicker } from '../pictures/PicturePicker';
 import type { Placeable } from '../pictures/pictures';
-import { TOKEN_SIDES } from './MapImages';
 import { ask } from '../dialog';
 import { StatusBadges, statusLine } from '../status';
 import { LoreBlocks, parseLore } from '../lore/LoreText';
@@ -242,7 +242,8 @@ function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPl
       </ul>
       <p className="muted small">
         While this tab is open, click a picture on the map to pick it and drag it to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob
-        above turns it; Shift for no snapping. Delete removes it. Overhead pictures (a roof, a canopy) cover the creatures and turn see-through over one.
+        above turns it; Shift for no snapping. A token's four grips size it, a quarter square to six squares. Delete removes it. Overhead pictures (a roof, a
+        canopy) cover the creatures and turn see-through over one.
       </p>
     </Panel>
   );
@@ -295,6 +296,7 @@ export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['
           </select>
         </label>
       )}
+      <PieceLightFields m={m} submit={submit} />
       <label
         className="check"
         title="Scenery is handled only here, while arranging the map; a loose picture can be dragged, and gathered with tokens, at any time"
@@ -307,6 +309,45 @@ export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['
         <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'back' })}>To the back</button>
       </div>
     </div>
+  );
+}
+
+/** Whether the picked piece gives light, and how far: any piece can (a lantern, a brazier, a glowing crystal). */
+function PieceLightFields({ m, submit }: { m: MapImage; submit: GmHudProps['submit'] }) {
+  const [bright, setBright] = useState(String(m.light?.brightFt ?? 20));
+  const [dim, setDim] = useState(String(m.light?.dimFt ?? 20));
+  const send = () => {
+    const [b, d] = [Number(bright), Number(dim)];
+    if (Number.isInteger(b) && Number.isInteger(d) && (b !== m.light?.brightFt || d !== m.light?.dimFt))
+      void submit({ type: 'image.set', id: m.id, light: { brightFt: b, dimFt: d } });
+  };
+  return (
+    <>
+      <label className="check" title="It lights the ground round it; anyone can light it or put it out (right-click it)">
+        <input
+          type="checkbox"
+          checked={!!m.light}
+          onChange={(e) => void submit({ type: 'image.set', id: m.id, light: e.currentTarget.checked ? { brightFt: 20, dimFt: 20 } : null })}
+        />
+        Gives light
+      </label>
+      {m.light && (
+        <div className="hud-field hud-light">
+          <label>
+            Bright
+            <input type="number" min={0} max={120} step={5} value={bright} onChange={(e) => setBright(e.target.value)} onBlur={send} />
+          </label>
+          <label>
+            Dim
+            <input type="number" min={0} max={120} step={5} value={dim} onChange={(e) => setDim(e.target.value)} onBlur={send} />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={m.light.lit} onChange={(e) => void submit({ type: 'image.lit', id: m.id, lit: e.currentTarget.checked })} />
+            Lit
+          </label>
+        </div>
+      )}
+    </>
   );
 }
 

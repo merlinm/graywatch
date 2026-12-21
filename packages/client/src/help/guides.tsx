@@ -706,15 +706,17 @@ const GM_GUIDE: HelpGuide = {
               only up and down ramps; shooting down from higher ground gets +2 to hit a level. The 3D view shows them.
             </li>
             <li>
-              <b>Lights:</b> right-click the ground to place a torch, lamp or the like. Right-click a light to douse or light it (players can too), move it or
-              remove it. Players carry their own light from their token's right-click menu.
+              <b>Lights:</b> right-click the ground to place a torch, lamp or the like: it goes down as a small lantern token. Right-click a light to douse or
+              light it (players can too), hide it or remove it; drag it in the Map tab to move it. Any picture can give light: pick it and tick{' '}
+              <b>Gives light</b>, then set its bright and dim feet. Players carry their own light from their token's right-click menu.
             </li>
             <li>
               <b>Labels and signs:</b> words on the map. A label is a place's name in large lettering, small, medium or large; players see it once the party has
-              explored that spot. A sign is a marker with a short line that players see while one of them can see it, and click to read the rest. Place them
-              from the GM HUD's <b>Map</b> tab (<b>Add a label</b> or <b>Add a sign</b>, then click the map) or by right-clicking the ground with no token
+              explored that spot. A sign is a signpost token with a short line that players see while one of them can see it, and click to read the rest. Place
+              them from the GM HUD's <b>Map</b> tab (<b>Add a label</b> or <b>Add a sign</b>, then click the map) or by right-clicking the ground with no token
               picked; click a sign, or its pencil in the HUD, to change it. Tick <b>Hidden from players</b> for a note only you see. They belong to the map: a
-              downloaded map takes them along, and a new scene on a library map starts with them.
+              downloaded map takes them along, and a new scene on a library map starts with them. Signs and lights made before they were tokens turn into
+              signpost and lantern tokens the first time the GM opens their scene.
             </li>
             <li>
               <b>Pictures:</b> pictures laid on the map, a rug, a cart, a roof: Graywatch's own or yours. Add them from the GM HUD's <b>Map</b> tab; with that
@@ -724,7 +726,8 @@ const GM_GUIDE: HelpGuide = {
               picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it; tick or untick <b>Scenery</b> on the picked
               one. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the tokens, so
               they move together; Shift-click adds or drops one. Scenery stays put except from the Map tab. Set the picked one's <b>Look</b> to <b>Token</b> to
-              draw it as a round token with its name under it (a crate, a statue): it stands on the squares like a creature, 5 to 30 ft across, never turned.
+              draw it as a round token (a crate, a statue): it stands on the squares like a creature, never turned. Drag one of its four grips to size it, from
+              a quarter square (2.5 ft) up to six squares; a small one shows its name only while picked.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

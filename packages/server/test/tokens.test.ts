@@ -243,7 +243,7 @@ describe('maps added to a campaign', () => {
     expect(cave.body.ok).toBe(true);
     const w = (await gm.call('GET', `/api/scenes/1/${cave.body.sceneId}`)).body;
     expect([w.scene.name, w.scene.light, w.scene.background]).toEqual(['Goblin warren', 'dark', 'builtin/map-goblin-warren.webp']);
-    expect(w.scene.objects.filter((o: { kind: string }) => o.kind === 'light').length).toBeGreaterThan(2);
+    expect(w.scene.images.filter((m: { light?: object }) => m.light).length).toBeGreaterThan(2);
     expect(w.scene.heights).toMatch(/[01]/);
 
     expect((await intent(gm, { campaignId: 1, newScene: true }, { type: 'scene.open', name: 'X', library: 'nowhere' })).status).toBe(400);

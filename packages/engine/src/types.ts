@@ -1782,11 +1782,31 @@ export interface MapImage {
    * floor. Missing: a picture, drawn as it is.
    */
   look?: ImageLook;
+  /**
+   * It gives light (a lantern, a brazier), from the square under its middle
+   * (the nearest open one in it, against a wall). Anyone can light it or put
+   * it out. A hidden one gives none.
+   */
+  light?: PieceLight;
+  /**
+   * A sign: its name is the line on it, and `more` what it says when
+   * clicked. Players see it while one of them can see it.
+   */
+  sign?: PieceSign;
+}
+export interface PieceLight {
+  /** Bright light out to this, dim for `dimFt` beyond: whole feet, 0 to 120 each. */
+  brightFt: number;
+  dimFt: number;
+  lit: boolean;
+}
+export interface PieceSign {
+  more?: string;
 }
 export type ImageLayer = 'floor' | 'over';
 export type ImageLook = 'picture' | 'token';
 /** At most this many pictures on one map; the smallest and largest side in feet; a name's longest. */
-export const IMAGE_LIMITS = { count: 200, minFt: 0.5, maxFt: 400, name: 40 } as const;
+export const IMAGE_LIMITS = { count: 200, minFt: 0.5, maxFt: 400, name: 60 } as const;
 /** One of the pictures that come with Graywatch (public/art/props), placed on any map as it is. */
 export const PROP_ART = /^builtin\/props\/[a-z0-9][a-z0-9-]{0,60}\.svg$/;
 /** What a picture in a library is filed under. */
@@ -2298,6 +2318,8 @@ export type SceneIntent =
       hidden?: boolean;
       scenery?: boolean;
       look?: ImageLook;
+      light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
+      sign?: PieceSign | null;
     }
   /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
   | {
@@ -2313,12 +2335,19 @@ export type SceneIntent =
       hidden?: boolean;
       scenery?: boolean;
       look?: ImageLook;
+      /** Null: it gives no more light, or is no longer a sign. */
+      light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
+      sign?: PieceSign | null;
       to?: 'front' | 'back';
     }
   /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */
   | { type: 'images.shift'; ids: string[]; dx: number; dy: number }
   /** Takes a picture off the map (GM). */
   | { type: 'image.remove'; id: string }
+  /** Lights a piece that gives light, or puts it out (anyone). */
+  | { type: 'image.lit'; id: string; lit: boolean }
+  /** Turns the map's signs and placed lights of old into pieces that carry them, as many as there is room for (GM). */
+  | { type: 'pieces.adopt' }
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
   | { type: 'zone.act'; id: string; point: Cell }
   /** Spiritual Weapon: as its caster's bonus action, move the weapon (optional) and strike a creature next to it (optional). */
@@ -2824,7 +2853,7 @@ export type SceneEvent =
   | { type: 'shape.removed'; id: string }
   | { type: 'shape.moved'; id: string; x: number; y: number }
   | { type: 'object.added'; object: MapObject }
-  | { type: 'object.removed'; id: string }
+  | { type: 'object.removed'; id: string; adopted?: boolean }
   | { type: 'label.added'; label: MapLabel }
   | { type: 'label.set'; id: string; label: MapLabel }
   | { type: 'label.removed'; id: string }

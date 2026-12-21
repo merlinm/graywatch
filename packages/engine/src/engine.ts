@@ -184,6 +184,7 @@ import {
   SUBSTANCE_NAMES,
 } from './types';
 import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
+import { adoptedPieces, tokenAt, tokenSide } from './pieces';
 import { lightCells, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
@@ -595,7 +596,11 @@ function labelOf(c: Ctx, was: MapLabel, ch: { pos?: Cell; text?: string; more?: 
 const tenth = (v: number) => Math.round(v * 10) / 10;
 
 /** A picture as `ch` leaves it: its middle on the map, its size, how far it is turned, its layer, name and whether players may see it. */
-function imageOf(c: Ctx, was: MapImage, ch: Partial<Omit<MapImage, 'id' | 'art'>>): MapImage {
+type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign'>> & {
+  light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
+  sign?: MapImage['sign'] | null;
+};
+function imageOf(c: Ctx, was: MapImage, ch: ImageChange): MapImage {
   const out: MapImage = { ...was };
   const map = board(c).map;
   const num = (v: unknown, what: string) => (typeof v === 'number' && Number.isFinite(v) ? v : fail('invalid', `${what} is a number`));
@@ -638,27 +643,40 @@ function imageOf(c: Ctx, was: MapImage, ch: Partial<Omit<MapImage, 'id' | 'art'>
     if (ch.look === 'token') out.look = 'token';
     else delete out.look;
   }
+  if (ch.light !== undefined) {
+    if (ch.light === null) delete out.light;
+    else {
+      const l = ch.light as unknown as Record<string, unknown>;
+      if (!l || typeof l !== 'object') fail('invalid', 'a light has brightFt and dimFt');
+      const ft = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 120 ? v : fail('invalid', 'a light reaches 0 to 120 ft'));
+      const [brightFt, dimFt] = [ft(l.brightFt), ft(l.dimFt)];
+      if (brightFt + dimFt === 0) fail('invalid', 'a light must reach some way');
+      if (l.lit !== undefined && typeof l.lit !== 'boolean') fail('invalid', 'lit is true or false');
+      out.light = { brightFt, dimFt, lit: typeof l.lit === 'boolean' ? l.lit : (was.light?.lit ?? true) };
+    }
+  }
+  if (ch.sign !== undefined) {
+    if (ch.sign === null) delete out.sign;
+    else {
+      if (!ch.sign || typeof ch.sign !== 'object') fail('invalid', 'a sign is { more }');
+      const more = typeof ch.sign.more === 'string' ? ch.sign.more.trim() : '';
+      if (ch.sign.more !== undefined && typeof ch.sign.more !== 'string') fail('invalid', "a sign's more is words");
+      if (more.length > LABEL_LIMITS.more) fail('invalid', `at most ${LABEL_LIMITS.more} letters when clicked`);
+      out.sign = more ? { more } : {};
+    }
+  }
+  if (out.sign && !out.name) fail('invalid', 'a sign needs some words on it: its name');
   if (out.look === 'token') {
-    /* A token: square, in 5-ft steps, on the squares like a creature (odd sizes in a square's middle, even ones on a corner), never turned, on the floor. */
-    const side = Math.min(
-      TOKEN_LOOK_MAX_FT,
-      Math.max(5, Math.round((ch.w !== undefined || ch.h !== undefined ? Math.max(ch.w ?? 0, ch.h ?? 0) : Math.max(out.w, out.h)) / 5) * 5),
-    );
+    /* A token: square in its sizes (TOKEN_SIDES), on the squares like a creature, never turned, on the floor. */
+    const side = tokenSide(ch.w !== undefined || ch.h !== undefined ? Math.max(ch.w ?? 0, ch.h ?? 0) : Math.max(out.w, out.h));
     out.w = out.h = side;
-    const at = (v: number, max: number) => {
-      const s = (side / 5) % 2 === 1 ? Math.floor(v / 5) * 5 + 2.5 : Math.round(v / 5) * 5;
-      return Math.min(Math.max(s, side / 2), Math.max(side / 2, max - side / 2));
-    };
-    out.x = at(out.x, map.width);
-    out.y = at(out.y, map.height);
+    out.x = tokenAt(out.x, side, map.width);
+    out.y = tokenAt(out.y, side, map.height);
     delete out.rot;
     delete out.layer;
   }
   return out;
 }
-
-/** The largest token-look piece, in feet a side. */
-const TOKEN_LOOK_MAX_FT = 30;
 
 function gmOnly(c: Ctx) {
   if (c.actor.role !== 'gm') fail('forbidden', 'only the GM can do that');
@@ -6987,6 +7005,33 @@ const HANDLERS: Handlers = {
     for (const was of moving) {
       const image = imageOf(c, was, { x: was.x + dx, y: was.y + dy });
       if (image.x !== was.x || image.y !== was.y) scene(c, { type: 'image.set', id: was.id, image });
+    }
+  },
+
+  'image.lit'(c, i) {
+    const m = (c.w.scene.images ?? []).find((x) => x.id === i.id && (!x.hidden || c.actor.role === 'gm')) ?? fail('invalid', 'no such picture');
+    const light = m.light ?? fail('invalid', `the ${(m.name ?? 'picture').toLowerCase()} gives no light`);
+    if (typeof i.lit !== 'boolean') fail('invalid', 'lit is true or false');
+    if (light.lit === i.lit) fail('invalid', `the ${(m.name ?? 'light').toLowerCase()} is already ${i.lit ? 'lit' : 'out'}`);
+    scene(c, { type: 'image.set', id: m.id, image: { ...m, light: { ...light, lit: i.lit } } });
+  },
+
+  'pieces.adopt'(c) {
+    gmOnly(c);
+    const signs = (c.w.scene.labels ?? []).filter((l) => l.kind === 'sign');
+    const lights = (c.w.scene.objects ?? []).filter((o) => o.kind === 'light');
+    const room = IMAGE_LIMITS.count - (c.w.scene.images ?? []).length;
+    if (!signs.length && !lights.length) fail('invalid', 'there are no signs or lights of old to change');
+    if (room <= 0) fail('invalid', `at most ${IMAGE_LIMITS.count} pictures on a map: take some away first`);
+    const made = adoptedPieces(board(c).map, signs, lights);
+    const olds = [
+      ...signs.map((l) => ({ type: 'label.removed' as const, id: l.id })),
+      ...lights.map((o) => ({ type: 'object.removed' as const, id: o.id, adopted: true })),
+    ];
+    let seq = c.w.scene.imageSeq ?? 0;
+    for (const [k, piece] of made.slice(0, room).entries()) {
+      scene(c, olds[k]!);
+      scene(c, { type: 'image.added', image: { id: `im${++seq}`, ...piece } });
     }
   },
 

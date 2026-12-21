@@ -5,7 +5,7 @@
  * them: moving, sizing from a corner or a side, and turning.
  */
 
-import type { MapImage } from '@graywatch/engine';
+import { tokenAt, tokenSide, type MapImage } from '@graywatch/engine';
 
 /** Board pixels a foot (Board's PX). */
 const PX = 10;
@@ -15,12 +15,6 @@ export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look'>;
 
 /** Whether it is drawn as a round token (a crate, a statue) rather than as a picture. */
 export const isToken = (m: Pick<MapImage, 'look'>) => m.look === 'token';
-
-/** A token piece's middle on the squares, like a creature's: odd sizes in a square's middle, even ones on a corner (the engine's rule). */
-export function tokenAt(v: number, side: number, max: number) {
-  const s = (side / 5) % 2 === 1 ? Math.floor(v / 5) * 5 + 2.5 : Math.round(v / 5) * 5;
-  return Math.min(Math.max(s, side / 2), Math.max(side / 2, max - side / 2));
-}
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** A point turned by `deg` degrees clockwise (the board's y runs down). */
@@ -40,13 +34,10 @@ export function onImage(m: ImageShape, p: { x: number; y: number }, slack = 0) {
   return Math.abs(q.x) <= m.w / 2 + slack && Math.abs(q.y) <= m.h / 2 + slack;
 }
 
-/** The sizes a token piece comes in, in feet a side. */
-export const TOKEN_SIDES = [5, 10, 15, 20, 25, 30] as const;
-
 /** A piece as the engine leaves it once it is a token: square in 5-ft steps, on the squares, never turned, on the floor (for the map editor's own copy). */
 export function asToken<T extends Omit<MapImage, 'id'>>(m: T, maxX: number, maxY: number, sized?: boolean): T {
   if (!isToken(m)) return m;
-  const side = Math.min(30, Math.max(5, Math.round((sized ? m.w : Math.max(m.w, m.h)) / 5) * 5));
+  const side = tokenSide(sized ? m.w : Math.max(m.w, m.h));
   const out = { ...m, w: side, h: side, x: tokenAt(m.x, side, maxX), y: tokenAt(m.y, side, maxY) };
   delete out.rot;
   delete out.layer;
@@ -98,6 +89,11 @@ export function dragImage(
     /* A token piece stands on the squares, like a creature. */
     return { ...m, x: tokenAt(m.x + to.x - from.x, m.w, opt.maxX), y: tokenAt(m.y + to.y - from.y, m.h, opt.maxY) };
   }
+  if (isToken(m) && handle !== 'rot') {
+    /* A grip on its rim: the size is twice the pointer's distance from the middle, in the token sizes; it stays on the squares. */
+    const side = tokenSide(2 * Math.max(Math.abs(to.x - m.x), Math.abs(to.y - m.y)));
+    return { ...m, w: side, h: side, x: tokenAt(m.x, side, opt.maxX), y: tokenAt(m.y, side, opt.maxY) };
+  }
   if (handle === 'move') {
     let x = m.x + to.x - from.x;
     let y = m.y + to.y - from.y;
@@ -142,8 +138,8 @@ export function dragImage(
 }
 
 /** The picture drawn, turned about its middle; a token piece as a round token with its name under it. */
-function Picture({ m, src, opacity, ghost }: { m: MapImage; src: string; opacity?: number; ghost?: boolean }) {
-  if (isToken(m)) return <TokenPiece m={m} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} />;
+function Picture({ m, src, opacity, ghost, named }: { m: MapImage; src: string; opacity?: number; ghost?: boolean; named?: boolean }) {
+  if (isToken(m)) return <TokenPiece m={m} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} named={named} />;
   return (
     <image
       href={src}
@@ -160,8 +156,8 @@ function Picture({ m, src, opacity, ghost }: { m: MapImage; src: string; opacity
   );
 }
 
-/** A token piece: its art fitted in a disc with a rim, cut to the circle, and its name under it like a creature's. */
-function TokenPiece({ m, src, opacity }: { m: MapImage; src: string; opacity: number }) {
+/** A token piece: its art fitted in a disc with a rim, cut to the circle, and its name under it like a creature's (a small one's only when picked, but a sign's always); a lit one glows. */
+function TokenPiece({ m, src, opacity, named }: { m: MapImage; src: string; opacity: number; named?: boolean }) {
   const cx = m.x * PX;
   const cy = m.y * PX;
   const r = (m.w / 2) * PX - 2;
@@ -171,10 +167,11 @@ function TokenPiece({ m, src, opacity }: { m: MapImage; src: string; opacity: nu
       <clipPath id={clip}>
         <circle cx={cx} cy={cy} r={r} />
       </clipPath>
+      {m.light?.lit && <circle cx={cx} cy={cy} r={Math.max(r * 2.2, 18)} className="piece-glow" />}
       <circle cx={cx} cy={cy} r={r} className="piece-disc" />
       <image href={src} x={cx - r} y={cy - r} width={2 * r} height={2 * r} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid meet" />
       <circle cx={cx} cy={cy} r={r} className="piece-rim" />
-      {m.name && (
+      {m.name && (m.w >= 5 || named || m.sign) && (
         <text className="token-name" x={cx} y={cy + r + 10}>
           {m.name}
         </text>
@@ -192,6 +189,7 @@ export function ImageLayer({
   className,
   faded,
   outlined,
+  picked,
 }: {
   images: MapImage[];
   src(art: string): string;
@@ -201,12 +199,20 @@ export function ImageLayer({
   faded?: Set<string>;
   /** Ids of those gathered in a group with tokens: a dashed frame round each. */
   outlined?: readonly string[];
+  /** The one the GM picked: a small piece shows its name then. */
+  picked?: string | null;
 }) {
   if (!images.length) return null;
   return (
     <svg className={className} width={w} height={h} aria-hidden="true">
       {images.map((m) => (
-        <Picture key={m.id} m={m} src={src(m.art)} opacity={faded?.has(m.id) ? 0.3 : m.hidden ? 0.6 : 1} />
+        <Picture
+          key={m.id}
+          m={m}
+          src={src(m.art)}
+          opacity={faded?.has(m.id) ? 0.3 : m.hidden ? 0.6 : 1}
+          named={m.id === picked || !!outlined?.includes(m.id)}
+        />
       ))}
       {outlined?.length
         ? images
@@ -257,10 +263,32 @@ export function ImageHandles({ m, w, h, scale }: { m: MapImage; w: number; h: nu
   const hh = (m.h * PX) / 2;
   const knob = 22 * k;
   if (isToken(m))
-    /* A token piece is only moved here: its size is picked in the list, and it never turns. */
+    /* A token piece is moved, or sized from a grip on its rim; it never turns. */
     return (
       <svg className="image-handles" width={w} height={h}>
         <circle cx={cx} cy={cy} r={hw + 2 * k} className="image-frame" strokeWidth={1.5 * k} strokeDasharray={`${6 * k} ${4 * k}`} data-handle="move" />
+        {(
+          [
+            ['n', 0, -1],
+            ['e', 1, 0],
+            ['s', 0, 1],
+            ['w', -1, 0],
+          ] as const
+        ).map(([hd, dx, dy]) => (
+          <rect
+            key={hd}
+            x={cx + dx * (hw + 2 * k) - r}
+            y={cy + dy * (hw + 2 * k) - r}
+            width={2 * r}
+            height={2 * r}
+            className={`image-grip grip-${hd}`}
+            strokeWidth={1.2 * k}
+            data-handle={hd}
+            style={{ cursor: dx ? 'ew-resize' : 'ns-resize' }}
+          >
+            <title>Drag to size it: a quarter square up to six squares</title>
+          </rect>
+        ))}
       </svg>
     );
   const pts: [Exclude<ImageHandle, 'move' | 'rot'>, number, number][] = [

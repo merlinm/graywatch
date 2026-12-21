@@ -287,6 +287,20 @@
    "h": 6
   },
   {
+   "file": "lantern.svg",
+   "name": "Lantern",
+   "category": "furniture",
+   "w": 2.5,
+   "h": 2.5
+  },
+  {
+   "file": "signpost.svg",
+   "name": "Signpost",
+   "category": "structures",
+   "w": 5,
+   "h": 5
+  },
+  {
    "file": "brazier.svg",
    "name": "Brazier",
    "category": "dungeon",

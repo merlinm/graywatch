@@ -8,6 +8,7 @@ export * from './spells';
 export * from './scene';
 export * from './sight';
 export * from './fog';
+export * from './pieces';
 export * from './engine';
 export * from './equal';
 export * from './content';

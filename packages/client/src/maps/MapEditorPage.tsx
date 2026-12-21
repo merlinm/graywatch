@@ -12,9 +12,10 @@ import {
   LABEL_LIMITS,
   IMAGE_LIMITS,
   heightLetters,
+  adoptedPieces,
+  pieceLights,
   MAP_FILE_VERSION,
   mapEdit,
-  MAX_OBJECTS,
   PLACED_LIGHTS,
   rleDecode,
   rleEncode,
@@ -107,10 +108,32 @@ function draftOf(m: StoredMap): Draft {
     name: m.name,
     terrain: rleDecode(m.file.terrain, n) ?? '.'.repeat(n),
     heights: letters ? heightCodes(letters, m.file.version === 1 ? 1 : 2) : null,
+    ...withPieces(
+      { width: m.file.widthFt, height: m.file.heightFt },
+      m.file.labels ?? [],
+      m.file.lights,
+      (m.file.images ?? []).flatMap((x) => (typeof x.art === 'string' ? [{ ...x, art: x.art }] : [])),
+    ),
     light: m.file.light,
-    lights: m.file.lights,
-    labels: m.file.labels ?? [],
-    images: (m.file.images ?? []).flatMap((x) => (typeof x.art === 'string' ? [{ ...x, art: x.art }] : [])),
+  };
+}
+
+/** A map's signs and lights of old made pieces, as a scene opened on it would make them: as many as there is room for among its pictures. */
+function withPieces(
+  map: { width: number; height: number },
+  labels: Draft['labels'],
+  lights: Draft['lights'],
+  images: Draft['images'],
+): Pick<Draft, 'labels' | 'lights' | 'images'> {
+  const signs = labels.filter((l) => l.kind === 'sign');
+  const made = adoptedPieces(map, signs, lights).slice(0, Math.max(0, IMAGE_LIMITS.count - images.length));
+  const signsMade = Math.min(signs.length, made.length);
+  const lightsMade = made.length - signsMade;
+  const keptSigns = new Set(signs.slice(signsMade));
+  return {
+    labels: labels.filter((l) => l.kind !== 'sign' || keptSigns.has(l)),
+    lights: lights.slice(lightsMade),
+    images: [...images, ...made],
   };
 }
 
@@ -243,7 +266,25 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     [draft, owner, mapId, width, height],
   );
   const objects: MapLight[] = useMemo(() => (draft?.lights ?? []).map((l, i) => ({ ...l, id: `ob${i + 1}`, kind: 'light' })), [draft]);
-  const board: RulesBoard | null = useMemo(() => (map ? { map, creatures: {}, heights: draft!.heights, objects, zones: [] } : null), [map, draft, objects]);
+  const board: RulesBoard | null = useMemo(
+    () =>
+      map
+        ? {
+            map,
+            creatures: {},
+            heights: draft!.heights,
+            objects: [
+              ...objects,
+              ...pieceLights(
+                map,
+                draft!.images.map((m, i) => ({ ...m, id: `im${i + 1}` })),
+              ),
+            ],
+            zones: [],
+          }
+        : null,
+    [map, draft, objects],
+  );
 
   if (error) return <p className="error">{error}</p>;
   if (!stored || !draft || !map || !board) return <p className="loading">Loading…</p>;
@@ -255,6 +296,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
 
   const onEdit = (op: EditOp) => {
     if (op.kind === 'click' && tool === 'label') {
+      const sign = draft.images.findIndex((m) => m.sign && Math.hypot(m.x - (op.at.x + 0.5), m.y - (op.at.y + 0.5)) <= Math.max(2.5, m.w / 2 + 1));
+      if (sign >= 0) return setLabelOpen({ piece: { ...draft.images[sign]!, id: `im${sign + 1}` } });
       const near = draft.labels.findIndex((l) => Math.hypot(l.pos.x - op.at.x, l.pos.y - op.at.y) <= 4);
       return setLabelOpen(near >= 0 ? { label: { ...draft.labels[near]!, id: `lb${near + 1}` } } : { add: labelKind, pos: op.at });
     }
@@ -266,8 +309,12 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       if (op.kind === 'click' && tool === 'light') {
         const near = d.lights.findIndex((l) => Math.hypot(l.pos.x - op.at.x, l.pos.y - op.at.y) <= 2);
         if (near >= 0) return { ...d, lights: d.lights.filter((_, i) => i !== near) };
+        const piece = d.images.findIndex((m) => m.light && Math.hypot(m.x - (op.at.x + 0.5), m.y - (op.at.y + 0.5)) <= Math.max(2, m.w / 2 + 0.5));
+        if (piece >= 0) return { ...d, images: d.images.filter((_, i) => i !== piece) };
+        if (d.images.length >= IMAGE_LIMITS.count) return d;
         const kind = PLACED_LIGHTS[lightKind]!;
-        return { ...d, lights: [...d.lights, { pos: op.at, name: kind.name, brightFt: kind.brightFt, dimFt: kind.dimFt, lit: true }].slice(0, MAX_OBJECTS) };
+        const [lantern] = adoptedPieces(t, [], [{ pos: op.at, name: kind.name, brightFt: kind.brightFt, dimFt: kind.dimFt, lit: true }]);
+        return { ...d, images: [...d.images, lantern!] };
       }
       let terrain = d.terrain;
       if (op.kind === 'stroke') terrain = mapEdit.brush(t, op.from, op.to, ft, code);
@@ -308,16 +355,28 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setDraft((d) => {
       if (!d) return d;
       if (i.type === 'image.add') {
-        const { type: _t, ...m } = i;
-        return { ...d, images: [...d.images, asToken(m, width, height)].slice(0, IMAGE_LIMITS.count) };
+        const { type: _t, light, sign, ...m } = i;
+        const made: Omit<MapImage, 'id'> = {
+          ...m,
+          ...(light ? { light: { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? true } } : {}),
+          ...(sign ? { sign } : {}),
+        };
+        return { ...d, images: [...d.images, asToken(made, width, height)].slice(0, IMAGE_LIMITS.count) };
       }
       const at = 'id' in i ? Number(String(i.id).slice(2)) - 1 : -1;
       const was = d.images[at];
       if (!was) return d;
       if (i.type === 'image.remove') return { ...d, images: d.images.filter((_, k) => k !== at) };
+      if (i.type === 'image.lit')
+        return was.light ? { ...d, images: d.images.map((m, k) => (k === at ? { ...m, light: { ...was.light!, lit: i.lit } } : m)) } : d;
       if (i.type !== 'image.set') return d;
       const { type: _t, id: _id, to, ...ch } = i;
-      let now: Omit<MapImage, 'id'> = { ...was, ...ch };
+      const { light, sign, ...plain } = ch;
+      let now: Omit<MapImage, 'id'> = { ...was, ...plain };
+      if (light === null) delete now.light;
+      else if (light) now.light = { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? was.light?.lit ?? true };
+      if (sign === null) delete now.sign;
+      else if (sign) now.sign = sign.more?.trim() ? { more: sign.more.trim() } : {};
       if (now.look !== 'token') delete now.look;
       now = asToken(now, width, height, ch.w !== undefined);
       if (!now.rot) delete now.rot;
@@ -711,7 +770,15 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             onEdit={editable ? onEdit : undefined}
             onMenu={noop}
           />
-          {labelOpen && editable && <LabelModal open={labelOpen} gm submit={labelEdit} onClose={() => setLabelOpen(null)} />}
+          {labelOpen && editable && (
+            <LabelModal
+              open={labelOpen}
+              gm
+              submit={(i) => (i.type.startsWith('image.') ? imageEdit(i) : labelEdit(i))}
+              onClose={() => setLabelOpen(null)}
+              map={{ width, height }}
+            />
+          )}
         </main>
       </div>
     </div>

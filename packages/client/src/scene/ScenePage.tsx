@@ -26,7 +26,10 @@ import {
   CONDITIONS,
   LIGHTS,
   PLACED_LIGHTS,
+  LANTERN_ART,
+  tokenAt,
   type LightKind,
+  type MapImage,
   inSight,
   partyMember,
   partySight,
@@ -1575,6 +1578,16 @@ export function ScenePage({
     return () => ro.disconnect();
   }, [fitFoot, activeId, leftOpen, rightOpen, actor?.id, !!(view && board && scene)]);
 
+  /* Signs and lights of old on this scene: the GM's view makes them pieces, once (the engine keeps every word, whether hidden or lit). */
+  const oldPieces = gm && !!scene && ((scene.objects ?? []).length > 0 || (scene.labels ?? []).some((l) => l.kind === 'sign'));
+  const adopting = useRef('');
+  useEffect(() => {
+    const key = `${campaignId}/${sceneId}`;
+    if (!oldPieces || adopting.current === key) return;
+    adopting.current = key;
+    void submit({ type: 'pieces.adopt' });
+  }, [oldPieces, campaignId, sceneId, submit]);
+
   if (error && !view) return <p className="error">{error}</p>;
   if (!view || !board || !view.map || !scene) return <p className="loading">Loading…</p>;
   const viewMode = effectiveMode(mapView, !!scene.background);
@@ -2188,7 +2201,17 @@ export function ScenePage({
   };
   /* Pictures placed on the map: the GM sees hidden ones with the HUD open; players are never sent them, and fog covers the rest. */
   const images = scene.images ?? [];
-  const shownImages = gm && !hud ? images.filter((m) => !m.hidden) : images;
+  /* A sign piece, like a sign: players see it only while one of them can see it. */
+  const signInSight = (m: MapImage) =>
+    !fog ||
+    fog.tint ||
+    (fog.cells[Math.min(board.map.height - 1, Math.floor(m.y)) * board.map.width + Math.min(board.map.width - 1, Math.floor(m.x))] ?? 0) >= 2;
+  const shownImages = gm ? (hud ? images : images.filter((m) => !m.hidden)) : images.filter((m) => !m.sign || signInSight(m));
+  /* The sign or light piece at a point (feet from the cell's corner): one this viewer sees. */
+  const pieceAt = (p: Cell) =>
+    shownImages
+      .filter((m) => (m.sign || m.light) && Math.hypot(m.x - (p.x + 0.5), m.y - (p.y + 0.5)) <= Math.max(2.5, m.w / 2 + 1))
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   const arranging = gm && hud && mapTab && !action;
   const imagePicked = arranging && pickedImage ? images.find((m) => m.id === pickedImage) : undefined;
   keys.current.remove = imagePicked
@@ -2415,7 +2438,25 @@ export function ScenePage({
     if (who?.spellcasting?.spells.length) pushCast(items, who);
     if (gm && clip) items.push({ label: `Paste ${clip.name}`, note: clip.hidden ? 'hidden · Ctrl+V' : 'Ctrl+V', run: () => paste(menu.p) });
     items.push({ label: 'Ping here', run: () => feed.current?.mark(menu.p) });
-    /* A placed light here (one the viewer has seen): light or douse it; the GM moves or removes it. */
+    /* A piece here that gives light or is a sign: light or douse it, read it; the GM changes, hides or removes it (and moves it by dragging, from the Map tab). */
+    const pc = pieceAt(menu.p);
+    if (pc) {
+      const what = (pc.name ?? (pc.sign ? 'sign' : 'light')).toLowerCase();
+      if (pc.light) {
+        const flip: SceneIntent = { type: 'image.lit', id: pc.id, lit: !pc.light.lit };
+        items.push({ label: pc.light.lit ? `Douse the ${what}` : `Light the ${what}`, reason: dryRun(world, me_, flip), run: run(flip) });
+      }
+      if (pc.sign && !gm && pc.sign.more) items.push({ label: `Read “${pc.name}”`, run: () => setLabelOpen({ piece: pc }) });
+      if (gm) {
+        if (pc.sign) items.push({ label: 'Change the sign…', note: pc.name, run: () => setLabelOpen({ piece: pc }) });
+        items.push({
+          label: pc.hidden ? `Show the ${what} to players` : `Hide the ${what} from players`,
+          run: run({ type: 'image.set', id: pc.id, hidden: !pc.hidden }),
+        });
+        items.push({ label: `Remove the ${what}`, run: run({ type: 'image.remove', id: pc.id }) });
+      }
+    }
+    /* A placed light of old here (one the viewer has seen): light or douse it; the GM moves or removes it. */
     const obj = objectAt(menu.p);
     if (obj) {
       const what = obj.name.toLowerCase();
@@ -2428,7 +2469,18 @@ export function ScenePage({
     }
     if (gm) {
       const lights: Option[] = PLACED_LIGHTS.map((l) => {
-        const intent: SceneIntent = { type: 'object.add', kind: 'light', pos: menu.p, name: l.name, brightFt: l.brightFt, dimFt: l.dimFt };
+        const intent: SceneIntent = {
+          type: 'image.add',
+          art: LANTERN_ART,
+          x: tokenAt(menu.p.x + 0.5, 2.5, board.map.width),
+          y: tokenAt(menu.p.y + 0.5, 2.5, board.map.height),
+          w: 2.5,
+          h: 2.5,
+          look: 'token',
+          scenery: true,
+          name: l.name,
+          light: { brightFt: l.brightFt, dimFt: l.dimFt },
+        };
         return {
           label: l.name,
           note: l.brightFt ? `bright ${l.brightFt} ft, dim ${l.dimFt} ft more` : `dim ${l.dimFt} ft`,
@@ -3125,6 +3177,10 @@ export function ScenePage({
               const l = labels.find((x) => x.id === id);
               if (l) setLabelOpen({ label: l });
             }}
+            onOpenPiece={(id) => {
+              const m = shownImages.find((x) => x.id === id);
+              if (m?.sign && (gm || m.sign.more)) setLabelOpen({ piece: m });
+            }}
             targets={action?.kind === 'cast' || action?.kind === 'attack' ? (action.targets ?? []) : []}
             candidates={candidates}
             path={preview.path}
@@ -3792,7 +3848,7 @@ export function ScenePage({
             />
           )}
 
-          {labelOpen && <LabelModal open={labelOpen} gm={gm} submit={submit} onClose={() => setLabelOpen(null)} />}
+          {labelOpen && <LabelModal open={labelOpen} gm={gm} submit={submit} onClose={() => setLabelOpen(null)} map={board.map} />}
           <PromptModal scene={scene} board={board} mine={mine} answers={answersFor} gm={gm} submit={submit} />
           {gm && effectFor && board?.creatures[effectFor] && (
             <EffectModal

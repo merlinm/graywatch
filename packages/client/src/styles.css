@@ -18836,6 +18836,15 @@ button.link.danger {
   gap: 3px;
   font-weight: 600;
 }
+/* A piece's light: bright and dim side by side, and whether it is lit. */
+.hud-field.hud-light {
+  flex-direction: row;
+  align-items: end;
+  gap: 8px;
+}
+.hud-light input[type='number'] {
+  width: 4.5em;
+}
 .hud-field input,
 .hud-field textarea {
   font: 13px var(--serif);
@@ -18863,6 +18872,10 @@ button.link.danger {
   fill: none;
   stroke: #b9a77f;
   stroke-width: 2px;
+}
+.piece-glow {
+  fill: rgba(255, 196, 80, 0.28);
+  filter: blur(4px);
 }
 .map-piece.hidden {
   filter: grayscale(0.6);
