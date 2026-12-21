@@ -20,7 +20,18 @@ import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { classText, nameOf } from '../home/Home';
 import { DiscordSwitch } from './DiscordSwitch';
 import { MapIntake } from './MapIntake';
-import { gridCrop, MAP_FILE_ACCEPT, mapNameOf, mapPictureOf, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from '../maps/mapFiles';
+import {
+  gridCrop,
+  MAP_FILE_ACCEPT,
+  mapNameOf,
+  mapPictureOf,
+  imageSize,
+  pickFile,
+  readMapFileData,
+  squaresOf,
+  withOwnImages,
+  type MapFileData,
+} from '../maps/mapFiles';
 
 const MAX_SQUARES = 80;
 const clampSquares = (n: number) => Math.max(1, Math.min(MAX_SQUARES, Math.round(n) || 1));
@@ -367,7 +378,7 @@ function AddMap({
         const pic = start.data.picture;
         const made = await api<StoredMapEntry>('POST', '/maps', {
           name: name.trim(),
-          mapFile: { ...start.data, picture: pic && 'builtin' in pic ? pic : null },
+          mapFile: { ...(await withOwnImages(start.data)), picture: pic && 'builtin' in pic ? pic : null },
         });
         if (pic && 'data' in pic) await upload(`/maps/${made.accountId}/${made.mapId}/picture`, await mapPictureOf(pic));
         else if (start.picture) {

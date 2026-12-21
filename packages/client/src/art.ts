@@ -3,10 +3,12 @@
 /**
  * builtin/<file> ships with the client (public/art); c<n> is one of the
  * campaign's images; p<n> is one of a character's own (its portrait), so
- * it needs the character's id.
+ * it needs the character's id; a<account>.<n> is a picture placed on one
+ * of that account's library maps.
  */
 export function artUrl(art: string, campaignId: number | null, characterId?: string | number): string {
   if (art.startsWith('builtin/')) return `/art/${art.slice(8)}`;
+  if (/^a\d+\.\d+$/.test(art)) return `/api/images/${art.slice(1).replace('.', '/')}`;
   if (art.startsWith('m')) return `/api/campaigns/${campaignId}/map-pictures/${art.slice(1).replace('.', '/')}`;
   if (art.startsWith('p')) return `/api/characters/${characterId}/pictures/${art.slice(1)}`;
   return `/api/campaigns/${campaignId}/assets/${art.slice(1)}`;

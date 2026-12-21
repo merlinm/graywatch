@@ -18846,3 +18846,79 @@ button.link.danger {
   align-items: center;
   gap: 6px;
 }
+
+/* ---------- pictures placed on the map ---------- */
+.zoomer svg.map-images,
+.zoomer canvas.fog-over {
+  pointer-events: none;
+}
+.map-image.hidden {
+  filter: grayscale(0.6);
+}
+/* The picked picture's frame and handles: only the handles take the pointer. */
+.zoomer svg.image-handles {
+  pointer-events: none;
+  overflow: visible;
+}
+.image-frame {
+  fill: none;
+  stroke: #f2c14e;
+  pointer-events: none;
+}
+.image-stalk {
+  stroke: #f2c14e;
+}
+.image-grip,
+.image-knob {
+  fill: #fffdf8;
+  stroke: #7a5a12;
+  pointer-events: all;
+}
+.image-knob {
+  cursor: grab;
+}
+/* The HUD's pictures: those used before, to place again; a thumbnail on each placed one's row; the picked one's exact numbers. */
+.hud-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.hud-stamps button {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 5px;
+  background: repeating-conic-gradient(#ddd 0 25%, #f6f6f6 0 50%) 0 0 / 10px 10px;
+}
+.hud-stamps button.on {
+  outline: 2px solid #f2c14e;
+}
+.hud-stamps img,
+.hud-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.hud-thumb {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.hud-picked-image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px dashed #f2c14e;
+  border-radius: 6px;
+}
+.hud-picked-image .hud-row {
+  display: flex;
+  gap: 6px;
+}
+.hud-picked-image .hud-row input {
+  width: 60px;
+}

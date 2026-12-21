@@ -99,8 +99,10 @@ import {
   LIGHTS,
   MAX_OBJECTS,
   LABEL_LIMITS,
+  IMAGE_LIMITS,
   type LabelSize,
   type MapLabel,
+  type MapImage,
   INCAPACITATING,
   RuleError,
   type Ability,
@@ -585,6 +587,46 @@ function labelOf(c: Ctx, was: MapLabel, ch: { pos?: Cell; text?: string; more?: 
     else delete out.hidden;
   }
   if (!out.text) fail('invalid', `a ${was.kind} needs some words`);
+  return out;
+}
+
+/** Feet or degrees kept to a tenth. */
+const tenth = (v: number) => Math.round(v * 10) / 10;
+
+/** A picture as `ch` leaves it: its middle on the map, its size, how far it is turned, its layer, name and whether players may see it. */
+function imageOf(c: Ctx, was: MapImage, ch: Partial<Omit<MapImage, 'id' | 'art'>>): MapImage {
+  const out: MapImage = { ...was };
+  const map = board(c).map;
+  const num = (v: unknown, what: string) => (typeof v === 'number' && Number.isFinite(v) ? v : fail('invalid', `${what} is a number`));
+  if (ch.x !== undefined) out.x = tenth(Math.min(map.width, Math.max(0, num(ch.x, 'x'))));
+  if (ch.y !== undefined) out.y = tenth(Math.min(map.height, Math.max(0, num(ch.y, 'y'))));
+  for (const k of ['w', 'h'] as const)
+    if (ch[k] !== undefined) {
+      const v = tenth(num(ch[k], k === 'w' ? 'width' : 'height'));
+      if (v < IMAGE_LIMITS.minFt || v > IMAGE_LIMITS.maxFt) fail('invalid', `a picture is ${IMAGE_LIMITS.minFt} to ${IMAGE_LIMITS.maxFt} ft a side`);
+      out[k] = v;
+    }
+  if (ch.rot !== undefined) {
+    const r = tenth(((num(ch.rot, 'rot') % 360) + 360) % 360) % 360;
+    if (r) out.rot = r;
+    else delete out.rot;
+  }
+  if (ch.layer !== undefined) {
+    if (ch.layer !== 'floor' && ch.layer !== 'over') fail('invalid', 'a layer is floor or over');
+    if (ch.layer === 'over') out.layer = 'over';
+    else delete out.layer;
+  }
+  if (ch.name !== undefined) {
+    const name = typeof ch.name === 'string' ? ch.name.replace(/\s+/g, ' ').trim() : '';
+    if (name.length > IMAGE_LIMITS.name) fail('invalid', `at most ${IMAGE_LIMITS.name} letters in a picture's name`);
+    if (name) out.name = name;
+    else delete out.name;
+  }
+  if (ch.hidden !== undefined) {
+    if (typeof ch.hidden !== 'boolean') fail('invalid', 'hidden is true or false');
+    if (ch.hidden) out.hidden = true;
+    else delete out.hidden;
+  }
   return out;
 }
 
@@ -6863,6 +6905,47 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     const was = (c.w.scene.labels ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such label');
     scene(c, { type: 'label.removed', id: was.id });
+  },
+
+  'image.add'(c, i) {
+    gmOnly(c);
+    const images = c.w.scene.images ?? [];
+    if (images.length >= IMAGE_LIMITS.count) fail('invalid', `at most ${IMAGE_LIMITS.count} pictures on a map: take some away first`);
+    if (typeof i.art !== 'string' || !/^c\d{1,9}$/.test(i.art)) fail('invalid', "art is one of the campaign's pictures");
+    const id = `im${(c.w.scene.imageSeq ?? 0) + 1}`;
+    const { type: _t, art, ...ch } = i;
+    const image = imageOf(c, { id, art, x: 0, y: 0, w: 5, h: 5 }, ch);
+    scene(c, { type: 'image.added', image });
+  },
+
+  'image.set'(c, i) {
+    gmOnly(c);
+    const images = c.w.scene.images ?? [];
+    const was = images.find((x) => x.id === i.id) ?? fail('invalid', 'no such picture');
+    const { type: _t, id: _id, to, ...ch } = i;
+    const image = imageOf(c, was, ch);
+    if (to !== undefined && to !== 'front' && to !== 'back') fail('invalid', 'to is front or back');
+    /* The layers are drawn apart, so front and back are within its layer: drawn last of all, or before the first of its layer. */
+    const rest = images.filter((x) => x.id !== was.id);
+    const at =
+      to === 'front'
+        ? rest.length
+        : to === 'back'
+          ? Math.max(
+              0,
+              rest.findIndex((x) => (x.layer ?? 'floor') === (image.layer ?? 'floor')),
+            )
+          : undefined;
+    const ids = (list: MapImage[]) => list.map((x) => x.id).join();
+    const moved = at !== undefined && ids([...rest.slice(0, at), image, ...rest.slice(at)]) !== ids(images);
+    if (JSON.stringify(image) === JSON.stringify(was) && !moved) fail('invalid', 'nothing to change');
+    scene(c, { type: 'image.set', id: was.id, image, ...(moved ? { at } : {}) });
+  },
+
+  'image.remove'(c, i) {
+    gmOnly(c);
+    const was = (c.w.scene.images ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such picture');
+    scene(c, { type: 'image.removed', id: was.id });
   },
 
   'object.remove'(c, i) {

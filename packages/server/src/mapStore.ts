@@ -11,6 +11,8 @@ import {
   doorsOf,
   HEIGHT_CODE,
   heightLetters,
+  imageSteps,
+  imagesIn,
   labelsOf,
   MAP_FILE_FORMAT,
   MAP_FILE_VERSION,
@@ -20,10 +22,16 @@ import {
   rleEncode,
   type LightLevel,
   type MapFile,
+  type MapImage,
   type SceneState,
 } from '@graywatch/engine';
 import type { Db } from './store';
-import { campaignAsset, type Image } from './assets';
+import { accountImagesById, campaignAsset, embedded, type Image } from './assets';
+
+/** A library map's placed pictures: its owner's own (a<account>.<n>). */
+const ownArt = (accountId: number) => new RegExp(`^a${accountId}\\.\\d{1,9}$`);
+/** The number of an account's picture in a<account>.<n>. */
+const imageNo = (art: string) => Number(art.slice(art.indexOf('.') + 1));
 
 /** A map in the library as the map page and "Add a map" see it. */
 export interface LibraryEntry {
@@ -55,6 +63,8 @@ export interface MapDetails {
   lights?: MapFile['lights'];
   /** Labels and signs. Missing: none. */
   labels?: MapFile['labels'];
+  /** Pictures placed on it, their art the owner's (a<account>.<n>). Missing: none. */
+  images?: Omit<MapImage, 'id'>[];
 }
 
 interface MapRow {
@@ -121,6 +131,7 @@ function fileOf(r: MapRow): MapFile {
     light: r.details.light ?? 'bright',
     lights: r.details.lights ?? [],
     labels: r.details.labels ?? [],
+    images: r.details.images ?? [],
   };
 }
 
@@ -153,6 +164,15 @@ export async function storedMapFile(db: Db, accountId: number, owner: number, ma
     const img = await ownPicture(db, r.account_id, r.map_id);
     if (img) file.picture = { mime: img.mime, data: Buffer.from(img.bytes).toString('base64') };
   }
+  const placed = await accountImagesById(
+    db,
+    r.account_id,
+    (r.details.images ?? []).map((m) => imageNo(m.art)),
+  );
+  file.images = (r.details.images ?? []).flatMap((m) => {
+    const img = placed.get(imageNo(m.art));
+    return img ? [{ ...m, art: embedded(img) }] : [];
+  });
   return file;
 }
 
@@ -198,7 +218,7 @@ export class MapSaveError extends Error {}
  * as the file leaves them), and its heights, light and lights. Throws
  * MapSaveError when it is not one that can be played.
  */
-function readStored(f: unknown): { name: string; width: number; height: number; terrain: string; details: MapDetails } {
+function readStored(f: unknown, accountId: number): { name: string; width: number; height: number; terrain: string; details: MapDetails } {
   let read: ReturnType<typeof readMapFile>;
   try {
     read = readMapFile(f);
@@ -231,7 +251,8 @@ function readStored(f: unknown): { name: string; width: number; height: number; 
       heights = cells.join('');
     }
   }
-  return { name: read.name, width, height, terrain: t.join(''), details: { heights, light, lights, labels } };
+  const images = imagesIn((f as { images?: unknown }).images, { width, height }, ownArt(accountId));
+  return { name: read.name, width, height, terrain: t.join(''), details: { heights, light, lights, labels, images } };
 }
 
 /**
@@ -247,7 +268,7 @@ export async function saveStoredMap(db: Db, accountId: number, mapId: number, bo
   const f = (b.file ?? {}) as Partial<MapFile>;
   if (f.widthFt !== r.width || f.heightFt !== r.height) throw new MapSaveError(`the map stays ${r.width} × ${r.height} ft`);
   /* The map page sends the version its letters are in; one from before versions said so meant 1. */
-  const read = readStored({ ...f, format: MAP_FILE_FORMAT, version: f.version === MAP_FILE_VERSION ? MAP_FILE_VERSION : 1, doors: {} });
+  const read = readStored({ ...f, format: MAP_FILE_FORMAT, version: f.version === MAP_FILE_VERSION ? MAP_FILE_VERSION : 1, doors: {} }, accountId);
   await db.query('SELECT gw.map_save($1, $2, $3, $4, $5, $6, $7)', [
     accountId,
     mapId,
@@ -278,7 +299,7 @@ export async function createStoredMap(db: Db, accountId: number, body: unknown):
   let made: ReturnType<typeof readStored>;
   let picture: string | null = null;
   if (b.mapFile !== undefined) {
-    made = readStored(b.mapFile);
+    made = readStored(b.mapFile, accountId);
     const pic = (b.mapFile as { picture?: { builtin?: unknown } }).picture;
     if (typeof pic?.builtin === 'string' && /^builtin\/[a-z0-9][\w.-]{0,80}$/.test(pic.builtin)) picture = pic.builtin;
   } else {
@@ -317,10 +338,11 @@ export async function deleteStoredMap(db: Db, accountId: number, mapId: number):
 
 /**
  * What a scene on a library map opens with: the map (owner and id), its
- * name, its picture copied into the campaign, and the intents that put
- * its heights, light, lights and labels on the scene. Null: no such map to see.
+ * name, its picture (shared), and the intents that put its heights, light,
+ * lights, labels and placed pictures (copied into the campaign) on the
+ * scene. Null: no such map to see.
  */
-export async function openingOf(db: Db, accountId: number, owner: number, mapId: number) {
+export async function openingOf(db: Db, accountId: number, campaignId: number, owner: number, mapId: number) {
   const r = await mapRow(db, accountId, owner, mapId);
   if (!r) return null;
   let background: string | null = null;
@@ -329,6 +351,16 @@ export async function openingOf(db: Db, accountId: number, owner: number, mapId:
   if (pic?.startsWith('builtin/')) background = pic;
   else if (pic && (await ownPicture(db, r.account_id, r.map_id))) background = `m${r.account_id}.${r.map_id}`;
   const { steps } = readMapFile(fileOf(r));
+  const images = imagesIn(r.details.images, { width: r.width, height: r.height }, ownArt(r.account_id));
+  if (images.length) {
+    const copies = await db.query<{ image_id: number; asset_id: number }>('SELECT image_id, asset_id FROM gw.account_images_to_campaign($1, $2, $3)', [
+      campaignId,
+      r.account_id,
+      [...new Set(images.map((m) => imageNo(m.art)))],
+    ]);
+    const asset = new Map(copies.rows.map((x) => [x.image_id, x.asset_id]));
+    steps.push(...imageSteps(images.flatMap((m) => (asset.has(imageNo(m.art)) ? [{ ...m, art: `c${asset.get(imageNo(m.art))}` }] : []))));
+  }
   return { fromMap: { accountId: r.account_id, mapId: r.map_id }, name: r.name, background, steps };
 }
 
@@ -352,6 +384,21 @@ export async function rememberMap(db: Db, accountId: number, campaignId: number,
     light: scene.light ?? 'bright',
     lights: (scene.objects ?? []).filter((o) => o.kind === 'light').map(({ pos, name, brightFt, dimFt, lit }) => ({ pos, name, brightFt, dimFt, lit })),
     labels: labelsOf(scene),
+    images: [],
   };
+  /* Its placed pictures, copied into the GM's own for the library map. */
+  const placed = (scene.images ?? []).filter((m) => /^c\d+$/.test(m.art));
+  if (placed.length) {
+    const copies = await db.query<{ asset_id: number; image_id: number }>('SELECT asset_id, image_id FROM gw.campaign_images_to_account($1, $2, $3)', [
+      accountId,
+      campaignId,
+      [...new Set(placed.map((m) => Number(m.art.slice(1))))],
+    ]);
+    const image = new Map(copies.rows.map((x) => [x.asset_id, x.image_id]));
+    details.images = placed.flatMap(({ id: _id, ...m }) => {
+      const n = image.get(Number(m.art.slice(1)));
+      return n ? [{ ...m, art: `a${accountId}.${n}` }] : [];
+    });
+  }
   await db.query('SELECT gw.map_remember($1, $2, $3, $4, $5)', [accountId, Number(m[2]), picture, JSON.stringify(details), libraryId ?? null]);
 }

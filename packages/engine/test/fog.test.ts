@@ -245,6 +245,43 @@ describe('the fog of war', () => {
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
   });
+
+  it('pictures: the GM places, moves, sizes, turns, layers, orders, hides and removes them', () => {
+    const t = new Table({ rows: ROOMS });
+    const rug = { type: 'image.add', art: 'c7', x: 12.34, y: 8, w: 10, h: 5, rot: -90, name: '  Red   rug ' } as const;
+    expect(t.refuse(rug, ana)).toBe('forbidden');
+    expect(t.refuse({ ...rug, art: 'builtin/x.webp' })).toBe('invalid');
+    expect(t.refuse({ ...rug, w: 0.2 })).toBe('invalid');
+    expect(t.refuse({ ...rug, h: 9999 })).toBe('invalid');
+    expect(t.refuse({ ...rug, layer: 'sky' as 'over' })).toBe('invalid');
+    t.do(rug);
+    t.do({ type: 'image.add', art: 'c8', x: 999, y: -5, w: 20, h: 20, layer: 'over', hidden: true });
+    t.do({ type: 'image.add', art: 'c9', x: 5, y: 5, w: 5, h: 5, rot: 360 });
+    expect(t.w.scene.images).toEqual([
+      { id: 'im1', art: 'c7', x: 12.3, y: 8, w: 10, h: 5, rot: 270, name: 'Red rug' },
+      { id: 'im2', art: 'c8', x: t.w.map!.width, y: 0, w: 20, h: 20, layer: 'over', hidden: true },
+      { id: 'im3', art: 'c9', x: 5, y: 5, w: 5, h: 5 },
+    ]);
+    expect(t.refuse({ type: 'image.set', id: 'im1', x: 1 }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'image.set', id: 'im1', x: 12.3 })).toBe('invalid');
+    expect(t.refuse({ type: 'image.set', id: 'im9', x: 1 })).toBe('invalid');
+    /* im3 is already the last floor picture drawn: to the front changes nothing. */
+    expect(t.refuse({ type: 'image.set', id: 'im3', to: 'front' })).toBe('invalid');
+    t.do({ type: 'image.set', id: 'im1', x: 20, y: 10.05, w: 7.5, rot: 0, name: '', to: 'front' });
+    t.do({ type: 'image.set', id: 'im2', layer: 'floor', hidden: false, to: 'back' });
+    expect(t.w.scene.images).toEqual([
+      { id: 'im2', art: 'c8', x: t.w.map!.width, y: 0, w: 20, h: 20 },
+      { id: 'im3', art: 'c9', x: 5, y: 5, w: 5, h: 5 },
+      { id: 'im1', art: 'c7', x: 20, y: 10.1, w: 7.5, h: 5 },
+    ]);
+    expect(t.refuse({ type: 'image.remove', id: 'im1' }, ana)).toBe('forbidden');
+    t.do({ type: 'image.remove', id: 'im3' });
+    t.do(rug);
+    expect(t.w.scene.images!.map((m) => m.id)).toEqual(['im2', 'im1', 'im4']);
+
+    const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
+    expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
+  });
 });
 
 describe('the fog in blocks', () => {

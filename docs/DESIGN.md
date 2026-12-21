@@ -340,6 +340,18 @@ and a list of steps built from a few primitives:
   `label.*` events at all (their page reloads the scene). Map files and
   library maps carry them (`labels`), so a downloaded map takes them along and
   a new scene on a library map starts with them; the map page edits them too.
+- **Pictures on the map.** The GM's own pictures laid on it, part of the map
+  (`SceneState.images`, `MapImage`: centre, size and turn in feet and degrees,
+  a floor or overhead layer, a name, hidden; intents `image.add`,
+  `image.set`, `image.remove`, the GM's alone; drawing order is the list's).
+  A scene's art is a campaign asset of kind `stamp`; a library map's is the
+  owner's own picture (`gw.account_image`, `a<account>.<n>`), copied into the
+  campaign when a scene opens on it and back when a scene is remembered. Floor
+  pictures sit under the fog and the creatures; overhead ones over the
+  creatures, see-through above a shown one, with the fog drawn again over them
+  for players. Players are sent no hidden picture and no `image.*` events.
+  Downloads carry the pictures inside the file; reading one uploads them to
+  the reader's own pictures first.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it
@@ -1119,7 +1131,7 @@ Settled with the project owner (2026-12-11); colours come later.
 Edits are a draft in the page until saved. Undo and redo (buttons, Ctrl+Z,
 Ctrl+Shift+Z or Ctrl+Y) step through the draft, up to 100 steps: one per
 gesture (a whole brush drag, a wall, a room, a fill, a door, a height box, a
-light, a label or sign, the light level, flattening, a revert). The name and sharing are not
+light, a label or sign, a picture's change, the light level, flattening, a revert). The name and sharing are not
 steps and undo leaves them alone; saving keeps the history.
 
 ## Deleting a map from a campaign

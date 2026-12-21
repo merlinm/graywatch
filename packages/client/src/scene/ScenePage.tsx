@@ -132,6 +132,7 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
+import { startSize } from './MapImages';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -304,6 +305,10 @@ export function ScenePage({
   /* Labels and signs: the one picked in the HUD's list, and the one opened (to read, add or change). */
   const [pickedLabel, setPickedLabel] = useState<string | null>(null);
   const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
+  /* Pictures placed on the map: the one the GM has picked; one waiting for a click to be placed (its art and starting size); whether the HUD's Map tab is open (then the GM arranges them). */
+  const [pickedImage, setPickedImage] = useState<string | null>(null);
+  const [placingImage, setPlacingImage] = useState<{ art: string; w: number; h: number } | null>(null);
+  const [mapTab, setMapTab] = useState(false);
   const [pickedArea, setPickedArea] = useState<string | null>(null);
   const [lightMenu, setLightMenu] = useState(false);
   const [gmTab, setGmTab] = useState<'encounter' | 'tokens' | 'sheet'>('encounter');
@@ -1052,6 +1057,8 @@ export function ScenePage({
         setAction(null);
         setInspect(null);
         setMovingObj(null);
+        setPlacingImage(null);
+        setPickedImage(null);
         setGroup([]);
         return;
       }
@@ -1596,7 +1603,7 @@ export function ScenePage({
     /* A waymark under a creature (a staked one): its square counts as the click. */
     if (action?.kind === 'link' && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
     /* Placing or moving a label or sign (or moving a light): a token in the way counts as its square. */
-    if (movingObj && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
+    if ((movingObj || placingImage) && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
     if (action?.kind === 'target' && actor && id !== actor.id) {
       if (await submit(targetIntent(action, actor.id, id))) setAction(null);
       return;
@@ -1736,6 +1743,16 @@ export function ScenePage({
   };
 
   const onPoint = async (p: Cell) => {
+    if (placingImage) {
+      const { art, w, h } = placingImage;
+      setPlacingImage(null);
+      /* Its left and top edges on whole feet, about the spot clicked. */
+      const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
+      const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
+      const id = `im${(scene?.imageSeq ?? 0) + 1}`;
+      if (await submit({ type: 'image.add', art, x, y, w, h })) setPickedImage(id);
+      return;
+    }
     if (movingObj?.startsWith('new:')) {
       setMovingObj(null);
       setLabelOpen({ add: movingObj === 'new:label' ? 'label' : 'sign', pos: p });
@@ -2143,7 +2160,21 @@ export function ScenePage({
     setTool('inspect');
     setPickedShape(id);
   };
-  keys.current.remove = shapePicked && canRemoveShape(shapePicked) ? () => removeShape(shapePicked) : picked ? () => removeToken(picked.id) : null;
+  /* Pictures placed on the map: the GM sees hidden ones with the HUD open; players are never sent them, and fog covers the rest. */
+  const images = scene.images ?? [];
+  const shownImages = gm && !hud ? images.filter((m) => !m.hidden) : images;
+  const arranging = gm && hud && mapTab && !action;
+  const imagePicked = arranging && pickedImage ? images.find((m) => m.id === pickedImage) : undefined;
+  keys.current.remove = imagePicked
+    ? () => {
+        void submit({ type: 'image.remove', id: imagePicked.id });
+        setPickedImage(null);
+      }
+    : shapePicked && canRemoveShape(shapePicked)
+      ? () => removeShape(shapePicked)
+      : picked
+        ? () => removeToken(picked.id)
+        : null;
   keys.current.copy = picked?.kind === 'monster' ? () => copyToken(picked.id) : null;
   keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
   const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: artFor(dragging, monsterArt) } : null;
@@ -2428,6 +2459,7 @@ export function ScenePage({
   }
 
   const hint = (() => {
+    if (placingImage) return 'Click where the picture goes (Esc: stop).';
     if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
     if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
     if (movingObj) return `Click where the ${(scene?.objects ?? []).find((o) => o.id === movingObj)?.name.toLowerCase() ?? 'light'} goes (Esc: leave it).`;
@@ -3049,6 +3081,17 @@ export function ScenePage({
             fall={fall}
             gloom={!!scene.gloom && !gm}
             highlights={hudAreas}
+            images={shownImages}
+            imageSrc={(a: string) => artUrl(a, campaignId)}
+            arrange={
+              arranging
+                ? {
+                    picked: pickedImage,
+                    onPick: setPickedImage,
+                    onChange: (id, to) => void submit({ type: 'image.set', id, ...to }),
+                  }
+                : null
+            }
             labels={shownLabels}
             pickedLabel={gm && hud ? pickedLabel : null}
             editLabels={gm}
@@ -3331,6 +3374,20 @@ export function ScenePage({
               onPlace={(kind) => setMovingObj((m) => (m === `new:${kind}` ? null : kind && `new:${kind}`))}
               pickedLabel={pickedLabel}
               setPickedLabel={setPickedLabel}
+              images={images}
+              pickedImage={pickedImage}
+              setPickedImage={setPickedImage}
+              placingImage={placingImage?.art ?? null}
+              onPlaceImage={(art) => {
+                if (!art || placingImage?.art === art) return setPlacingImage(null);
+                setMovingObj(null);
+                /* Its starting size from the picture's own shape: the long side 10 ft. */
+                const img = new Image();
+                img.onload = () => setPlacingImage({ art, ...startSize(img.naturalWidth, img.naturalHeight) });
+                img.onerror = () => setPlacingImage({ art, w: 5, h: 5 });
+                img.src = artUrl(art, campaignId);
+              }}
+              onMapTab={setMapTab}
               pickedArea={pickedArea}
               setPickedArea={setPickedArea}
               onClose={() => setHud(false)}

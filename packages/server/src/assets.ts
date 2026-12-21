@@ -199,7 +199,38 @@ async function makeMapImage(upload: Buffer, crop: Crop | undefined, maxStored: n
   return { mime: 'image/webp', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
-export async function putCampaignAsset(db: Db, campaignId: number, img: Image, kind: 'token' | 'map' | 'lore' = 'token'): Promise<number> {
+/** The longest side a picture placed on a map keeps (a 60 ft cart at 30 px a foot). */
+const STAMP_SIDE = 2048;
+
+/**
+ * Turns an upload into a picture to place on a map: its own shape and its
+ * transparency, shrunk to fit 2048 px and then `maxStored` bytes. Throws ImageError.
+ */
+export async function stampImage(upload: Buffer, maxStored = PICTURE_LIMITS.mapStored): Promise<Image> {
+  let bytes: Buffer;
+  try {
+    const img = await open(upload, 100_000_000, STAMP_SIDE);
+    bytes = await fitWebp(img.rotate().resize(STAMP_SIDE, STAMP_SIDE, { fit: 'inside', withoutEnlargement: true }), maxStored, [85, 70, 55], 256);
+  } catch (err) {
+    if (err instanceof ImageError) throw err;
+    throw new ImageError('that is not a picture this server can read');
+  }
+  return { mime: 'image/webp', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
+}
+
+/** Keeps a picture for the account's library maps (a<account>.<n>), or finds the same one kept. */
+export async function putAccountImage(db: Db, accountId: number, img: Image): Promise<number> {
+  const r = await db.query<{ image_id: number }>('SELECT image_id FROM gw.account_image_put($1, $2, $3, $4)', [accountId, img.mime, img.bytes, img.sha256]);
+  return r.rows[0]!.image_id;
+}
+
+/** One of an account's map pictures: anyone signed in may see them, as anyone may see the library maps they are on. */
+export async function accountImage(db: Db, accountId: number, imageId: number): Promise<Image | null> {
+  const r = await db.query<Image>('SELECT mime, bytes, sha256 FROM gw.account_image WHERE account_id = $1 AND image_id = $2', [accountId, imageId]);
+  return r.rows[0] ?? null;
+}
+
+export async function putCampaignAsset(db: Db, campaignId: number, img: Image, kind: 'token' | 'map' | 'lore' | 'stamp' = 'token'): Promise<number> {
   const r = await db.query<{ asset_id: number }>('SELECT asset_id FROM gw.campaign_asset_put($1, $2, $3, $4, $5)', [
     campaignId,
     kind,
@@ -210,14 +241,37 @@ export async function putCampaignAsset(db: Db, campaignId: number, img: Image, k
   return r.rows[0]!.asset_id;
 }
 
-/** A campaign's pictures, newest first: c<n>, what each is for, when it came. */
-export async function campaignAssets(db: Db, campaignId: number): Promise<{ art: string; kind: 'token' | 'map'; created: string }[]> {
-  const r = await db.query<{ asset_id: number; kind: 'token' | 'map'; created: Date }>(
-    "SELECT asset_id, kind, created FROM gw.campaign_asset WHERE campaign_id = $1 AND kind <> 'lore' ORDER BY asset_id DESC",
+/** A campaign's token and map pictures (or, with `stamps`, those placed on maps), newest first: c<n>, what each is for, when it came. */
+export async function campaignAssets(db: Db, campaignId: number, stamps = false): Promise<{ art: string; kind: 'token' | 'map' | 'stamp'; created: string }[]> {
+  const r = await db.query<{ asset_id: number; kind: 'token' | 'map' | 'stamp'; created: Date }>(
+    `SELECT asset_id, kind, created FROM gw.campaign_asset WHERE campaign_id = $1 AND ${stamps ? "kind = 'stamp'" : "kind IN ('token', 'map')"} ORDER BY asset_id DESC`,
     [campaignId],
   );
   return r.rows.map((a) => ({ art: `c${a.asset_id}`, kind: a.kind, created: a.created.toISOString() }));
 }
+
+/** Several of a campaign's pictures at once, by number; those not found are left out. */
+export async function campaignAssetsById(db: Db, campaignId: number, assetIds: number[]): Promise<Map<number, Image>> {
+  if (!assetIds.length) return new Map();
+  const r = await db.query<Image & { asset_id: number }>(
+    'SELECT asset_id, mime, bytes, sha256 FROM gw.campaign_asset WHERE campaign_id = $1 AND asset_id = ANY ($2::INT[])',
+    [campaignId, assetIds],
+  );
+  return new Map(r.rows.map(({ asset_id, ...img }) => [asset_id, img]));
+}
+
+/** Several of an account's map pictures at once, by number; those not found are left out. */
+export async function accountImagesById(db: Db, accountId: number, imageIds: number[]): Promise<Map<number, Image>> {
+  if (!imageIds.length) return new Map();
+  const r = await db.query<Image & { image_id: number }>(
+    'SELECT image_id, mime, bytes, sha256 FROM gw.account_image WHERE account_id = $1 AND image_id = ANY ($2::INT[])',
+    [accountId, imageIds],
+  );
+  return new Map(r.rows.map(({ image_id, ...img }) => [image_id, img]));
+}
+
+/** A placed picture as a map file carries it: the image itself. */
+export const embedded = (img: Image) => ({ mime: img.mime, data: Buffer.from(img.bytes).toString('base64') });
 
 export async function campaignAsset(db: Db, campaignId: number, assetId: number): Promise<Image | null> {
   const r = await db.query<Image>('SELECT mime, bytes, sha256 FROM gw.campaign_asset WHERE campaign_id = $1 AND asset_id = $2', [campaignId, assetId]);

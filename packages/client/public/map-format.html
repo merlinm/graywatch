@@ -307,12 +307,22 @@ JSON.
         party has explored its spot, and a sign while one of them can see it. One that stands off the map is left out.
       </p>
 
+      <h2>Pictures</h2>
+      <p>
+        A downloaded map may also carry <code>images</code>: pictures laid on the map (a rug, a cart, a roof), each with <code>art</code> (the picture inside
+        the file, as <code>{ "mime": "image/webp", "data": "…" }</code> in base64), <code>x</code> and <code>y</code> (its centre, in feet from the top left),
+        <code>w</code> and <code>h</code> (its size in feet, from 0.5 to 400), and if wanted <code>rot</code> (degrees turned clockwise),
+        <code>layer</code> (<code>"floor"</code>, under the creatures, or <code>"over"</code>, over them, such as a roof that turns see-through above a
+        creature), <code>name</code> and <code>hidden</code> (<code>true</code>: only the GM sees it). Reading the file puts each picture in your own library of
+        pictures. One whose centre lies off the map is left out.
+      </p>
+
       <h2>The full form</h2>
       <p>
         Downloading a map (the download button on a map on the Maps page, <b>Download map</b> on a map's own page or on a campaign's page) writes the full form
         of a map file: the same format and version, with <code>widthFt</code> and <code>heightFt</code>, and the terrain and heights foot by foot (run-length
-        encoded) in place of <code>rows</code> and <code>heightRows</code>, which doors are open, the light, placed lights, labels and signs, and the picture
-        inside the file (a built-in map's by name). It is meant to be made by Graywatch rather than by hand. Graywatch reads both forms, from
+        encoded) in place of <code>rows</code> and <code>heightRows</code>, which doors are open, the light, placed lights, labels and signs, pictures, and the
+        picture inside the file (a built-in map's by name). It is meant to be made by Graywatch rather than by hand. Graywatch reads both forms, from
         <b>Add a map → Map file…</b> in a campaign or <b>From a map file…</b> on the Maps page.
       </p>
 

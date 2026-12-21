@@ -254,6 +254,20 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'label.removed':
       s.labels = (s.labels ?? []).filter((x) => x.id !== e.id);
       break;
+    case 'image.added':
+      s.images = [...(s.images ?? []), structuredClone(e.image)];
+      s.imageSeq = Math.max(s.imageSeq ?? 0, Number(e.image.id.slice(2)) || 0);
+      break;
+    case 'image.set': {
+      const rest = (s.images ?? []).filter((x) => x.id !== e.id);
+      const at = e.at === undefined ? (s.images ?? []).findIndex((x) => x.id === e.id) : e.at;
+      rest.splice(at < 0 ? rest.length : Math.min(at, rest.length), 0, structuredClone(e.image));
+      s.images = rest;
+      break;
+    }
+    case 'image.removed':
+      s.images = (s.images ?? []).filter((x) => x.id !== e.id);
+      break;
     case 'zone.added':
       s.zones = [...(s.zones ?? []), structuredClone(e.zone)];
       break;

@@ -1744,6 +1744,35 @@ export interface MapLabel {
 export type LabelSize = 's' | 'm' | 'l';
 /** At most this many labels and signs on one map; their words' longest. */
 export const LABEL_LIMITS = { count: 300, text: 60, more: 1000 } as const;
+
+/**
+ * A picture placed on the map (a rug, a table, a cart, a roof): the GM
+ * moves, sizes and turns it freely. `art` is one of the campaign's pictures
+ * (c<n>). A floor picture lies under the creatures; an overhead one (a roof,
+ * a canopy) over them. Like labels they belong to the map, fog of war
+ * covers them, and players never see a hidden one.
+ */
+export interface MapImage {
+  id: string;
+  art: string;
+  /** Its middle, in feet from the map's top left corner (to a tenth). */
+  x: number;
+  y: number;
+  /** Its size in feet (to a tenth), before it is turned. */
+  w: number;
+  h: number;
+  /** Turned clockwise, in degrees: 0 up to 360 (to a tenth). Missing: 0. */
+  rot?: number;
+  /** Missing: floor. */
+  layer?: ImageLayer;
+  /** A name for the GM's list. */
+  name?: string;
+  /** Players never see it. */
+  hidden?: boolean;
+}
+export type ImageLayer = 'floor' | 'over';
+/** At most this many pictures on one map; the smallest and largest side in feet; a name's longest. */
+export const IMAGE_LIMITS = { count: 200, minFt: 0.5, maxFt: 400, name: 40 } as const;
 /** At most this many objects on one map. */
 export const MAX_OBJECTS = 500;
 /** Lights the GM can place, by what they are. */
@@ -1886,6 +1915,10 @@ export interface SceneState {
   labels?: MapLabel[];
   /** The last label number handed out (ids are lb1, lb2, …). */
   labelSeq?: number;
+  /** Pictures placed on the map, drawn in this order (the last on top). Missing: none. */
+  images?: MapImage[];
+  /** The last picture number handed out (ids are im1, im2, …). */
+  imageSeq?: number;
   /** The GM's countdown on the map. Missing or null: none. */
   timer?: SceneTimer | null;
   /** The GM has darkened the screen: everyone at the table sees black until the GM lifts it or moves the players. Missing: not dark. */
@@ -2232,6 +2265,35 @@ export type SceneIntent =
   | { type: 'label.set'; id: string; pos?: Cell; text?: string; more?: string; size?: LabelSize; hidden?: boolean }
   /** Takes a label or sign off the map (GM). */
   | { type: 'label.remove'; id: string }
+  /** Places a picture on the map (GM). */
+  | {
+      type: 'image.add';
+      art: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      rot?: number;
+      layer?: ImageLayer;
+      name?: string;
+      hidden?: boolean;
+    }
+  /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
+  | {
+      type: 'image.set';
+      id: string;
+      x?: number;
+      y?: number;
+      w?: number;
+      h?: number;
+      rot?: number;
+      layer?: ImageLayer;
+      name?: string;
+      hidden?: boolean;
+      to?: 'front' | 'back';
+    }
+  /** Takes a picture off the map (GM). */
+  | { type: 'image.remove'; id: string }
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */
   | { type: 'zone.act'; id: string; point: Cell }
   /** Spiritual Weapon: as its caster's bonus action, move the weapon (optional) and strike a creature next to it (optional). */
@@ -2741,6 +2803,10 @@ export type SceneEvent =
   | { type: 'label.added'; label: MapLabel }
   | { type: 'label.set'; id: string; label: MapLabel }
   | { type: 'label.removed'; id: string }
+  /** `at`: where it now stands in the drawing order (missing: last). */
+  | { type: 'image.added'; image: MapImage }
+  | { type: 'image.set'; id: string; image: MapImage; at?: number }
+  | { type: 'image.removed'; id: string }
   | { type: 'zone.added'; zone: SpellZone }
   | { type: 'zone.moved'; id: string; at: Cell }
   /** The caster used its zone (moved the beam, called a strike); in combat that took its action. */

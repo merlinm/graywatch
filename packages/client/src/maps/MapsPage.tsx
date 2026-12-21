@@ -9,7 +9,18 @@ import { useEffect, useState } from 'react';
 import { api, storedMapPicture, type LibraryMap, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { MapIntake } from '../campaign/MapIntake';
-import { gridCrop, MAP_FILE_ACCEPT, mapNameOf, mapPictureOf, imageSize, pickFile, readMapFileData, squaresOf, type MapFileData } from './mapFiles';
+import {
+  gridCrop,
+  MAP_FILE_ACCEPT,
+  mapNameOf,
+  mapPictureOf,
+  imageSize,
+  pickFile,
+  readMapFileData,
+  squaresOf,
+  withOwnImages,
+  type MapFileData,
+} from './mapFiles';
 
 const MAX_SQUARES = 80;
 const open = (m: { accountId: number; mapId: number }) => (location.hash = `#/map/${m.accountId}/${m.mapId}`);
@@ -41,7 +52,7 @@ function NewMap({ onError }: { onError: (m: string | null) => void }) {
     run(async () => {
       const f = await pickFile(MAP_FILE_ACCEPT);
       if (!f) return;
-      const data = await readMapFileData(f);
+      const data = await withOwnImages(await readMapFileData(f));
       const pic = data.picture;
       const made = await api<StoredMapEntry>('POST', '/maps', {
         name: String(data.name ?? '').trim() || mapNameOf(f.name),
@@ -149,7 +160,7 @@ function NewMap({ onError }: { onError: (m: string | null) => void }) {
   );
 }
 
-/** Downloads a map as a map file (walls, doors, heights, lights, labels and its picture), to keep, edit or add elsewhere. */
+/** Downloads a map as a map file (walls, doors, heights, lights, labels, pictures and its picture), to keep, edit or add elsewhere. */
 function MapDownload({ href, name }: { href: string; name: string }) {
   return (
     <a className="map-download" href={href} download title={`Download “${name}” as a map file`} aria-label={`Download ${name}`}>
@@ -212,7 +223,8 @@ export function MapsPage() {
         <NewMap onError={setError} />
         <p className="muted small">
           Make maps here, or add them to a campaign with “Add a map…”: both are kept here, and everyone can see them and open scenes on them. Open one to edit
-          its walls, doors, heights, lights, labels and signs. A new scene on a map starts from it as it stands; scenes already open keep their own copy.
+          its walls, doors, heights, lights, labels and signs, and pictures laid on it. A new scene on a map starts from it as it stands; scenes already open
+          keep their own copy.
         </p>
         {maps.mine.length ? (
           <div className="map-grid">

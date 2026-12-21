@@ -392,6 +392,92 @@ describe('map intake and map files', () => {
     expect((await gm.call('DELETE', base)).status).toBe(404);
   });
 
+  it('places pictures on maps: kept with their shape and see-through parts, hidden from players, in files, the library and scenes opened on it', async () => {
+    const gm = new Browser();
+    await gm.signIn('Morgan');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    /* A see-through picture keeps its shape and its transparency. */
+    const rug = await sharp({ create: { width: 200, height: 100, channels: 4, background: { r: 160, g: 30, b: 30, alpha: 0.5 } } })
+      .png()
+      .toBuffer();
+    expect((await alice.raw('POST', '/api/campaigns/1/assets/stamp', rug, 'image/png')).status).toBe(403);
+    const { art } = (await (await gm.raw('POST', '/api/campaigns/1/assets/stamp', rug, 'image/png')).json()) as { art: string };
+    const kept = await sharp(Buffer.from(await (await gm.raw('GET', `/api/campaigns/1/assets/${art.slice(1)}`)).arrayBuffer())).metadata();
+    expect([kept.width, kept.height, kept.hasAlpha]).toEqual([200, 100, true]);
+    /* Not among the token library's pictures; the GM lists them apart. */
+    expect((await gm.call('GET', '/api/campaigns/1/assets')).body.pictures.map((p: any) => p.art)).not.toContain(art);
+    expect((await gm.call('GET', '/api/campaigns/1/assets?stamps')).body.pictures.map((p: any) => p.art)).toEqual([art]);
+    expect((await alice.call('GET', '/api/campaigns/1/assets?stamps')).status).toBe(403);
+
+    /* A scene on new material with two of them: it makes a map in the GM's library with copies of its own. */
+    const yard = {
+      format: 'graywatch-map',
+      version: 2,
+      name: 'Yard',
+      widthFt: 20,
+      heightFt: 20,
+      terrain: '400.',
+      images: [
+        { art, x: 10, y: 10, w: 10, h: 5, rot: 45, name: 'Rug' },
+        { art, x: 5, y: 5, w: 5, h: 5, layer: 'over', hidden: true },
+      ],
+    };
+    const made = await gm.intent({ campaignId: 1, newScene: true }, { type: 'scene.open', name: '', mapFile: yard });
+    expect(made.ok).toBe(true);
+    const was = (await gm.call('GET', `/api/scenes/1/${made.sceneId}`)).body;
+    expect(was.scene.images).toEqual([
+      { id: 'im1', art, x: 10, y: 10, w: 10, h: 5, rot: 45, name: 'Rug' },
+      { id: 'im2', art, x: 5, y: 5, w: 5, h: 5, layer: 'over', hidden: true },
+    ]);
+    expect(redactScene(was.scene).images!.map((m) => m.id)).toEqual(['im1']);
+    const events = (await gm.call('GET', `/api/scenes/1/${made.sceneId}/events?after=0`)).body;
+    expect(JSON.stringify(visibleEvents(events, new Set()))).not.toContain('image.');
+    /* Downloaded, each picture goes inside the file. */
+    const file = (await (await gm.raw('GET', `/api/scenes/1/${made.sceneId}/map-file`)).json()) as any;
+    expect(file.images.map((m: any) => [m.art.mime, m.art.data.length > 50, m.name ?? null])).toEqual([
+      ['image/webp', true, 'Rug'],
+      ['image/webp', true, null],
+    ]);
+
+    const entry = (await gm.call('GET', '/api/maps')).body.mine.find((m: any) => m.name === 'Yard');
+    const lib = `/api/maps/${entry.accountId}/${entry.mapId}`;
+    const stored = (await gm.call('GET', lib)).body.file.images;
+    expect(stored.map((m: any) => m.art)).toEqual([expect.stringMatching(new RegExp(`^a${entry.accountId}\\.\\d+$`)), stored[0].art]);
+    const [owner, n] = stored[0].art.slice(1).split('.');
+    expect((await alice.raw('GET', `/api/images/${owner}/${n}`)).status).toBe(200);
+    expect((await (await gm.raw('GET', `${lib}/file`)).json()).images[1].art.mime).toBe('image/webp');
+
+    /* Opened in another campaign, it takes copies of them into that campaign. */
+    const campaignId = (await alice.call('POST', '/api/campaigns', { name: 'Alice places rugs' })).body.campaignId as number;
+    const opened = await alice.intent({ campaignId, newScene: true }, { type: 'scene.open', map: { accountId: entry.accountId, mapId: entry.mapId } });
+    expect(opened.ok).toBe(true);
+    const v = (await alice.call('GET', `/api/scenes/${campaignId}/${opened.sceneId}`)).body;
+    expect(v.scene.images.map((m: any) => [m.art, m.name ?? null, m.hidden ?? false])).toEqual([
+      [expect.stringMatching(/^c\d+$/), 'Rug', false],
+      [v.scene.images[0].art, null, true],
+    ]);
+    expect((await alice.raw('GET', `/api/campaigns/${campaignId}/assets/${v.scene.images[0].art.slice(1)}`)).status).toBe(200);
+
+    /* On the map page, the owner adds a picture of their own; one of someone else's is left out. */
+    const { art: own } = (await (await gm.raw('POST', '/api/images', rug, 'image/png')).json()) as { art: string };
+    expect(own).toBe(stored[0].art);
+    const { art: hers } = (await (await alice.raw('POST', '/api/images', rug, 'image/png')).json()) as { art: string };
+    const got = (await gm.call('GET', lib)).body;
+    const saved = await gm.call('PUT', lib, {
+      name: 'Yard',
+      file: {
+        ...got.file,
+        images: [
+          { art: own, x: 1, y: 2, w: 3, h: 4 },
+          { art: hers, x: 1, y: 1, w: 1, h: 1 },
+        ],
+      },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.file.images).toEqual([{ art: own, x: 1, y: 2, w: 3, h: 4 }]);
+  });
+
   it('deletes a campaign whole, letting its characters go, and then its maps can go', async () => {
     const gm = new Browser();
     await gm.signIn('Morgan');

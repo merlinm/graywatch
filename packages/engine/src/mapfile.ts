@@ -7,9 +7,11 @@
 
 import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from './grid';
 import {
+  IMAGE_LIMITS,
   LABEL_LIMITS,
   MAX_OBJECTS,
   type GridMap,
+  type MapImage,
   type MapLabel,
   type Height,
   type LightLevel,
@@ -40,6 +42,12 @@ export interface MapFile {
   lights: Omit<MapLight, 'id' | 'kind'>[];
   /** Labels and signs on the map. Missing: none (files from before them). */
   labels?: Omit<MapLabel, 'id'>[];
+  /**
+   * Pictures placed on the map, in drawing order. Their art is the image
+   * itself in a file downloaded or uploaded; c<n> (a campaign's picture) or
+   * i<n> (a library map's own) where the server keeps it. Missing: none.
+   */
+  images?: (Omit<MapImage, 'id' | 'art'> & { art: string | { mime: string; data: string } })[];
   /** The picture: `builtin/<file>`, or the image itself. Missing: none. */
   picture?: { builtin: string } | { mime: string; data: string } | null;
 }
@@ -155,7 +163,46 @@ export function mapFileOf(scene: SceneState, map: GridMap, engineVersion: string
     light: scene.light ?? 'bright',
     lights: (scene.objects ?? []).filter((o) => o.kind === 'light').map(({ pos, name, brightFt, dimFt, lit }) => ({ pos, name, brightFt, dimFt, lit })),
     labels: labelsOf(scene),
+    images: (scene.images ?? []).map(({ id: _id, ...m }) => m),
   };
+}
+
+/**
+ * The pictures of a map file a map can hold: those whose art passes `art`
+ * (the server has put stored pictures in place of any carried inside), and
+ * whose middle is on the map, sizes kept in bounds. Others are left out.
+ */
+export function imagesIn(images: unknown, map: { width: number; height: number }, art: RegExp): Omit<MapImage, 'id'>[] {
+  const out: Omit<MapImage, 'id'>[] = [];
+  if (!Array.isArray(images)) return out;
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const t = (v: number) => Math.round(v * 10) / 10;
+  for (const m of images.slice(0, IMAGE_LIMITS.count) as Record<string, unknown>[]) {
+    if (!m || typeof m !== 'object' || typeof m.art !== 'string' || !art.test(m.art)) continue;
+    if (!num(m.x) || !num(m.y) || !num(m.w) || !num(m.h)) continue;
+    const [x, y, w, h] = [m.x, m.y, m.w, m.h] as number[];
+    if (x! < 0 || y! < 0 || x! > map.width || y! > map.height) continue;
+    const side = (v: number) => Math.min(IMAGE_LIMITS.maxFt, Math.max(IMAGE_LIMITS.minFt, t(v)));
+    const rot = num(m.rot) ? t((((m.rot as number) % 360) + 360) % 360) % 360 : 0;
+    const name = typeof m.name === 'string' ? m.name.replace(/\s+/g, ' ').trim().slice(0, IMAGE_LIMITS.name) : '';
+    out.push({
+      art: m.art,
+      x: t(x!),
+      y: t(y!),
+      w: side(w!),
+      h: side(h!),
+      ...(rot ? { rot } : {}),
+      ...(m.layer === 'over' ? { layer: 'over' as const } : {}),
+      ...(name ? { name } : {}),
+      ...(m.hidden === true ? { hidden: true } : {}),
+    });
+  }
+  return out;
+}
+
+/** The intents that put pictures on a new scene. */
+export function imageSteps(images: Omit<MapImage, 'id'>[]): SceneIntent[] {
+  return images.map((m) => ({ type: 'image.add', ...m }));
 }
 
 /** A scene's labels and signs as a map keeps them (without their ids). */
@@ -183,6 +230,9 @@ export function labelSteps(labels: unknown, map: { width: number; height: number
   }
   return steps;
 }
+
+/** The art a scene's picture may have: one of its campaign's. */
+export const SCENE_ART = /^c\d{1,9}$/;
 
 export class MapFileError extends Error {}
 
@@ -241,6 +291,7 @@ export function readMapFile(f: unknown): { name: string; map: Omit<GridMap, 'id'
     }
   }
   steps.push(...labelSteps(x.labels, map));
+  steps.push(...imageSteps(imagesIn(x.images, map, SCENE_ART)));
   const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';
   return { name, map, steps };
 }
@@ -278,6 +329,7 @@ function readRows(x: Record<string, unknown>, bad: (m: string) => never, version
   }
   if (x.light === 'dim' || x.light === 'dark') steps.push({ type: 'scene.light', level: x.light });
   steps.push(...labelSteps(x.labels, map));
+  steps.push(...imageSteps(imagesIn(x.images, map, SCENE_ART)));
   const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : '';
   return { name, map: { width: map.width, height: map.height, terrain: map.terrain }, steps };
 }

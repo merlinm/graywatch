@@ -1,5 +1,6 @@
 /* Map files and pictures as the browser reads them, for "Add a map" and the maps page. */
 
+import { upload } from '../art';
 import { isUvtt, MapFileError, uvttToMapFile } from '@graywatch/engine';
 
 /** What "From a map file…" offers: Graywatch map files, and Universal VTT maps (Dungeondraft's .dd2vtt and the like). */
@@ -103,6 +104,30 @@ export function pickFile(accept: string): Promise<File | null> {
 }
 
 /** Reads a chosen file as a map file; throws a message for the GM when it is not one. */
+/**
+ * A map file's pictures carried in it (as "Download map" writes them) go up to the account's own
+ * pictures first, each once, and the file names them instead: the server keeps no other art.
+ */
+export async function withOwnImages(d: MapFileData): Promise<MapFileData> {
+  if (!Array.isArray(d.images)) return d;
+  const sent = new Map<string, string>();
+  const images: unknown[] = [];
+  for (const m of d.images as { art?: unknown }[]) {
+    const art = m?.art as { mime?: unknown; data?: unknown } | undefined;
+    if (!art || typeof art !== 'object' || typeof art.mime !== 'string' || typeof art.data !== 'string') {
+      images.push(m);
+      continue;
+    }
+    let own = sent.get(art.data);
+    if (!own) {
+      own = (await upload<{ art: string }>('/images', fileOf({ mime: art.mime, data: art.data }))).art;
+      sent.set(art.data, own);
+    }
+    images.push({ ...m, art: own });
+  }
+  return { ...d, images };
+}
+
 export async function readMapFileData(f: File): Promise<MapFileData> {
   let data: MapFileData;
   try {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heightRects, labelSteps, MAP_LIMITS, MapFileError, readMapFile, rleDecode, rleEncode } from '../src';
+import { heightRects, labelSteps, imagesIn, MAP_LIMITS, MapFileError, readMapFile, rleDecode, rleEncode } from '../src';
 
 describe('map files', () => {
   it('run-length encodes terrain and reads it back, refusing what is not one', () => {
@@ -75,6 +75,29 @@ describe('map files', () => {
       { type: 'label.add', kind: 'sign', pos: { x: 1, y: 1 }, text: 'Beware', more: 'of the dog', hidden: true },
     ]);
     expect(labelSteps(null, { width: 10, height: 10 })).toEqual([]);
+  });
+
+  it('carries pictures whose art is a campaign picture and whose middle is on the map, sizes kept in bounds', () => {
+    const r = readMapFile({
+      format: 'graywatch-map',
+      version: 2,
+      widthFt: 10,
+      heightFt: 10,
+      terrain: '100.',
+      images: [
+        { art: 'c3', x: 5, y: 5, w: 10, h: 0.01, rot: 450, layer: 'over', name: 'Roof', hidden: true },
+        { art: 'c4', x: 0, y: 10, w: 2.25, h: 3 },
+        { art: { mime: 'image/webp', data: 'AAAA' }, x: 1, y: 1, w: 1, h: 1 },
+        { art: 'i2', x: 1, y: 1, w: 1, h: 1 },
+        { art: 'c5', x: 11, y: 1, w: 1, h: 1 },
+        { art: 'c6', x: 1, y: 1, w: 'big', h: 1 },
+      ],
+    });
+    expect(r.steps).toEqual([
+      { type: 'image.add', art: 'c3', x: 5, y: 5, w: 10, h: 0.5, rot: 90, layer: 'over', name: 'Roof', hidden: true },
+      { type: 'image.add', art: 'c4', x: 0, y: 10, w: 2.3, h: 3 },
+    ]);
+    expect(imagesIn([{ art: 'i2', x: 1, y: 1, w: 1, h: 1 }], { width: 10, height: 10 }, /^i\d+$/)).toEqual([{ art: 'i2', x: 1, y: 1, w: 1, h: 1 }]);
   });
 
   it('reads the authoring form: a character per 5 ft square, with heights, and says where a mistake is', () => {

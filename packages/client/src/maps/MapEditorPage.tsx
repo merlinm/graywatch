@@ -10,6 +10,7 @@ import {
   HEIGHT_CODE,
   heightCodes,
   LABEL_LIMITS,
+  IMAGE_LIMITS,
   heightLetters,
   MAP_FILE_VERSION,
   mapEdit,
@@ -23,12 +24,15 @@ import {
   type Height,
   type LightLevel,
   type MapFile,
+  type MapImage,
   type MapLight,
   type SceneIntent,
 } from '@graywatch/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import { pickImage, upload } from '../art';
+import { artUrl, pickImage, upload } from '../art';
+import { PickedPicture } from '../scene/GmHud';
+import { startSize } from '../scene/MapImages';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
 import { ask } from '../dialog';
 import { LabelModal, type LabelOpen } from '../scene/LabelModal';
@@ -56,9 +60,11 @@ interface Draft {
   lights: MapFile['lights'];
   /** Labels and signs, as the map file keeps them. */
   labels: NonNullable<MapFile['labels']>;
+  /** Pictures placed on it, in drawing order, their art the owner's (a<account>.<n>). */
+  images: Omit<MapImage, 'id'>[];
 }
 
-type PageTool = EditKind | 'height' | 'pan';
+type PageTool = EditKind | 'height' | 'picture' | 'pan';
 
 const TOOLS: { tool: PageTool; label: string; note: string }[] = [
   { tool: 'brush', label: 'Brush', note: 'Drag to paint squares with the terrain picked' },
@@ -69,6 +75,7 @@ const TOOLS: { tool: PageTool; label: string; note: string }[] = [
   { tool: 'height', label: 'Heights', note: 'Drag to paint ground high, low, or a ramp between' },
   { tool: 'light', label: 'Lights', note: 'Click to place the light picked; click a light to take it away' },
   { tool: 'label', label: 'Labels', note: 'Click to put a label or sign there; click one to change or remove it' },
+  { tool: 'picture', label: 'Pictures', note: 'Add a picture, then click where it goes. Click one to pick it: drag to move, its handles size and turn it' },
   { tool: 'pan', label: 'Move map', note: 'Drag the map around (the middle button always does)' },
 ];
 const CODES: { code: string; label: string }[] = [
@@ -97,6 +104,7 @@ function draftOf(m: StoredMap): Draft {
     light: m.file.light,
     lights: m.file.lights,
     labels: m.file.labels ?? [],
+    images: (m.file.images ?? []).flatMap((x) => (typeof x.art === 'string' ? [{ ...x, art: x.art }] : [])),
   };
 }
 
@@ -125,6 +133,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   const [tool, setTool] = useState<PageTool>('brush');
   const [labelKind, setLabelKind] = useState<'label' | 'sign'>('label');
   const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
+  const [pickedImage, setPickedImage] = useState<string | null>(null);
+  const [placingImage, setPlacingImage] = useState<{ art: string; w: number; h: number } | null>(null);
   const [ft, setFt] = useState<1 | 5>(5);
   const [code, setCode] = useState('#');
   const [level, setLevel] = useState<Height>('low');
@@ -164,7 +174,12 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   const redo = () => travel(future, past);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        pictureKey.current(e);
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) {
         e.preventDefault();
@@ -177,6 +192,18 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
+  /* Esc stops placing a picture and lets go of the picked one; Delete removes it. */
+  const pictureKey = useRef((_: KeyboardEvent) => undefined as void);
+  pictureKey.current = (e) => {
+    if (e.key === 'Escape') {
+      setPlacingImage(null);
+      setPickedImage(null);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && pickedImage && stored?.mine && tool === 'picture') {
+      e.preventDefault();
+      void imageEdit({ type: 'image.remove', id: pickedImage });
+      setPickedImage(null);
+    }
+  };
   const undoKey = useRef(undo);
   const redoKey = useRef(redo);
   undoKey.current = stored?.mine ? undo : () => undefined;
@@ -269,6 +296,65 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     });
     return true;
   };
+  /* Pictures (numbered im1, im2, … by their place in the list), changed as the scene's intents would change them. */
+  const imageEdit = async (i: SceneIntent): Promise<boolean> => {
+    step();
+    setDraft((d) => {
+      if (!d) return d;
+      if (i.type === 'image.add') {
+        const { type: _t, ...m } = i;
+        return { ...d, images: [...d.images, m].slice(0, IMAGE_LIMITS.count) };
+      }
+      const at = 'id' in i ? Number(String(i.id).slice(2)) - 1 : -1;
+      const was = d.images[at];
+      if (!was) return d;
+      if (i.type === 'image.remove') return { ...d, images: d.images.filter((_, k) => k !== at) };
+      if (i.type !== 'image.set') return d;
+      const { type: _t, id: _id, to, ...ch } = i;
+      const now: Omit<MapImage, 'id'> = { ...was, ...ch };
+      if (!now.rot) delete now.rot;
+      if (now.layer !== 'over') delete now.layer;
+      if (!now.name?.trim()) delete now.name;
+      if (!now.hidden) delete now.hidden;
+      const rest = d.images.filter((_, k) => k !== at);
+      const layer = (m: Omit<MapImage, 'id'>) => m.layer ?? 'floor';
+      const k =
+        to === 'front'
+          ? rest.length
+          : to === 'back'
+            ? Math.max(
+                0,
+                rest.findIndex((m) => layer(m) === layer(now)),
+              )
+            : at;
+      rest.splice(k, 0, now);
+      /* The picked one keeps its pick where it went. */
+      if (to) setPickedImage(`im${k + 1}`);
+      return { ...d, images: rest };
+    });
+    return true;
+  };
+  const addPicture = async () => {
+    const f = await pickImage();
+    if (!f) return;
+    setError(null);
+    try {
+      const { art } = await upload<{ art: string }>('/images', f);
+      const img = new Image();
+      img.onload = () => setPlacingImage({ art, ...startSize(img.naturalWidth, img.naturalHeight) });
+      img.onerror = () => setPlacingImage({ art, w: 5, h: 5 });
+      img.src = artUrl(art, null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const placePicture = (p: Cell) => {
+    if (!placingImage) return;
+    const { art, w, h } = placingImage;
+    setPlacingImage(null);
+    void imageEdit({ type: 'image.add', art, x: Math.round(p.x + 0.5 - w / 2) + w / 2, y: Math.round(p.y + 0.5 - h / 2) + h / 2, w, h });
+    setPickedImage(`im${draft.images.length + 1}`);
+  };
   const paintHeight = (from: Cell, to: Cell) => {
     step();
     setDraft((d) => {
@@ -295,6 +381,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         light: draft.light,
         lights: draft.lights,
         labels: draft.labels,
+        images: draft.images,
       };
       const m = await api<StoredMap>('PUT', `/maps/${owner}/${mapId}`, { name: draft.name, file });
       setStored(m);
@@ -333,7 +420,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   };
 
   const picture = stored.picture?.startsWith('builtin/') ? `/art/${stored.picture.slice(8)}` : stored.picture ? `/api/maps/${owner}/${mapId}/picture` : null;
-  const boardTool: Tool = !editable ? 'inspect' : tool === 'pan' ? 'pan' : tool === 'height' ? 'height' : 'map';
+  const boardTool: Tool = !editable || tool === 'picture' ? 'inspect' : tool === 'pan' ? 'pan' : tool === 'height' ? 'height' : 'map';
   const noop = () => undefined;
 
   return (
@@ -442,6 +529,46 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 </p>
               </>
             )}
+            {tool === 'picture' && (
+              <>
+                <h3>Pictures ({draft.images.length})</h3>
+                <button onClick={() => void addPicture()}>Add a picture…</button>
+                {placingImage && <p className="hud-armed small">Click the map where it goes. Esc to stop.</p>}
+                {pickedImage && draft.images[Number(pickedImage.slice(2)) - 1] && (
+                  <>
+                    <PickedPicture key={pickedImage} m={{ ...draft.images[Number(pickedImage.slice(2)) - 1]!, id: pickedImage }} submit={(i) => imageEdit(i)} />
+                    <div className="buttons">
+                      {(() => {
+                        const m = draft.images[Number(pickedImage.slice(2)) - 1]!;
+                        return (
+                          <>
+                            <button onClick={() => void imageEdit({ type: 'image.set', id: pickedImage, layer: m.layer === 'over' ? 'floor' : 'over' })}>
+                              {m.layer === 'over' ? 'Put it on the floor' : 'Put it overhead'}
+                            </button>
+                            <button onClick={() => void imageEdit({ type: 'image.set', id: pickedImage, hidden: !m.hidden })}>
+                              {m.hidden ? 'Show players' : 'Hide from players'}
+                            </button>
+                            <button
+                              className="danger"
+                              onClick={() => {
+                                void imageEdit({ type: 'image.remove', id: pickedImage });
+                                setPickedImage(null);
+                              }}
+                            >
+                              Remove
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </>
+                )}
+                <p className="muted small">
+                  Click a picture to pick it and drag it to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob above turns it; Shift
+                  for no snapping. Overhead pictures (a roof, a canopy) cover the creatures.
+                </p>
+              </>
+            )}
             {tool === 'light' && (
               <>
                 <h3>Light to place</h3>
@@ -528,6 +655,13 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             fx={[]}
             objects={objects}
             labels={draft.labels.map((l, i) => ({ ...l, id: `lb${i + 1}` }))}
+            images={draft.images.map((m, i) => ({ ...m, id: `im${i + 1}` }))}
+            imageSrc={(a) => artUrl(a, null)}
+            arrange={
+              editable && tool === 'picture'
+                ? { picked: pickedImage, onPick: setPickedImage, onChange: (id, to) => void imageEdit({ type: 'image.set', id, ...to }) }
+                : null
+            }
             editLabels={editable}
             onOpenLabel={(id) => {
               const i = Number(id.slice(2)) - 1;
@@ -537,7 +671,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             canDrag={() => false}
             planPath={() => null}
             onHover={noop}
-            onPoint={noop}
+            onPoint={placePicture}
             onToken={noop}
             onDrop={noop}
             onMark={noop}
@@ -554,7 +688,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             shapeKind="rect"
             shapeColor="#000"
             selectedShape={null}
-            editKind={tool === 'height' || tool === 'pan' ? undefined : tool}
+            editKind={tool === 'height' || tool === 'pan' || tool === 'picture' ? undefined : tool}
             editFt={ft}
             onEdit={editable ? onEdit : undefined}
             onMenu={noop}

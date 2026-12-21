@@ -6,6 +6,7 @@
  */
 
 import { Gloom } from './Gloom';
+import { dragImage, imageAt, ImageHandles, ImageLayer, underCover, type ImageHandle } from './MapImages';
 import {
   statusOf,
   doorOpen,
@@ -27,6 +28,7 @@ import {
   type GridMap,
   groundCells,
   type Height,
+  type MapImage,
   type MapLabel,
   type MapShape,
   type MapObject,
@@ -279,6 +281,18 @@ export interface BoardProps {
   onOpenLabel?(id: string): void;
   /** The GM: every sign opens, to be changed. */
   editLabels?: boolean;
+  /** Pictures placed on the map, as this viewer may see them, in drawing order; `imageSrc` gives each one's address. */
+  images?: MapImage[];
+  imageSrc?(art: string): string;
+  /**
+   * The GM arranging pictures: a click on one picks it (a token there wins), dragging it moves it, the picked
+   * one's handles size and turn it. Null: pictures are only drawn.
+   */
+  arrange?: {
+    picked: string | null;
+    onPick(id: string | null): void;
+    onChange(id: string, to: { x: number; y: number; w: number; h: number; rot: number }): void;
+  } | null;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
   shapeColor: string;
@@ -2703,6 +2717,8 @@ type Gesture =
   | { kind: 'edit'; last: Cell; from: Cell; x: number; y: number }
   | { kind: 'shape'; x: number; y: number }
   | { kind: 'shapeMove'; id: string; x: number; y: number; dragging: boolean }
+  /* A placed picture moved, sized or turned by the GM: where the pointer began (feet, and on the screen), and the picture then. */
+  | { kind: 'image'; id: string; handle: ImageHandle; from: { x: number; y: number }; x: number; y: number; was: MapImage; dragging: boolean }
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
   | { kind: 'right'; x: number; y: number; ox: number; oy: number; t: number; panning: boolean; cell: Cell; id: string | null; at: { x: number; y: number } }
   | { kind: 'object'; id: string; x: number; y: number; dragging: boolean }
@@ -2789,6 +2805,47 @@ export function Board(props: BoardProps) {
     ctx.drawImage(small, 0, 0, cv.width, cv.height);
     ctx.filter = 'none';
   }, [fog, props.map.width, props.map.height, props.noLight]);
+  /*
+   * Overhead pictures stand above the creatures, so above the fog drawn on the
+   * ground: for players the same fog is drawn again over them, only where
+   * they are, so a roof never shows past what the party has seen.
+   */
+  /* A placed picture as the GM's drag leaves it, until it is let go. */
+  const [imageDrag, setImageDrag] = useState<MapImage | null>(null);
+  const fogOver = useRef<HTMLCanvasElement>(null);
+  const overImages = useMemo(() => {
+    const list = (props.images ?? []).filter((m) => m.layer === 'over');
+    return imageDrag ? list.map((m) => (m.id === imageDrag.id ? imageDrag : m)) : list;
+  }, [props.images, imageDrag]);
+  const coverOver = !!fog && !fog.tint && overImages.length > 0;
+  useEffect(() => {
+    const cv = fogOver.current;
+    const src = fogCanvas.current;
+    if (!coverOver || !cv || !src) return;
+    if (cv.width !== src.width) cv.width = src.width;
+    if (cv.height !== src.height) cv.height = src.height;
+    const s = src.width / props.map.width;
+    const g = cv.getContext('2d')!;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.save();
+    g.beginPath();
+    for (const m of overImages) {
+      const a = ((m.rot ?? 0) * Math.PI) / 180;
+      const [cos, sin] = [Math.cos(a), Math.sin(a)];
+      const corners = [
+        [-m.w / 2, -m.h / 2],
+        [m.w / 2, -m.h / 2],
+        [m.w / 2, m.h / 2],
+        [-m.w / 2, m.h / 2],
+      ].map(([x, y]) => [(m.x + x! * cos - y! * sin) * s, (m.y + x! * sin + y! * cos) * s] as const);
+      g.moveTo(corners[0]![0], corners[0]![1]);
+      for (const [x, y] of corners.slice(1)) g.lineTo(x, y);
+      g.closePath();
+    }
+    g.clip();
+    g.drawImage(src, 0, 0);
+    g.restore();
+  }, [coverOver, overImages, fog, props.map.width, props.noLight]);
   /* Players see no door where they have never looked. */
   const doorHidden = (d: { cells: number[] }) => !!fog && !fog.tint && d.cells.every((i) => fog.cells[i] === 0);
   /* The pointer within the viewport, for the follower. */
@@ -4102,6 +4159,27 @@ export function Board(props: BoardProps) {
       return;
     }
     if (e.button !== 0) return;
+    /* The GM arranging pictures: a handle of the picked one, or a picture where no token stands. */
+    if (props.arrange && !props.aiming) {
+      const handle = (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') as ImageHandle | null;
+      const picked = props.arrange.picked ? props.images?.find((m) => m.id === props.arrange!.picked) : undefined;
+      const hit = handle && picked ? picked : tokenAt(e.target, e) ? null : imageAt(props.images ?? [], at(e));
+      if (hit) {
+        if (hit.id !== props.arrange.picked) props.arrange.onPick(hit.id);
+        gesture.current = {
+          kind: 'image',
+          id: hit.id,
+          handle: handle && picked ? handle : 'move',
+          from: at(e),
+          x: e.clientX,
+          y: e.clientY,
+          was: hit,
+          dragging: false,
+        };
+        return;
+      }
+      if (props.arrange.picked) props.arrange.onPick(null);
+    }
     if (props.tool === 'ruler' && !props.aiming) {
       const p = feet(e);
       setRuler({ from: p, to: p });
@@ -4205,6 +4283,11 @@ export function Board(props: BoardProps) {
     } else if (g.kind === 'shape') {
       const sh = shapeOf(g, e);
       setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
+    } else if (g.kind === 'image') {
+      if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3) return;
+      g.dragging = true;
+      const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, stretch: e.altKey, maxX: map.width, maxY: map.height });
+      setImageDrag({ ...g.was, ...to });
     } else if (g.kind === 'shapeMove') {
       const p2 = at(e);
       const dx = Math.round(p2.x - g.x);
@@ -4298,6 +4381,15 @@ export function Board(props: BoardProps) {
       setSketch(null);
       if (sh.w > 0 && sh.h > 0) props.onShape?.(sh);
       else props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
+      return;
+    }
+    if (g?.kind === 'image') {
+      setImageDrag(null);
+      if (!g.dragging) return;
+      const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, stretch: e.altKey, maxX: map.width, maxY: map.height });
+      const was = g.was;
+      if (to.x !== was.x || to.y !== was.y || to.w !== was.w || to.h !== was.h || (to.rot ?? 0) !== (was.rot ?? 0))
+        props.arrange?.onChange(g.id, { x: to.x, y: to.y, w: to.w, h: to.h, rot: to.rot ?? 0 });
       return;
     }
     if (g?.kind === 'shapeMove') {
@@ -5079,7 +5171,7 @@ export function Board(props: BoardProps) {
     return next ? { x: (c(warn.x) + c(next.x)) / 2, y: (c(warn.y) + c(next.y)) / 2 } : { x: c(warn.x), y: c(warn.y) };
   })();
   const cursor =
-    objDrag || shapeDrag
+    objDrag || shapeDrag || imageDrag
       ? 'grabbing'
       : props.aiming
         ? 'crosshair'
@@ -5227,6 +5319,15 @@ export function Board(props: BoardProps) {
           {props.heights && props.showHeights && heightLive && <canvas ref={heightCanvas} width={w} height={h} />}
           {props.heights && props.showHeights && !heightLive && heightUrl && (
             <img className="heights" src={heightUrl} alt="" draggable={false} width={w} height={h} style={{ opacity: props.terrainOpacity }} />
+          )}
+          {props.imageSrc && (
+            <ImageLayer
+              className="map-images floor-images"
+              images={(props.images ?? []).filter((m) => m.layer !== 'over').map((m) => (m.id === imageDrag?.id ? imageDrag : m))}
+              src={props.imageSrc}
+              w={w}
+              h={h}
+            />
           )}
           <div className="grid-lines" style={{ width: w, height: h, backgroundSize: `${5 * PX}px ${5 * PX}px` }} />
           {fog && <canvas ref={fogCanvas} className="fog" style={{ width: w, height: h }} />}
@@ -5485,6 +5586,30 @@ export function Board(props: BoardProps) {
                 </g>
               ))}
           </svg>
+          {/* Overhead pictures: above the creatures, seen through where one stands under them; then the fog over them. */}
+          {props.imageSrc && !tilted && (
+            <ImageLayer
+              className="map-images over-images"
+              images={overImages}
+              src={props.imageSrc}
+              w={w}
+              h={h}
+              faded={
+                props.arrange
+                  ? undefined
+                  : underCover(
+                      overImages,
+                      shown.map((cr) => ({ x: cr.pos.x + 0.5, y: cr.pos.y + 0.5 })),
+                    )
+              }
+            />
+          )}
+          {coverOver && !tilted && <canvas ref={fogOver} className="fog fog-over" style={{ width: w, height: h }} />}
+          {props.arrange?.picked &&
+            (() => {
+              const m = imageDrag?.id === props.arrange.picked ? imageDrag : props.images?.find((x) => x.id === props.arrange!.picked);
+              return m ? <ImageHandles m={m} w={w} h={h} scale={zoom} /> : null;
+            })()}
         </div>
         {raised && lift > 0.002 && (
           <div className="raised" style={{ transform: `scale3d(1, 1, ${lift})` }}>
