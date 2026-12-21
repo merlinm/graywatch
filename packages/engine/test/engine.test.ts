@@ -179,6 +179,32 @@ describe('free movement (outside combat)', () => {
     expect(t.refuse({ type: 'moves', moves: [], images: { ids: ['im1'], dx: 1, dy: 0 } }, ana)).toBe('forbidden');
     t.do({ type: 'moves', moves: [], images: { ids: ['im1'], cx: 30, cy: 10, deg: 180 } });
     expect(t.w.scene.images![0]!.x).toBe(25);
+    /* A piece carried: turned and shifted at once, its rider put down; the table told how they stood first. */
+    const was = t.c('bo').pos;
+    const carried = t.log.length;
+    t.do({
+      type: 'moves',
+      place: true,
+      carry: 'im1',
+      moves: [{ creatureId: 'bo', path: [was, { x: was.x + 5, y: was.y }] }],
+      images: { ids: ['im1'], cx: 25, cy: 10, deg: 90, dx: 5, dy: 0 },
+    });
+    const evs = t.log.slice(carried).map((r) => r.event);
+    expect(evs[0]).toMatchObject({
+      type: 'piece.carried',
+      id: 'im1',
+      from: { x: 25, y: 10, rot: 180 },
+      to: { x: 30, y: 10, rot: 270 },
+      creatures: [{ id: 'bo', from: was }],
+    });
+    expect([t.w.scene.images![0]!.x, t.w.scene.images![0]!.rot, t.c('bo').pos]).toEqual([30, 270, { x: was.x + 5, y: was.y }]);
+    expect(t.refuse({ type: 'moves', carry: 'im1', moves: [], images: { ids: ['im1'], dx: 1, dy: 0 } }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'moves', carry: 'im1', moves: [], images: { ids: [], dx: 1, dy: 0 } })).toBe('invalid');
+    /* The GM's drag: the same move, put there for the table rather than walked; a player's cannot be. */
+    const dragged = t.log.length;
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(6, 2)], instant: true });
+    expect(t.log.slice(dragged).find((r) => r.event.type === 'moved')?.event).toMatchObject({ instant: true });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(7, 2)], instant: true }, ana)).toBe('forbidden');
     t.monster(goblin('g'), 7, 4);
     t.do({ type: 'combat.start' }, [15, 1000, 10, 999, 5, 998]);
     expect(t.refuse({ type: 'moves', moves: [{ creatureId: 'ana', path: [sq(5, 1)] }] }, ana)).toBe('wrong_mode');

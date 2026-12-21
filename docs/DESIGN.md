@@ -204,6 +204,22 @@ turn with it (`images.turn`), tokens go round as best they can, the furthest
 first, to the nearest free spot within 5 ft, the others' old spots counting as
 free. In combat there are no boxes (kept for the GM, later).
 
+**Drops and carried pieces.** A dropped token stays where it was dropped on
+the dropper's screen while its move is out, and none of its walk plays there;
+the answer then leaves it, or glides it (a quarter second) to where the rules
+put it, cut short or refused. A GM's drag is `move {instant}`: the same rules,
+but its `moved` events carry `instant` and no one watches it walk; the GM's
+right click still walks. A loose piece picked brings its riders into the group
+(creatures and token pieces whose middle is on it, `ridersOf`). The GM's right
+click with it picked is one `moves {place, carry, images: turn+shift}`: the
+piece turns so the top of its picture faces the way it goes (the front of
+anything that travels is drawn at the top: the library's cart and wagon are),
+then shifts, the riders set down turned and shifted with it (as `gm.set`,
+reason `carried`, not logged). `piece.carried` (drawing only, sent first) says
+how they all stood, so every client draws the turn (a quarter turn in 0.4 s)
+and the glide (at walking pace) with the riders on board; a hidden piece's is
+not sent to players.
+
 **Summons and hirelings.** The GM hands a monster token to a player from its
 sheet ("Played by"): `gm.set {controller}` with the player's user id, or `null`
 to take it back. The server accepts only a player of the campaign. The player

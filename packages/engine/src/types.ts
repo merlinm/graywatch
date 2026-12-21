@@ -2521,7 +2521,8 @@ export type SceneIntent =
   | { type: 'encounter.characters'; encounterId: string; all: boolean }
   | { type: 'encounter.finish'; encounterId: string; finished: boolean }
   | { type: 'combat.end' }
-  | { type: 'move'; creatureId: string; path: Cell[] }
+  /** `instant` (GM): the table sees the token put there, not walk. */
+  | { type: 'move'; creatureId: string; path: Cell[]; instant?: boolean }
   /**
    * A group moved together, outside combat (each as by `move`, in order):
    * one that cannot is left where it is; refused only if none can.
@@ -2535,7 +2536,16 @@ export type SceneIntent =
       type: 'moves';
       moves: { creatureId: string; path: Cell[] }[];
       place?: boolean;
-      images?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number };
+      /** As in `move`: put there (GM), not walked. */
+      instant?: boolean;
+      /** The pictures go along: shifted, or turned round (cx, cy) and then (dx, dy) shifted. */
+      images?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number; dx?: number; dy?: number };
+      /**
+       * A piece carrying what stands on it (GM): the table sees it turn and
+       * glide there, its riders (the creatures moved, the other pictures)
+       * going with it. It is one of `images`; the moves are `place`.
+       */
+      carry?: string;
     }
   | { type: 'stand'; creatureId: string }
   /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash); for one with Cunning Action, a free Dash or Disengage. */
@@ -3000,6 +3010,20 @@ export type SceneEvent =
   | { type: 'timer.set'; timer: SceneTimer }
   | { type: 'timer.cleared' }
   | { type: 'screen.fx'; kind: ScreenFx }
+  /**
+   * Drawing only: a piece is carried from one place and turn to another,
+   * with its riders as they stood (the image.set and the GM's moves after it
+   * put them there). `hidden`: the piece is hidden from the players.
+   */
+  | {
+      type: 'piece.carried';
+      id: string;
+      from: { x: number; y: number; rot: number };
+      to: { x: number; y: number; rot: number };
+      creatures: { id: string; from: Cell }[];
+      pieces: { id: string; from: { x: number; y: number } }[];
+      hidden?: true;
+    }
   | { type: 'screen.dark'; on: boolean }
   /** Dark and windy begins (with the light before it, `was`) or ends. */
   | { type: 'screen.gloom'; on: boolean; was?: LightLevel }
@@ -3025,7 +3049,7 @@ export type SceneEvent =
   | { type: 'turn.started'; creatureId: string; round: number; turnIndex: number }
   | { type: 'surprise.ended'; creatureId: string }
   /** gm: the GM moved a player's token out of combat (shown as a jump, not a walk). */
-  | { type: 'moved'; creatureId: string; from: Cell; path: Cell[]; costFt: number; gm?: true }
+  | { type: 'moved'; creatureId: string; from: Cell; path: Cell[]; costFt: number; gm?: true; instant?: true }
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null; pulled?: boolean }
   | { type: 'teleported'; creatureId: string; from: Cell; to: Cell }

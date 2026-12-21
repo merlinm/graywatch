@@ -30,6 +30,67 @@ export const turnedCell = (p: { x: number; y: number }, cx: number, cy: number, 
   return { x: Math.round(cx + ox * Math.cos(a) - oy * Math.sin(a) - 0.5), y: Math.round(cy + ox * Math.sin(a) + oy * Math.cos(a) - 0.5) };
 };
 
+/** A piece that can carry what stands on it: one the GM moves about (not scenery), and not itself a token. */
+export const carrier = (m: MapImage) => !m.scenery && !isToken(m);
+
+/** Whether a point (feet) is on a picture, as it is turned. */
+export const onPicture = (m: ImageShape, p: { x: number; y: number }) => {
+  const q = localOf(m, p);
+  return Math.abs(q.x) <= m.w / 2 && Math.abs(q.y) <= m.h / 2;
+};
+
+/** What rides a piece: the creatures whose middle is on it, and the token pieces likewise. */
+export function ridersOf(piece: MapImage, creatures: { id: string; pos: { x: number; y: number } }[], images: MapImage[]): string[] {
+  if (!carrier(piece)) return [];
+  return [
+    ...creatures.filter((cr) => onPicture(piece, { x: cr.pos.x + 0.5, y: cr.pos.y + 0.5 })).map((cr) => cr.id),
+    ...images.filter((m) => m.id !== piece.id && isToken(m) && !m.scenery && onPicture(piece, m)).map((m) => m.id),
+  ];
+}
+
+/** A piece carried, as the table watches it: it turns where it stands, then glides there, its riders with it. */
+export interface Carry {
+  id: number;
+  pieceId: string;
+  from: { x: number; y: number; rot: number };
+  to: { x: number; y: number; rot: number };
+  creatures: { id: string; from: { x: number; y: number } }[];
+  pieces: { id: string; from: { x: number; y: number } }[];
+  start: number;
+  turnMs: number;
+  glideMs: number;
+}
+
+/** The shortest way round from one turn to another, in degrees (-180 to 180). */
+export const turnBy = (from: number, to: number) => ((((to - from) % 360) + 540) % 360) - 180;
+
+/** How a turn and a glide of so many feet take their time: a quarter turn in 0.4 s; the glide at the pace given (ms a foot, at least 0.4 s). */
+export const carryTimes = (deg: number, ft: number, msPerFt: number) => ({
+  turnMs: Math.round((Math.abs(deg) / 90) * 400),
+  glideMs: ft ? Math.max(400, ft * msPerFt) : 0,
+});
+
+/**
+ * Where a carried piece is at a time, and where a point that rides it is:
+ * the piece turns round its middle first, then goes straight to its end,
+ * easing in and out. Null once it is over.
+ */
+export function carryAt(k: Carry, now: number): { x: number; y: number; rot: number; ride: (p: { x: number; y: number }) => { x: number; y: number } } | null {
+  const t = now - k.start;
+  if (t >= k.turnMs + k.glideMs) return null;
+  const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+  const deg = turnBy(k.from.rot, k.to.rot);
+  const turned = deg * ease(k.turnMs ? t / k.turnMs : 1);
+  const g = ease(k.glideMs ? (t - k.turnMs) / k.glideMs : 1);
+  const [x, y] = [k.from.x + (k.to.x - k.from.x) * g, k.from.y + (k.to.y - k.from.y) * g];
+  const a = (turned * Math.PI) / 180;
+  const ride = (p: { x: number; y: number }) => {
+    const [ox, oy] = [p.x - k.from.x, p.y - k.from.y];
+    return { x: x + ox * Math.cos(a) - oy * Math.sin(a), y: y + ox * Math.sin(a) + oy * Math.cos(a) };
+  };
+  return { x, y, rot: k.from.rot + turned, ride };
+}
+
 /** A point (feet) in the picture's own frame: from its middle, before it is turned. */
 export function localOf(m: ImageShape, p: { x: number; y: number }) {
   return turn({ x: p.x - m.x, y: p.y - m.y }, -(m.rot ?? 0));

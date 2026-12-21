@@ -3,13 +3,16 @@
   <defs>
     <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c8b894"/><stop offset="0.5" stop-color="#f0e6cc"/><stop offset="1" stop-color="#c8b894"/></linearGradient>
   </defs>
-  <g transform="translate(9 11)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="19.6" y="38.4" width="100.8" height="144.0" rx="6"/></g>
-  <rect x="10.600000000000001" y="49.2" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
-  <rect x="117.4" y="49.2" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
-  <rect x="10.600000000000001" y="138.48" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
-  <rect x="117.4" y="138.48" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
-  <rect x="19.6" y="38.4" width="100.8" height="144.0" rx="30.24" fill="url(#canvas)" stroke="#6a5a3a" stroke-width="2.5"/>
-  <line x1="19.6" y1="52.8" x2="120.4" y2="52.8" stroke="#8a7a5a" stroke-width="2.5"/><line x1="19.6" y1="91.7" x2="120.4" y2="91.7" stroke="#8a7a5a" stroke-width="2.5"/><line x1="19.6" y1="129.1" x2="120.4" y2="129.1" stroke="#8a7a5a" stroke-width="2.5"/><line x1="19.6" y1="168.0" x2="120.4" y2="168.0" stroke="#8a7a5a" stroke-width="2.5"/>
-  <rect x="23.6" y="178.4" width="92.8" height="19.2" fill="#8a5a30" stroke="#3c2412" stroke-width="2"/>
-  <path d="M70.0 201.6 V235.2" stroke="#6e4526" stroke-width="5" stroke-linecap="round"/>
+  <!-- Its front (where it is pulled from) is at the top: a piece goes the way its top faces. -->
+  <g transform="translate(9 11)" fill="#000" fill-opacity="0.32" stroke="none"><g transform="matrix(1 0 0 -1 0 240)"><rect x="19.6" y="38.4" width="100.8" height="144.0" rx="6"/></g></g>
+  <g transform="matrix(1 0 0 -1 0 240)">
+    <rect x="10.600000000000001" y="49.2" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
+    <rect x="117.4" y="49.2" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
+    <rect x="10.600000000000001" y="138.48" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
+    <rect x="117.4" y="138.48" width="12" height="36" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
+    <rect x="19.6" y="38.4" width="100.8" height="144.0" rx="30.24" fill="url(#canvas)" stroke="#6a5a3a" stroke-width="2.5"/>
+    <line x1="19.6" y1="52.8" x2="120.4" y2="52.8" stroke="#8a7a5a" stroke-width="2.5"/><line x1="19.6" y1="91.7" x2="120.4" y2="91.7" stroke="#8a7a5a" stroke-width="2.5"/><line x1="19.6" y1="129.1" x2="120.4" y2="129.1" stroke="#8a7a5a" stroke-width="2.5"/><line x1="19.6" y1="168.0" x2="120.4" y2="168.0" stroke="#8a7a5a" stroke-width="2.5"/>
+    <rect x="23.6" y="178.4" width="92.8" height="19.2" fill="#8a5a30" stroke="#3c2412" stroke-width="2"/>
+    <path d="M70.0 201.6 V235.2" stroke="#6e4526" stroke-width="5" stroke-linecap="round"/>
+  </g>
 </svg>

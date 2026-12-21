@@ -216,6 +216,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.timer = null;
       break;
     case 'screen.fx':
+    case 'piece.carried':
       break;
     case 'screen.dark':
       if (e.on) s.dark = true;

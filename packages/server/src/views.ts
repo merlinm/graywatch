@@ -387,6 +387,8 @@ export function visibleEvents<E extends { type: string; payload: unknown }>(even
     if (e.type.startsWith('encounter.') || e.type === 'monster.scaled') continue;
     /* Labels, signs and placed pictures: players see them on the map (as redactScene leaves them), never a hidden one here. */
     if (e.type.startsWith('label.') || e.type.startsWith('image.')) continue;
+    /* A hidden piece carried: the players see only its riders put down. */
+    if (e.type === 'piece.carried' && (e.payload as { hidden?: boolean }).hidden) continue;
     /* A timer the GM keeps to themselves: for the players, no timer. */
     if (e.type === 'timer.set' && !(e.payload as { timer?: { shown?: boolean } }).timer?.shown) {
       out.push({ ...e, type: 'timer.cleared', payload: {} } as E);

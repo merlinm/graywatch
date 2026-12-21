@@ -6,7 +6,7 @@
  */
 
 import { Gloom } from './Gloom';
-import { dragImage, imageAt, ImageHandles, ImageLayer, isToken, turnedCell, underCover, type ImageHandle } from './MapImages';
+import { carrier, carryAt, dragImage, imageAt, ImageHandles, ImageLayer, isToken, turnedCell, underCover, type Carry, type ImageHandle } from './MapImages';
 import {
   statusOf,
   pieceLights,
@@ -228,12 +228,17 @@ export interface BoardProps {
   onPoint(p: Cell): void;
   onToken(id: string): void;
   /** A token dropped at the end of a path; while what it returns is pending, the token shows where it was dropped. */
-  onDrop(id: string, path: Cell[]): unknown;
+  /** `dragged`: by a drag (not a right click): it stays where it was dropped, not walked there. A refusal (false) sends it gliding back. */
+  onDrop(id: string, path: Cell[], dragged: boolean): unknown;
   /** A token dragged onto a foe: the strike it would make, coming in from `approach` (feet); null: none (the drag goes on as a move). */
   /** shoot: a right click, with a ranged weapon in hand: shot from where it stands, never a step (a drag draws the melee weapon instead). */
   strikeAt?(attackerId: string, targetId: string, approach: Cell, shoot?: boolean): StrikePlan | null;
   /** A strike dropped: move (if it must) and attack. */
-  onStrike?(attackerId: string, targetId: string, plan: StrikePlan): unknown;
+  onStrike?(attackerId: string, targetId: string, plan: StrikePlan, dragged: boolean): unknown;
+  /** The GM's right click with a piece picked: it goes there, carrying the rest of the group. */
+  onCarry?(pieceId: string, to: { x: number; y: number }): unknown;
+  /** Pieces carried now, with their riders: drawn on their way. */
+  carries?: Carry[];
   /**
    * Tokens grouped to move together (outside combat): a box dragged over
    * empty ground gathers those the viewer may move; shift-click adds or
@@ -373,6 +378,8 @@ export const walkEnd = (w: Walk): Cell => w.cells[w.cells.length - 1]!;
 
 /* How long a walk takes to get up to its pace, and to come to a stop. */
 const WALK_EASE_MS = 250;
+/** A dropped token going to where the rules put it instead (a move cut short or refused). */
+const GLIDE_MS = 250;
 
 /*
  * How much of a walk is done at a time (0 to 1): a steady pace, gathered over its first WALK_EASE_MS and given up over its last,
@@ -2962,10 +2969,23 @@ export function Board(props: BoardProps) {
   const shoves = props.fx.filter((f): f is Extract<Fx, { kind: 'shove' }> => f.kind === 'shove');
   const [, setFrame] = useState(0);
   const walks = props.walks ?? [];
-  const shoveKey = [...shoves.map((f) => f.id), ...walks.map((w) => `w${w.id}:${w.start}`)].join();
+  /* A token going back from where it was dropped to where the rules put it (a move cut short, or refused). */
+  const [glides, setGlides] = useState<{ id: string; from: Cell; start: number }[]>([]);
+  const carries = props.carries ?? [];
+  const shoveKey = [
+    ...shoves.map((f) => f.id),
+    ...walks.map((w) => `w${w.id}:${w.start}`),
+    ...carries.map((k) => `k${k.id}`),
+    ...glides.map((g) => `g${g.id}:${g.start}`),
+  ].join();
   useEffect(() => {
     if (!shoveKey) return;
-    const end = Math.max(...shoves.map((f) => f.start + f.delay + f.duration), ...walks.map((w) => w.start + w.duration));
+    const end = Math.max(
+      ...shoves.map((f) => f.start + f.delay + f.duration),
+      ...walks.map((w) => w.start + w.duration),
+      ...carries.map((k) => k.start + k.turnMs + k.glideMs),
+      ...glides.map((g) => g.start + GLIDE_MS),
+    );
     let raf = 0;
     const loop = () => {
       setFrame((n) => n + 1);
@@ -3019,6 +3039,14 @@ export function Board(props: BoardProps) {
   /* A picture as drawn now: where a drag has it, or shifted with its group. */
   const drawn = (m: MapImage) => {
     if (m.id === imageDrag?.id) return imageDrag;
+    /* Carried: on its way, or riding the piece that is. */
+    for (const k of props.carries ?? []) {
+      const now = carryAt(k, Date.now());
+      if (!now) continue;
+      if (k.pieceId === m.id) return { ...m, x: now.x, y: now.y, rot: now.rot };
+      const rider = k.pieces.find((r) => r.id === m.id);
+      if (rider) return { ...m, ...now.ride(rider.from) };
+    }
     if (groupDrag && group.includes(m.id)) return { ...m, x: m.x + groupDrag.dx, y: m.y + groupDrag.dy };
     if (groupTurn && group.includes(m.id)) {
       const a = rad(groupTurn.deg);
@@ -3029,7 +3057,12 @@ export function Board(props: BoardProps) {
     }
     return m;
   };
-  /* The group's bounds (feet), its tokens and pictures together; its middle is what it turns round. */
+  /* The piece the group is gathered on: its one picture that carries (none, or more than one: none). */
+  const carried = () => {
+    const ps = (props.images ?? []).filter((m) => group.includes(m.id) && carrier(m));
+    return ps.length === 1 ? ps[0]! : null;
+  };
+  /* The group's bounds (feet), its tokens and pictures together; its middle is what it turns round (a piece's own, if it is gathered on one). */
   const groupBounds = () => {
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const id of group) {
@@ -3039,7 +3072,8 @@ export function Board(props: BoardProps) {
       if (Number.isNaN(cx)) continue;
       [x0, y0, x1, y1] = [Math.min(x0, cx - hw), Math.min(y0, cy - hh), Math.max(x1, cx + hw), Math.max(y1, cy + hh)];
     }
-    return x0 <= x1 ? { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 } : null;
+    const piece = carried();
+    return x0 <= x1 ? { x0, y0, x1, y1, cx: piece?.x ?? (x0 + x1) / 2, cy: piece?.y ?? (y0 + y1) / 2 } : null;
   };
   /* The pointer's angle (degrees, 0 straight up, clockwise) from a point, both in feet. */
   const angleFrom = (cx: number, cy: number, p: { x: number; y: number }) => (Math.atan2(p.x - cx, -(p.y - cy)) * 180) / Math.PI;
@@ -3052,7 +3086,30 @@ export function Board(props: BoardProps) {
     void Promise.resolve(answer).finally(() => set((v) => (v === value ? null : v)));
   };
   /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
-  const [landing, setLanding] = useState<{ id: string; to: Cell } | null>(null);
+  const [landing, setLanding] = useState<{ id: string; to: Cell; from: Cell; settled?: boolean; ok?: boolean } | null>(null);
+  const boardNow = useRef(props.board);
+  boardNow.current = props.board;
+  /*
+   * A drop answered: held where it was dropped until the board has it (there, or elsewhere), then a
+   * glide to where the rules put it if that is not where it was dropped. A refusal glides it straight back.
+   */
+  useEffect(() => {
+    const l = landing;
+    if (!l?.settled) return;
+    const done = () => {
+      const at = boardNow.current.creatures[l.id]?.pos;
+      if (at && (at.x !== l.to.x || at.y !== l.to.y)) {
+        const glide = { id: l.id, from: l.to, start: Date.now() };
+        setGlides((gs) => [...gs.filter((g) => g.id !== l.id), glide]);
+        setTimeout(() => setGlides((gs) => gs.filter((g) => g !== glide)), GLIDE_MS + 50);
+      }
+      setLanding((x) => (x === l ? null : x));
+    };
+    const at = props.board.creatures[l.id]?.pos;
+    if (!at || !l.ok || at.x !== l.from.x || at.y !== l.from.y) return done();
+    const t = setTimeout(done, 1500);
+    return () => clearTimeout(t);
+  }, [landing, props.board]);
   const gesture = useRef<Gesture | null>(null);
   /* When the right button last came up: the browser's own context menu event that may follow is then ignored. */
   const rightUp = useRef(0);
@@ -4047,17 +4104,26 @@ export function Board(props: BoardProps) {
   };
 
   /* A move dropped (or right clicked): sent, the token shown where it lands unless it will walk there. */
-  const sendMove = (id: string, path: Cell[]) => {
+  const sendMove = (id: string, path: Cell[], dragged: boolean) => {
     const to = path[path.length - 1];
-    const mark = to && !props.walksFor?.(id) ? { id, to } : null;
+    const from = board.creatures[id]?.pos;
+    const mark = to && from && (dragged || !props.walksFor?.(id)) ? { id, to, from } : null;
     setLanding(mark);
-    void Promise.resolve(props.onDrop(id, path)).finally(() => setLanding((l) => (l === mark ? null : l)));
+    landWhenAnswered(mark, props.onDrop(id, path, dragged));
+  };
+  const landWhenAnswered = (mark: { id: string; to: Cell; from: Cell } | null, answer: unknown) => {
+    const end = (ok: boolean) => setLanding((l) => (mark && l === mark ? { ...mark, settled: true, ok } : l));
+    void Promise.resolve(answer).then(
+      (r) => end(r !== false),
+      () => end(false),
+    );
   };
   /* A strike dropped (or right clicked): moving beside the foe first, where it must. */
-  const sendStrike = (id: string, targetId: string, plan: StrikePlan) => {
-    const mark = plan.path.length && !props.walksFor?.(id) ? { id, to: plan.to } : null;
+  const sendStrike = (id: string, targetId: string, plan: StrikePlan, dragged: boolean) => {
+    const from = board.creatures[id]?.pos;
+    const mark = plan.path.length && from && (dragged || !props.walksFor?.(id)) ? { id, to: plan.to, from } : null;
     if (mark) setLanding(mark);
-    void Promise.resolve(props.onStrike!(id, targetId, plan)).finally(() => setLanding((l) => (l === mark ? null : l)));
+    landWhenAnswered(mark, props.onStrike!(id, targetId, plan, dragged));
   };
   /*
    * A token of the viewer's chosen, which they may move: a right click on
@@ -4464,11 +4530,17 @@ export function Board(props: BoardProps) {
       if (g.panning && !quick) return;
       if (g.panning) setOffset({ x: g.ox, y: g.oy });
       setDrag(null);
+      /* The GM with a piece picked: it goes there, its riders with it. */
+      const piece = carried();
+      if (piece && props.onCarry && !g.id) {
+        props.onCarry(piece.id, at(e));
+        return;
+      }
       const t = rightTarget(e, g.id);
       if (t && (t.kind === 'move' || t.kind === 'strike')) {
         setStriking(null);
-        if (t.kind === 'move') sendMove(rightMover!, t.path);
-        else if (t.kind === 'strike') sendStrike(rightMover!, t.foe, t.plan);
+        if (t.kind === 'move') sendMove(rightMover!, t.path, false);
+        else if (t.kind === 'strike') sendStrike(rightMover!, t.foe, t.plan, false);
         return;
       }
       /* Out of reach: the cursor says so, and nothing happens. */
@@ -4592,12 +4664,12 @@ export function Board(props: BoardProps) {
     if (g.dragging && g.id && g.strike && props.onStrike) {
       setDrag(null);
       setStriking(null);
-      sendStrike(g.id, g.strike.targetId, g.strike.plan);
+      sendStrike(g.id, g.strike.targetId, g.strike.plan, true);
       return;
     }
     if (g.dragging) {
       setDrag(null);
-      if (g.id && g.plan) sendMove(g.id, g.plan.path);
+      if (g.id && g.plan) sendMove(g.id, g.plan.path, true);
       return;
     }
     if (props.tool === 'ping' && !props.aiming) props.onMark(feet(e));
@@ -4656,12 +4728,26 @@ export function Board(props: BoardProps) {
   /** The creatures as drawn: a token just dropped stands where it was dropped. */
   const walkNow = Date.now();
   const shown = Object.values(board.creatures).flatMap((cr) => {
+    for (const k of props.carries ?? []) {
+      const rider = k.creatures.find((r) => r.id === cr.id);
+      const now = rider && carryAt(k, walkNow);
+      if (now) {
+        const p = now.ride({ x: rider.from.x + 0.5, y: rider.from.y + 0.5 });
+        return { ...cr, pos: { x: p.x - 0.5, y: p.y - 0.5 } };
+      }
+    }
     const w = walks.find((x) => x.creatureId === cr.id);
     if (w) {
       const on = { ...cr, pos: walkAt(w, walkNow) };
       return !props.walkSeen || props.walkSeen(on) ? [on] : [];
     }
     if (landing && cr.id === landing.id) return { ...cr, pos: landing.to };
+    const gl = glides.find((x) => x.id === cr.id);
+    if (gl) {
+      const u = Math.min(1, (walkNow - gl.start) / GLIDE_MS);
+      const k = 1 - (1 - u) ** 3;
+      if (u < 1) return { ...cr, pos: { x: gl.from.x + (cr.pos.x - gl.from.x) * k, y: gl.from.y + (cr.pos.y - gl.from.y) * k } };
+    }
     /* Thrown back: where it is on the way, easing out as it skids to a stop. */
     const sh = shoves.find((f) => f.creatureId === cr.id);
     if (!sh) return cr;
@@ -5805,6 +5891,7 @@ export function Board(props: BoardProps) {
           )}
           {coverOver && !tilted && <canvas ref={fogOver} className="fog fog-over" style={{ width: w, height: h }} />}
           {props.arrange?.picked &&
+            !props.carries?.some((k) => k.pieceId === props.arrange!.picked) &&
             (() => {
               const m = imageDrag?.id === props.arrange.picked ? imageDrag : props.images?.find((x) => x.id === props.arrange!.picked);
               return m ? <ImageHandles m={m} w={w} h={h} scale={zoom} /> : null;

@@ -327,6 +327,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'combat.set':
       if (e.type === 'token.set' && Object.keys(p.after).length === 1 && 'side' in p.after && p.cause !== 'undo')
         return `GM: ${name(p.targetId)} is now ${({ foe: 'an enemy', neutral: 'neutral', party: 'friendly' } as Record<string, string>)[String(p.after.side)] ?? p.after.side}`;
+      /* Riding a piece the GM moved: the map shows it go. */
+      if (p.reason === 'carried' && Object.keys(p.after).every((k) => k === 'pos')) return null;
       if (e.type === 'monster.set' && Object.keys(p.after).length === 1 && 'controller' in p.after)
         return p.after.controller ? `GM: ${who(p.after.controller)} now plays ${name(p.targetId)}` : `GM: takes ${name(p.targetId)} back`;
       return `${p.cause === 'undo' ? 'Undo' : 'GM'}: ${name(p.targetId)} ${Object.entries(p.after)
@@ -555,6 +557,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return p.timer.shown ? `GM: a timer, ${p.timer.name}, ${Math.round((p.timer.endsAt - p.timer.startedAt) / 1000)} s` : null;
     case 'timer.cleared':
     case 'screen.fx':
+    case 'piece.carried':
     case 'screen.dark':
     case 'screen.gloom':
       return null;

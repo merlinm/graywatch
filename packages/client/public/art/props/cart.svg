@@ -3,14 +3,17 @@
   <defs>
     <linearGradient id="c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a8743f"/><stop offset="0.5" stop-color="#8a5a30"/><stop offset="1" stop-color="#5e3b1d"/></linearGradient>
   </defs>
-  <g transform="translate(6 8)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="16.0" y="22.400000000000002" width="68.0" height="89.60000000000001" rx="3"/></g>
-  <rect x="9.0" y="61.16000000000001" width="10" height="30" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
-  <rect x="81.0" y="61.16000000000001" width="10" height="30" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
-  <rect x="16.0" y="22.400000000000002" width="68.0" height="89.60000000000001" rx="3" fill="url(#c)" stroke="#3c2412" stroke-width="2.5"/>
-  <rect x="22.0" y="28.400000000000002" width="56.0" height="77.60000000000001" fill="#6e4526" stroke="#3c2412" stroke-width="1.5"/>
-  <line x1="36.0" y1="28.400000000000002" x2="36.0" y2="106.00000000000001" stroke="#3c2412" stroke-opacity="0.45" stroke-width="1.5"/>
-  <line x1="50.0" y1="28.400000000000002" x2="50.0" y2="106.00000000000001" stroke="#3c2412" stroke-opacity="0.45" stroke-width="1.5"/>
-  <line x1="64.0" y1="28.400000000000002" x2="64.0" y2="106.00000000000001" stroke="#3c2412" stroke-opacity="0.45" stroke-width="1.5"/>
-  <path d="M24.0 112.00000000000001 L24.0 153.6 M76.0 112.00000000000001 L76.0 153.6" stroke="#6e4526" stroke-width="5" stroke-linecap="round"/>
-  <path d="M24.0 150.39999999999998 H76.0" stroke="#6e4526" stroke-width="4"/>
+  <!-- Its front (where it is pulled from) is at the top: a piece goes the way its top faces. -->
+  <g transform="translate(6 8)" fill="#000" fill-opacity="0.32" stroke="none"><g transform="matrix(1 0 0 -1 0 160)"><rect x="16.0" y="22.400000000000002" width="68.0" height="89.60000000000001" rx="3"/></g></g>
+  <g transform="matrix(1 0 0 -1 0 160)">
+    <rect x="9.0" y="61.16000000000001" width="10" height="30" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
+    <rect x="81.0" y="61.16000000000001" width="10" height="30" rx="3" fill="#3a2614" stroke="#141008" stroke-width="1.5"/>
+    <rect x="16.0" y="22.400000000000002" width="68.0" height="89.60000000000001" rx="3" fill="url(#c)" stroke="#3c2412" stroke-width="2.5"/>
+    <rect x="22.0" y="28.400000000000002" width="56.0" height="77.60000000000001" fill="#6e4526" stroke="#3c2412" stroke-width="1.5"/>
+    <line x1="36.0" y1="28.400000000000002" x2="36.0" y2="106.00000000000001" stroke="#3c2412" stroke-opacity="0.45" stroke-width="1.5"/>
+    <line x1="50.0" y1="28.400000000000002" x2="50.0" y2="106.00000000000001" stroke="#3c2412" stroke-opacity="0.45" stroke-width="1.5"/>
+    <line x1="64.0" y1="28.400000000000002" x2="64.0" y2="106.00000000000001" stroke="#3c2412" stroke-opacity="0.45" stroke-width="1.5"/>
+    <path d="M24.0 112.00000000000001 L24.0 153.6 M76.0 112.00000000000001 L76.0 153.6" stroke="#6e4526" stroke-width="5" stroke-linecap="round"/>
+    <path d="M24.0 150.39999999999998 H76.0" stroke="#6e4526" stroke-width="4"/>
+  </g>
 </svg>

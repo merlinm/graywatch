@@ -136,7 +136,7 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
-import { turnedCell } from './MapImages';
+import { carrier, carryTimes, ridersOf, turnBy, turnedCell, type Carry } from './MapImages';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -485,6 +485,10 @@ export function ScenePage({
    */
   const stage = useRef<{ steps: { run: () => void; at: number }[]; timer: number | null; busy: number }>({ steps: [], timer: null, busy: 0 });
   const [walks, setWalks] = useState<Walk[]>([]);
+  /* Tokens this viewer has just dragged, their moves not yet answered: no walk of theirs plays here. */
+  const ownDrag = useRef(new Set<string>());
+  /* Pieces being carried, with what rides them (see Carry). */
+  const [carries, setCarries] = useState<Carry[]>([]);
   const walksRef = useRef<Walk[]>([]);
   walksRef.current = walks;
   const walking = useRef({ pathfinding: true });
@@ -534,6 +538,8 @@ export function ScenePage({
   /* A move the table watches: along its path, at the GM's pace. */
   const walkOf = (e: StoredEvent): Walk | null => {
     if (e.type !== 'moved' || !walks_(e.payload.creatureId) || !e.payload.path?.length) return null;
+    /* The GM's drag is put there for everyone; the viewer's own drag is where they dropped it already. */
+    if (e.payload.instant || ownDrag.current.has(e.payload.creatureId)) return null;
     const cr = (staged()?.creatures[e.payload.creatureId] ?? fullRef.current?.creatures[e.payload.creatureId])!;
     /* The GM putting a player's token somewhere out of combat: it is just there. */
     if (e.payload.gm && !cr.inCombat) return null;
@@ -680,6 +686,15 @@ export function ScenePage({
           });
           setWalks(walksRef.current);
           s.busy = Math.max(now, ...walksRef.current.map((x) => x.start + x.duration));
+        }
+        if (e.type === 'piece.carried') {
+          const k = e.payload as Omit<Carry, 'id' | 'pieceId' | 'start' | 'turnMs' | 'glideMs'> & { id: string };
+          const fighting = k.creatures.some((r) => staged()?.creatures[r.id]?.inCombat);
+          const pace = PACE[(fighting ? motion.current.combat : motion.current.explore).speed] * WALK_MS_PER_FT;
+          const times = carryTimes(turnBy(k.from.rot, k.to.rot), Math.hypot(k.to.x - k.from.x, k.to.y - k.from.y), pace);
+          const made: Carry = { ...k, id: e.gpos, pieceId: k.id, start: Date.now(), ...times };
+          setCarries((cs) => [...cs.filter((x) => x.pieceId !== made.pieceId), made]);
+          setTimeout(() => setCarries((cs) => cs.filter((x) => x !== made)), times.turnMs + times.glideMs + 50);
         }
         const w = walkOf(e);
         if (!w) {
@@ -1431,10 +1446,15 @@ export function ScenePage({
   const [groupIds, setGroup] = useState<string[]>([]);
   /* Those still on the map: tokens, and pictures (gathered only by the GM). */
   const sceneImages = scene?.images;
-  const group = useMemo(
-    () => ((combat && !engineOff) || !board ? [] : groupIds.filter((id) => board.creatures[id] || sceneImages?.some((m) => m.id === id))),
-    [groupIds, combat, engineOff, board, sceneImages],
-  );
+  const group = useMemo(() => {
+    if ((combat && !engineOff) || !board) return [];
+    const ids = groupIds.filter((id) => board.creatures[id] || sceneImages?.some((m) => m.id === id));
+    /* A piece picked brings what rides it: the creatures and token pieces standing on it go where it goes. */
+    const riders = (sceneImages ?? [])
+      .filter((m) => ids.includes(m.id) && carrier(m))
+      .flatMap((m) => ridersOf(m, Object.values(board.creatures), sceneImages ?? []));
+    return [...new Set([...ids, ...riders])];
+  }, [groupIds, combat, engineOff, board, sceneImages]);
   const groupable = useCallback((id: string) => !!board?.creatures[id] && (gm || mine(id)), [board, gm, mine]);
   /*
    * Group members sent where they are wanted, as best they can: one whose
@@ -1445,8 +1465,11 @@ export function ScenePage({
   const placeGroup = (
     wants: { id: string; to: Cell }[],
     first: (a: { path: Cell[] }, b: { path: Cell[] }) => number,
-    pics?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number },
+    pics?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number; dx?: number; dy?: number },
+    carry?: string,
   ) => {
+    /* Riders (a group gathered on a piece), and the GM's free hand, are set down where they go; other moves are made by the rules. */
+    const put = freeHand || carry !== undefined || (gm && !!pics?.ids.some((id) => images.some((m) => m.id === id && carrier(m))));
     if (!board || (!wants.length && !pics)) return;
     const members = new Set(wants.map((w) => w.id));
     const taken: { pos: Cell; sizeFt: number }[] = [];
@@ -1464,7 +1487,7 @@ export function ScenePage({
           break;
         }
         /* A spot it fits: can it get there? (A route searched in vain is dear on a big map: a few at most.) */
-        const plan = freeHand ? { path: [c.pos, p] } : planPath(id, p);
+        const plan = put ? { path: [c.pos, p] } : planPath(id, p);
         if (plan) {
           moves.push({ creatureId: id, path: plan.path });
           taken.push({ pos: p, sizeFt: c.sizeFt });
@@ -1475,8 +1498,18 @@ export function ScenePage({
     }
     moves.sort(first);
     if (!moves.length && !pics) return void setError('There is no room for the group there.');
-    /* All in one: the tokens, set down by the GM or walking, and the pictures with them. */
-    return submit({ type: 'moves', moves, ...(freeHand ? { place: true } : {}), ...(pics ? { images: pics } : {}) });
+    /* All in one: the tokens, set down by the GM or walking (a drag of the GM's: put there), and the pictures with them. */
+    const ids = moves.map((m) => m.creatureId);
+    for (const id of ids) ownDrag.current.add(id);
+    return submit({
+      type: 'moves',
+      moves,
+      ...(put ? { place: true } : gm ? { instant: true } : {}),
+      ...(pics ? { images: pics } : {}),
+      ...(carry !== undefined ? { carry } : {}),
+    }).finally(() => {
+      for (const id of ids) ownDrag.current.delete(id);
+    });
   };
   /* The group dropped: each keeps its place round the one dragged; the foremost move first. */
   const dropGroup = (_lead: string, _to: Cell, { dx, dy }: { dx: number; dy: number }) => {
@@ -1504,6 +1537,32 @@ export function ScenePage({
       return Math.hypot(b.x - a.x, b.y - a.y);
     };
     return placeGroup(wants, (a, b) => far(b) - far(a), pics.length ? { ids: pics, cx, cy, deg } : undefined);
+  };
+  /*
+   * The GM's right click with a piece picked: it turns to face the way it goes
+   * (the top of its picture is its front), then glides there, carrying the
+   * rest of the group (what stands on it, and whatever else is picked).
+   */
+  const carryTo = (pieceId: string, p: { x: number; y: number }) => {
+    const piece = images.find((m) => m.id === pieceId);
+    if (!board || !piece) return;
+    const [dx, dy] = [Math.round(p.x - piece.x), Math.round(p.y - piece.y)];
+    if (!dx && !dy) return;
+    const face = (Math.atan2(dx, -dy) * 180) / Math.PI;
+    const deg = Math.round(turnBy(piece.rot ?? 0, face) * 10) / 10;
+    const pics = group.filter((id) => images.some((m) => m.id === id));
+    const wants = group
+      .filter((id) => board.creatures[id])
+      .map((id) => {
+        const t = turnedCell(board.creatures[id]!.pos, piece.x, piece.y, deg);
+        return { id, to: { x: t.x + dx, y: t.y + dy } };
+      });
+    return placeGroup(
+      wants,
+      (a, b) => along(b, dx, dy) - along(a, dx, dy),
+      { ids: [...new Set([pieceId, ...pics])], cx: piece.x, cy: piece.y, deg, dx, dy },
+      pieceId,
+    );
   };
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
@@ -2091,13 +2150,16 @@ export function ScenePage({
     if (['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated'].includes(code)) return null;
     return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message, refused: true };
   };
-  const strike = async (attackerId: string, targetId: string, plan: StrikePlan) => {
+  const strike = async (attackerId: string, targetId: string, plan: StrikePlan, dragged = false) => {
     /* Drawing is free: the wield changes first, then the move and the attack. */
     if (plan.draw) {
       const r = await session.submit(me.accountId, { characterId: Number(attackerId) }, { type: 'character.inventory', op: 'wield', hand: plan.draw });
       if (!r.ok) return setError(r.message);
     }
-    if (plan.path.length && !(await submit({ type: 'move', creatureId: attackerId, path: plan.path }))) return;
+    if (dragged) ownDrag.current.add(attackerId);
+    const moved =
+      !plan.path.length || (await submit({ type: 'move', creatureId: attackerId, path: plan.path }).finally(() => ownDrag.current.delete(attackerId)));
+    if (!moved) return;
     if (!plan.canAttack) return;
     strikeNext.current = {
       intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId, ...(plan.effect ? { effect: plan.effect } : {}) },
@@ -3289,11 +3351,15 @@ export function ScenePage({
             onShiftImages={gm && !action ? (ids, dx, dy) => submit({ type: 'images.shift', ids, dx, dy }) : undefined}
             strikeAt={strikeAt}
             onStrike={strike}
-            onDrop={(id, path) =>
-              freeHand
-                ? submit({ type: 'gm.set', targetId: id, set: { pos: path[path.length - 1] }, reason: 'moved by the GM' })
-                : submit({ type: 'move', creatureId: id, path })
-            }
+            onDrop={(id, path, dragged) => {
+              if (freeHand) return submit({ type: 'gm.set', targetId: id, set: { pos: path[path.length - 1] }, reason: 'moved by the GM' });
+              if (!dragged) return submit({ type: 'move', creatureId: id, path });
+              /* A drag: already where it was dropped here, so no walk of it plays here; the GM's is put there for everyone. */
+              ownDrag.current.add(id);
+              return submit({ type: 'move', creatureId: id, path, ...(gm ? { instant: true } : {}) }).finally(() => ownDrag.current.delete(id));
+            }}
+            onCarry={gm && !action ? carryTo : undefined}
+            carries={carries}
             onMark={(p) => feed.current?.mark(p)}
             onMenu={(p, tokenId, at) => {
               /* Right click while aiming cancels the action; otherwise it opens the menu. */

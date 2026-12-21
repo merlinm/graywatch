@@ -6477,6 +6477,16 @@ export function scaleMonster(base: ScaleBase, steps: number): { ac: number; maxH
   };
 }
 
+/** A group's pictures: shifted, or turned round a point and then shifted (a turn of nothing is only the shift). */
+function moveImages(c: Ctx, pics: NonNullable<Extract<SceneIntent, { type: 'moves' }>['images']>) {
+  if ('deg' in pics) {
+    const deg = typeof pics.deg === 'number' ? ((pics.deg % 360) + 360) % 360 : pics.deg;
+    const [dx, dy] = [pics.dx ?? 0, pics.dy ?? 0];
+    if (deg || !(dx || dy)) HANDLERS['images.turn'](c, { type: 'images.turn', ids: pics.ids, cx: pics.cx, cy: pics.cy, deg: pics.deg });
+    if (dx || dy) HANDLERS['images.shift'](c, { type: 'images.shift', ids: pics.ids, dx, dy });
+  } else HANDLERS['images.shift'](c, { type: 'images.shift', ids: pics.ids, dx: pics.dx, dy: pics.dy });
+}
+
 function gmSet(c: Ctx, who: Creature, set: GmSetFields, reason: string | null) {
   const keys = Object.keys(set ?? {});
   if (!keys.length) fail('invalid', 'nothing to change');
@@ -7396,6 +7406,15 @@ const HANDLERS: Handlers = {
   },
 
   move(c, i) {
+    /* The GM's drag: put there for the table to see, not walked (the rules are the same). */
+    if (i.instant) {
+      gmOnly(c);
+      const emit = c.emit;
+      c = {
+        ...c,
+        emit: (r) => emit(r.stream === 'scene' && r.event.type === 'moved' ? { ...r, event: { ...r.event, instant: true as const } } : r),
+      };
+    }
     const who = view(c, i.creatureId);
     if (!engineOn(c)) return handMove(c, who, i.path);
     /* Locked: no player moves a token, in a fight or out of one. */
@@ -7430,12 +7449,34 @@ const HANDLERS: Handlers = {
     const pics = i.images;
     if (!Array.isArray(i.moves) || (!i.moves.length && !pics) || i.moves.length > MAX_GROUP) fail('invalid', `a group is 1 to ${MAX_GROUP} moves`);
     if (new Set(i.moves.map((m) => m?.creatureId)).size !== i.moves.length) fail('invalid', 'each creature moves once');
-    if (i.place) gmOnly(c);
+    if (i.place || i.carry !== undefined) gmOnly(c);
+    /* A piece carried: how it and its riders stood, for the table to see it go (sent before what puts them there). */
+    if (i.carry !== undefined) {
+      if (!i.place && i.moves.length) fail('invalid', 'riders are put down by the GM (place)');
+      const piece = (c.w.scene.images ?? []).find((m) => m.id === i.carry) ?? fail('invalid', 'no such picture');
+      if (!pics || typeof pics !== 'object' || !Array.isArray(pics.ids) || !pics.ids.includes(piece.id))
+        fail('invalid', 'the piece carried goes with the pictures');
+      const after = structuredClone(c.w);
+      const quiet: Ctx = { ...c, w: after, emit: (r) => applyRouted(after, r) };
+      moveImages(quiet, pics!);
+      const to = (after.scene.images ?? []).find((m) => m.id === piece.id)!;
+      scene(c, {
+        type: 'piece.carried',
+        id: piece.id,
+        from: { x: piece.x, y: piece.y, rot: piece.rot ?? 0 },
+        to: { x: to.x, y: to.y, rot: to.rot ?? 0 },
+        creatures: i.moves.flatMap((m) => {
+          const cr = board(c).creatures[m?.creatureId];
+          return cr ? [{ id: cr.id, from: { ...cr.pos } }] : [];
+        }),
+        pieces: (c.w.scene.images ?? []).filter((m) => m.id !== piece.id && pics!.ids.includes(m.id)).map((m) => ({ id: m.id, from: { x: m.x, y: m.y } })),
+        ...(piece.hidden ? { hidden: true as const } : {}),
+      });
+    }
     /* The pictures first: they go all together, or the whole move is refused. */
     if (pics) {
       if (typeof pics !== 'object') fail('invalid', 'images lists the pictures that go along');
-      if ('deg' in pics) HANDLERS['images.turn'](c, { type: 'images.turn', ids: pics.ids, cx: pics.cx, cy: pics.cy, deg: pics.deg });
-      else HANDLERS['images.shift'](c, { type: 'images.shift', ids: pics.ids, dx: pics.dx, dy: pics.dy });
+      moveImages(c, pics);
       if (!i.moves.length) return;
     }
     let refused: RuleError | null = null;
@@ -7455,8 +7496,13 @@ const HANDLERS: Handlers = {
       try {
         if (i.place) {
           const to = Array.isArray(m?.path) ? m.path[m.path.length - 1] : undefined;
-          HANDLERS['gm.set'](one, { type: 'gm.set', targetId: m?.creatureId, set: { pos: to ? { x: to.x, y: to.y } : undefined }, reason: 'moved by the GM' });
-        } else HANDLERS.move(one, { type: 'move', creatureId: m?.creatureId, path: m?.path });
+          HANDLERS['gm.set'](one, {
+            type: 'gm.set',
+            targetId: m?.creatureId,
+            set: { pos: to ? { x: to.x, y: to.y } : undefined },
+            reason: i.carry !== undefined ? 'carried' : 'moved by the GM',
+          });
+        } else HANDLERS.move(one, { type: 'move', creatureId: m?.creatureId, path: m?.path, ...(i.instant ? { instant: true } : {}) });
       } catch (err) {
         if (!(err instanceof RuleError)) throw err;
         refused ??= err;
