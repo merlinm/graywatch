@@ -4370,7 +4370,7 @@ export function Board(props: BoardProps) {
       setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
     } else if (g.kind === 'turn') {
       let deg = angleFrom(g.cx, g.cy, at(e)) - g.a0;
-      if (!e.shiftKey) deg = Math.round(deg / 15) * 15;
+      if (!e.shiftKey) deg = Math.round(deg / 5) * 5;
       deg = ((deg % 360) + 360) % 360;
       setGroupTurn({ cx: g.cx, cy: g.cy, deg });
     } else if (g.kind === 'image') {

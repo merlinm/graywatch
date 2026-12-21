@@ -721,7 +721,7 @@ const GM_GUIDE: HelpGuide = {
             <li>
               <b>Pictures:</b> pictures laid on the map, a rug, a cart, a roof: Graywatch's own or yours. Add them from the GM HUD's <b>Map</b> tab; with that
               tab open, click one to pick it, drag it to move it, pull a corner to size it (Alt: stretch it), a side to stretch it, and the knob above it to
-              turn it. Moves snap to whole feet and turns to 15°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over them:
+              turn it. Moves snap to whole feet and turns to 5°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over them:
               an overhead one turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map. A
               picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it; tick or untick <b>Scenery</b> on the picked
               one. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the tokens, so

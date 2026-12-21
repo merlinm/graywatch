@@ -80,7 +80,7 @@ const tenth = (v: number) => Math.round(v * 10) / 10;
  * The picture as a drag leaves it. `from` and `to` are the pointer (feet)
  * where the drag began and where it is. Unless `free` (Shift), the picture
  * snaps: its edges to whole feet as it moves, its sides to whole feet as it
- * is sized, and it turns in steps of 15 degrees. A corner keeps the
+ * is sized, and it turns in steps of 5 degrees. A corner keeps the
  * picture's shape unless `stretch` (Alt).
  */
 export function dragImage(
@@ -115,7 +115,7 @@ export function dragImage(
   if (handle === 'rot') {
     /* The angle from the middle to the pointer; 0 is straight up. */
     let deg = (Math.atan2(to.x - m.x, -(to.y - m.y)) * 180) / Math.PI;
-    if (!opt.free) deg = Math.round(deg / 15) * 15;
+    if (!opt.free) deg = Math.round(deg / 5) * 5;
     deg = ((deg % 360) + 360) % 360;
     return { ...m, rot: tenth(deg) % 360 };
   }

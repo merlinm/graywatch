@@ -199,7 +199,7 @@ first): one that cannot move is left, and it is refused only if none can. The
 group's pictures go in the same intent (`images`: a shift, or a turn), and
 with free hand on the GM's tokens are set down where they go (`place`), so a
 group of any size is one intent and one scene write. A knob above a group of
-two or more turns it round its middle (15° steps; Shift for none): pictures
+two or more turns it round its middle (5° steps; Shift for none): pictures
 turn with it (`images.turn`), tokens go round as best they can, the furthest
 first, to the nearest free spot within 5 ft, the others' old spots counting as
 free. In combat there are no boxes (kept for the GM, later).
