@@ -365,6 +365,12 @@ and a list of steps built from a few primitives:
   pictures sit under the fog and the creatures; overhead ones over the
   creatures, see-through above a shown one, with the fog drawn again over them
   for players. Players are sent no hidden picture and no `image.*` events.
+  A picture is loose or scenery (`scenery`, set at placement from its
+  category: nature, structures, dungeon and effects are scenery). The GM
+  drags a loose one at any time and a box gathers it with tokens; a group
+  dropped moves its pictures with one `images.shift`. Scenery is handled
+  only from the HUD's Map tab or the map editor. This is a first step toward
+  one kind of map piece grown from `MapImage` (token look, blocking, light).
   Downloads carry the pictures inside the file; reading one uploads them to
   the reader's own pictures first.
 - **Linked characters.** A caster and the creatures their effect holds can be

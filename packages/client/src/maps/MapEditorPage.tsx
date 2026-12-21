@@ -321,6 +321,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       if (now.layer !== 'over') delete now.layer;
       if (!now.name?.trim()) delete now.name;
       if (!now.hidden) delete now.hidden;
+      if (!now.scenery) delete now.scenery;
       const rest = d.images.filter((_, k) => k !== at);
       const layer = (m: Omit<MapImage, 'id'>) => m.layer ?? 'floor';
       const k =
@@ -344,7 +345,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setPlacingImage(null);
     addPicture(placingImage, p);
   };
-  const addPicture = ({ art, w, h, layer, name }: Placeable, p: Cell) => {
+  const addPicture = ({ art, w, h, layer, name, scenery }: Placeable, p: Cell) => {
     void imageEdit({
       type: 'image.add',
       art,
@@ -354,6 +355,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       h,
       ...(layer ? { layer } : {}),
       ...(name ? { name } : {}),
+      ...(scenery ? { scenery } : {}),
     });
     setPickedImage(`im${draft.images.length + 1}`);
   };

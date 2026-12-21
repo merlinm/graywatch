@@ -196,6 +196,7 @@ export function imagesIn(images: unknown, map: { width: number; height: number }
       ...(m.layer === 'over' ? { layer: 'over' as const } : {}),
       ...(name ? { name } : {}),
       ...(m.hidden === true ? { hidden: true } : {}),
+      ...(m.scenery === true ? { scenery: true } : {}),
     });
   }
   return out;

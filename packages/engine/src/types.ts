@@ -1769,6 +1769,12 @@ export interface MapImage {
   name?: string;
   /** Players never see it. */
   hidden?: boolean;
+  /**
+   * Scenery (a tree, a wall, a roof): the GM handles it only while arranging
+   * the map. Missing: loose (a crate, a cart), which the GM can drag, and
+   * gather with tokens, at any time.
+   */
+  scenery?: boolean;
 }
 export type ImageLayer = 'floor' | 'over';
 /** At most this many pictures on one map; the smallest and largest side in feet; a name's longest. */
@@ -2282,6 +2288,7 @@ export type SceneIntent =
       layer?: ImageLayer;
       name?: string;
       hidden?: boolean;
+      scenery?: boolean;
     }
   /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
   | {
@@ -2295,8 +2302,11 @@ export type SceneIntent =
       layer?: ImageLayer;
       name?: string;
       hidden?: boolean;
+      scenery?: boolean;
       to?: 'front' | 'back';
     }
+  /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */
+  | { type: 'images.shift'; ids: string[]; dx: number; dy: number }
   /** Takes a picture off the map (GM). */
   | { type: 'image.remove'; id: string }
   /** The caster's action on its zone: move the beam to `point` (Moonbeam), or call a strike there (Call Lightning). */

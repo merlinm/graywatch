@@ -257,6 +257,13 @@ export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </label>
+      <label
+        className="check"
+        title="Scenery is handled only here, while arranging the map; a loose picture can be dragged, and gathered with tokens, at any time"
+      >
+        <input type="checkbox" checked={!!m.scenery} onChange={(e) => void submit({ type: 'image.set', id: m.id, scenery: e.currentTarget.checked })} />
+        Scenery: stays put in play (move it from the Map tab)
+      </label>
       <div className="buttons">
         <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'front' })}>To the front</button>
         <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'back' })}>To the back</button>

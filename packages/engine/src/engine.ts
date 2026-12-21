@@ -628,6 +628,11 @@ function imageOf(c: Ctx, was: MapImage, ch: Partial<Omit<MapImage, 'id' | 'art'>
     if (ch.hidden) out.hidden = true;
     else delete out.hidden;
   }
+  if (ch.scenery !== undefined) {
+    if (typeof ch.scenery !== 'boolean') fail('invalid', 'scenery is true or false');
+    if (ch.scenery) out.scenery = true;
+    else delete out.scenery;
+  }
   return out;
 }
 
@@ -6942,6 +6947,23 @@ const HANDLERS: Handlers = {
     const moved = at !== undefined && ids([...rest.slice(0, at), image, ...rest.slice(at)]) !== ids(images);
     if (JSON.stringify(image) === JSON.stringify(was) && !moved) fail('invalid', 'nothing to change');
     scene(c, { type: 'image.set', id: was.id, image, ...(moved ? { at } : {}) });
+  },
+
+  'images.shift'(c, i) {
+    gmOnly(c);
+    const images = c.w.scene.images ?? [];
+    if (!Array.isArray(i.ids) || !i.ids.length || i.ids.length > IMAGE_LIMITS.count) fail('invalid', 'ids lists the pictures to move');
+    const ids = new Set(i.ids);
+    if (ids.size !== i.ids.length) fail('invalid', 'a picture is listed twice');
+    const step = (v: unknown, what: string) =>
+      typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 10000 ? v : fail('invalid', `${what} is a number of feet`);
+    const [dx, dy] = [step(i.dx, 'dx'), step(i.dy, 'dy')];
+    const moving = images.filter((m) => ids.has(m.id));
+    if (moving.length !== ids.size) fail('invalid', 'no such picture');
+    for (const was of moving) {
+      const image = imageOf(c, was, { x: was.x + dx, y: was.y + dy });
+      if (image.x !== was.x || image.y !== was.y) scene(c, { type: 'image.set', id: was.id, image });
+    }
   },
 
   'image.remove'(c, i) {

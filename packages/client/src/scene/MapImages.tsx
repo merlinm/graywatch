@@ -137,6 +137,7 @@ export function ImageLayer({
   h,
   className,
   faded,
+  outlined,
 }: {
   images: MapImage[];
   src(art: string): string;
@@ -144,6 +145,8 @@ export function ImageLayer({
   h: number;
   className: string;
   faded?: Set<string>;
+  /** Ids of those gathered in a group with tokens: a dashed frame round each. */
+  outlined?: readonly string[];
 }) {
   if (!images.length) return null;
   return (
@@ -151,6 +154,26 @@ export function ImageLayer({
       {images.map((m) => (
         <Picture key={m.id} m={m} src={src(m.art)} opacity={faded?.has(m.id) ? 0.3 : m.hidden ? 0.6 : 1} />
       ))}
+      {outlined?.length
+        ? images
+            .filter((m) => outlined.includes(m.id))
+            .map((m) => (
+              <rect
+                key={`ring-${m.id}`}
+                className="group-ring"
+                x={(m.x - m.w / 2) * PX}
+                y={(m.y - m.h / 2) * PX}
+                width={m.w * PX}
+                height={m.h * PX}
+                transform={m.rot ? `rotate(${m.rot} ${m.x * PX} ${m.y * PX})` : undefined}
+                fill="none"
+                stroke="#7fd3ff"
+                strokeWidth={2.5}
+                strokeDasharray="5 3"
+                pointerEvents="none"
+              />
+            ))
+        : null}
     </svg>
   );
 }

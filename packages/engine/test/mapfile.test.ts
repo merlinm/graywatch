@@ -91,14 +91,14 @@ describe('map files', () => {
         { art: 'i2', x: 1, y: 1, w: 1, h: 1 },
         { art: 'c5', x: 11, y: 1, w: 1, h: 1 },
         { art: 'c6', x: 1, y: 1, w: 'big', h: 1 },
-        { art: 'builtin/props/crate.svg', x: 2, y: 2, w: 5, h: 5 },
+        { art: 'builtin/props/crate.svg', x: 2, y: 2, w: 5, h: 5, scenery: true },
         { art: 'builtin/props/crate.svg/../../x', x: 2, y: 2, w: 5, h: 5 },
       ],
     });
     expect(r.steps).toEqual([
       { type: 'image.add', art: 'c3', x: 5, y: 5, w: 10, h: 0.5, rot: 90, layer: 'over', name: 'Roof', hidden: true },
       { type: 'image.add', art: 'c4', x: 0, y: 10, w: 2.3, h: 3 },
-      { type: 'image.add', art: 'builtin/props/crate.svg', x: 2, y: 2, w: 5, h: 5 },
+      { type: 'image.add', art: 'builtin/props/crate.svg', x: 2, y: 2, w: 5, h: 5, scenery: true },
     ]);
     expect(imagesIn([{ art: 'i2', x: 1, y: 1, w: 1, h: 1 }], { width: 10, height: 10 }, /^i\d+$/)).toEqual([{ art: 'i2', x: 1, y: 1, w: 1, h: 1 }]);
   });

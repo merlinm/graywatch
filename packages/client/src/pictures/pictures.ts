@@ -66,7 +66,13 @@ export interface Placeable {
   h: number;
   layer?: 'over';
   name?: string;
+  /** Placed as scenery (handled only while arranging the map), as its category has it. */
+  scenery?: boolean;
 }
+
+/** The categories placed as scenery by default; the rest are loose, things the GM moves about in play. */
+export const SCENERY_CATEGORIES: readonly PictureCategory[] = ['nature', 'structures', 'dungeon', 'effects'];
+const sceneryOf = (category: PictureCategory) => (SCENERY_CATEGORIES.includes(category) ? { scenery: true } : {});
 
 let props: Promise<Prop[]> | null = null;
 /** Graywatch's own pictures, read once. */
@@ -93,13 +99,20 @@ export const pictureSrc = (art: string, small = false) => {
   return small && url.startsWith('/api/') ? `${url}?thumb` : url;
 };
 
-export const placeProp = (p: Prop): Placeable => ({ art: propArt(p), w: p.w, h: p.h, name: p.name, ...(p.layer ? { layer: p.layer } : {}) });
+export const placeProp = (p: Prop): Placeable => ({
+  art: propArt(p),
+  w: p.w,
+  h: p.h,
+  name: p.name,
+  ...(p.layer ? { layer: p.layer } : {}),
+  ...sceneryOf(p.category),
+});
 
 /** One's own picture, ready to place: its size from the picture's own shape. */
 export function placeOwn(p: OwnPicture): Promise<Placeable> {
   return new Promise((resolve) => {
     const img = new Image();
-    const done = (size: { w: number; h: number }) => resolve({ art: p.art, ...size, ...(p.name ? { name: p.name } : {}) });
+    const done = (size: { w: number; h: number }) => resolve({ art: p.art, ...size, ...(p.name ? { name: p.name } : {}), ...sceneryOf(p.category) });
     img.onload = () => done(startSize(img.naturalWidth, img.naturalHeight));
     img.onerror = () => done({ w: 5, h: 5 });
     img.src = pictureSrc(p.art);

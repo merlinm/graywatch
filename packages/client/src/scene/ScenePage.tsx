@@ -1425,20 +1425,27 @@ export function ScenePage({
    * (the GM: any). Combat, or a token leaving the map, thins or ends it.
    */
   const [groupIds, setGroup] = useState<string[]>([]);
-  const group = useMemo(() => ((combat && !engineOff) || !board ? [] : groupIds.filter((id) => board.creatures[id])), [groupIds, combat, engineOff, board]);
+  /* Those still on the map: tokens, and pictures (gathered only by the GM). */
+  const sceneImages = scene?.images;
+  const group = useMemo(
+    () => ((combat && !engineOff) || !board ? [] : groupIds.filter((id) => board.creatures[id] || sceneImages?.some((m) => m.id === id))),
+    [groupIds, combat, engineOff, board, sceneImages],
+  );
   const groupable = useCallback((id: string) => !!board?.creatures[id] && (gm || mine(id)), [board, gm, mine]);
   /*
    * The group dropped: each keeps its place round the one dragged. One whose
    * place is walled or taken goes to the nearest free spot within 5 ft that
    * it can reach; failing that, it stays. The foremost move first.
    */
-  const dropGroup = (lead: string, to: Cell) => {
-    const l = board?.creatures[lead];
-    if (!board || !l) return;
-    const dx = to.x - l.pos.x;
-    const dy = to.y - l.pos.y;
+  const dropGroup = (_lead: string, _to: Cell, { dx, dy }: { dx: number; dy: number }) => {
+    if (!board) return;
+    /* Its pictures go along, all at once. */
+    const pics = group.filter((id) => images.some((m) => m.id === id));
+    if (pics.length && gm) void submit({ type: 'images.shift', ids: pics, dx, dy });
+    const members = group.filter((id) => board.creatures[id]);
+    if (!members.length) return;
     const moves: { creatureId: string; path: Cell[] }[] = [];
-    for (const id of group) {
+    for (const id of members) {
       const c = board.creatures[id]!;
       const want = { x: c.pos.x + dx, y: c.pos.y + dy };
       let tries = 0;
@@ -1746,12 +1753,13 @@ export function ScenePage({
   /** One of the GM's own pictures goes into the campaign first, as a copy its players can see; Graywatch's own go as they are. */
   const inCampaign = async (art: string) =>
     art.startsWith('a') ? (await api<{ art: string }>('POST', `/campaigns/${campaignId}/assets/from-library`, { art })).art : art;
-  const addPicture = async ({ art, w, h, layer, name }: Placeable, p: Cell) => {
+  const addPicture = async ({ art, w, h, layer, name, scenery }: Placeable, p: Cell) => {
     /* Its left and top edges on whole feet, about the spot clicked. */
     const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
     const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
     const id = `im${(scene?.imageSeq ?? 0) + 1}`;
-    if (await submit({ type: 'image.add', art, x, y, w, h, ...(layer ? { layer } : {}), ...(name ? { name } : {}) })) setPickedImage(id);
+    if (await submit({ type: 'image.add', art, x, y, w, h, ...(layer ? { layer } : {}), ...(name ? { name } : {}), ...(scenery ? { scenery } : {}) }))
+      setPickedImage(id);
   };
   const dropPicture = async (at: Cell) => {
     const got = droppedPicture();
@@ -3178,6 +3186,7 @@ export function ScenePage({
             groupable={groupable}
             onGroup={combat && !engineOff ? undefined : setGroup}
             onGroupDrop={dropGroup}
+            onShiftImages={gm && !action ? (ids, dx, dy) => submit({ type: 'images.shift', ids, dx, dy }) : undefined}
             strikeAt={strikeAt}
             onStrike={strike}
             onDrop={(id, path) =>

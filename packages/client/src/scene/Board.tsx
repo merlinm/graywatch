@@ -241,8 +241,13 @@ export interface BoardProps {
   group?: string[];
   groupable?(id: string): boolean;
   onGroup?(ids: string[]): void;
-  /** The group dropped: `lead` was dragged to `to`; the others keep their places round it. */
-  onGroupDrop?(lead: string, to: Cell): unknown;
+  /** The group dropped: `lead` (a token or a picture) was dragged to `to`, the whole group by `by` feet; the others keep their places round it. */
+  onGroupDrop?(lead: string, to: Cell, by: { dx: number; dy: number }): unknown;
+  /**
+   * The GM's hands on pictures besides arranging them: a loose one (not scenery) is dragged where it goes, and a box
+   * gathers it with the tokens (while arranging, scenery too). Missing: pictures are let be.
+   */
+  onShiftImages?(ids: string[], dx: number, dy: number): unknown;
   onMark(p: Cell): void;
   /** The GM placing a token: a see-through one where it would go. */
   ghost: { pos: Cell; sizeFt: number; art: string | null } | null;
@@ -2736,6 +2741,9 @@ type Gesture =
       /* Where it started (feet), and whether shift was held: a box adds to the group. */
       from: Cell;
       shift: boolean;
+      /* Pressed on a picture the GM may take hold of (no token there): it, and the point pressed (feet, unrounded). */
+      pic?: string | null;
+      pt?: { x: number; y: number };
       /* Dragging empty ground: a box; dragging one of the group: the whole group. */
       box?: boolean;
       group?: boolean;
@@ -2990,6 +2998,14 @@ export function Board(props: BoardProps) {
   const [screenBox, setScreenBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [groupDrag, setGroupDrag] = useState<{ dx: number; dy: number } | null>(null);
   const group = props.group ?? [];
+  /* The pictures the GM may take hold of now: loose ones, or any while arranging. */
+  const grabbable = useMemo(
+    () => (props.onShiftImages ? (props.images ?? []).filter((m) => !!props.arrange || !m.scenery) : []),
+    [props.images, props.onShiftImages, props.arrange],
+  );
+  /* A picture as drawn now: where a drag has it, or shifted with its group. */
+  const drawn = (m: MapImage) =>
+    m.id === imageDrag?.id ? imageDrag : groupDrag && group.includes(m.id) ? { ...m, x: m.x + groupDrag.dx, y: m.y + groupDrag.dy } : m;
   /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
   const [landing, setLanding] = useState<{ id: string; to: Cell } | null>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -4167,7 +4183,9 @@ export function Board(props: BoardProps) {
       const handle = (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') as ImageHandle | null;
       const picked = props.arrange.picked ? props.images?.find((m) => m.id === props.arrange!.picked) : undefined;
       const hit = handle && picked ? picked : tokenAt(e.target, e) ? null : imageAt(props.images ?? [], at(e));
-      if (hit) {
+      /* One of a group, taken by its middle: the whole group goes (below). */
+      const grouped = !!hit && !handle && group.length > 1 && group.includes(hit.id);
+      if (hit && !grouped) {
         if (hit.id !== props.arrange.picked) props.arrange.onPick(hit.id);
         gesture.current = {
           kind: 'image',
@@ -4181,7 +4199,7 @@ export function Board(props: BoardProps) {
         };
         return;
       }
-      if (props.arrange.picked) props.arrange.onPick(null);
+      if (!hit && props.arrange.picked) props.arrange.onPick(null);
     }
     if (props.tool === 'ruler' && !props.aiming) {
       const p = feet(e);
@@ -4229,7 +4247,9 @@ export function Board(props: BoardProps) {
         return;
       }
     }
-    gesture.current = { kind: 'press', id, x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null, from: feet(e), shift: e.shiftKey };
+    const pt = at(e);
+    const pic = !id && props.tool === 'inspect' && !props.aiming ? (imageAt(grabbable, pt)?.id ?? null) : null;
+    gesture.current = { kind: 'press', id, x: e.clientX, y: e.clientY, dragging: false, plan: null, to: null, from: feet(e), shift: e.shiftKey, pic, pt };
   };
   /* The nearest placed object within 2 ft of a point. */
   const objectNear = (p: Cell) =>
@@ -4302,6 +4322,16 @@ export function Board(props: BoardProps) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
       setObjDrag({ id: g.id, to: p });
+    } else if (g.kind === 'press' && g.pic) {
+      if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
+      g.dragging = true;
+      const was = props.images?.find((m) => m.id === g.pic);
+      if (!was) return;
+      if (group.length > 1 && group.includes(was.id) && props.onGroupDrop) {
+        g.group = true;
+        g.to = p;
+        setGroupDrag({ dx: p.x - g.from.x, dy: p.y - g.from.y });
+      } else setImageDrag({ ...was, ...dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, stretch: false, maxX: map.width, maxY: map.height }) });
     } else if (!g.id && !props.aiming && props.tool === 'inspect' && props.onGroup) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -4455,12 +4485,33 @@ export function Board(props: BoardProps) {
           (cr) => (tilted || cam.yaw ? seen(cr) : cr.pos.x >= x0 && cr.pos.x <= x1 && cr.pos.y >= y0 && cr.pos.y <= y1) && (props.groupable?.(cr.id) ?? true),
         )
         .map((cr) => cr.id);
+      /* Pictures the GM may take hold of, by their middles. */
+      const pics = grabbable
+        .filter((m) =>
+          tilted || cam.yaw
+            ? (() => {
+                const q = onScreen({ x: m.x * PX, y: m.y * PX }, zAt({ x: Math.floor(m.x), y: Math.floor(m.y) }), v);
+                return q.x >= sx0 && q.x <= sx1 && q.y >= sy0 && q.y <= sy1;
+              })()
+            : m.x >= x0 && m.x <= x1 + 1 && m.y >= y0 && m.y <= y1 + 1,
+        )
+        .map((m) => m.id);
+      inBox.push(...pics);
       props.onGroup?.(g.shift ? [...new Set([...group, ...inBox])] : inBox);
       return;
     }
     if (g.group) {
       setGroupDrag(null);
-      if (g.id && g.to) void props.onGroupDrop?.(g.id, g.to);
+      const lead = g.id ? board.creatures[g.id]?.pos : g.from;
+      if (g.to && lead) void props.onGroupDrop?.((g.id ?? g.pic)!, g.to, { dx: g.to.x - lead.x, dy: g.to.y - lead.y });
+      return;
+    }
+    if (g.pic && g.dragging) {
+      setImageDrag(null);
+      const was = props.images?.find((m) => m.id === g.pic);
+      if (!was) return;
+      const to = dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, stretch: false, maxX: map.width, maxY: map.height });
+      if (to.x !== was.x || to.y !== was.y) void props.onShiftImages?.([was.id], to.x - was.x, to.y - was.y);
       return;
     }
     if (g.dragging && g.id && g.strike && props.onStrike) {
@@ -4479,6 +4530,9 @@ export function Board(props: BoardProps) {
       /* Shift-click: in or out of the group. */
       if (group.includes(g.id)) props.onGroup(group.filter((x) => x !== g.id));
       else if (props.groupable?.(g.id) ?? true) props.onGroup([...group, g.id]);
+    } else if (g.pic && g.shift && props.onGroup) {
+      const pic = g.pic;
+      props.onGroup(group.includes(pic) ? group.filter((x) => x !== pic) : [...group, pic]);
     } else if (g.id) {
       if (group.length) props.onGroup?.([]);
       if (props.tool === 'inspect' && props.selectedShape) props.onPickShape?.(null);
@@ -5332,10 +5386,11 @@ export function Board(props: BoardProps) {
           {props.imageSrc && (
             <ImageLayer
               className="map-images floor-images"
-              images={(props.images ?? []).filter((m) => m.layer !== 'over').map((m) => (m.id === imageDrag?.id ? imageDrag : m))}
+              images={(props.images ?? []).filter((m) => m.layer !== 'over').map(drawn)}
               src={props.imageSrc}
               w={w}
               h={h}
+              outlined={group}
             />
           )}
           <div className="grid-lines" style={{ width: w, height: h, backgroundSize: `${5 * PX}px ${5 * PX}px` }} />
@@ -5599,7 +5654,8 @@ export function Board(props: BoardProps) {
           {props.imageSrc && !tilted && (
             <ImageLayer
               className="map-images over-images"
-              images={overImages}
+              images={groupDrag ? overImages.map(drawn) : overImages}
+              outlined={group}
               src={props.imageSrc}
               w={w}
               h={h}

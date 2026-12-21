@@ -282,6 +282,22 @@ describe('the fog of war', () => {
     t.do({ type: 'image.remove', id: 'im3' });
     t.do(rug);
     expect(t.w.scene.images!.map((m) => m.id)).toEqual(['im2', 'im1', 'im5']);
+    /* Scenery or loose; several moved at once, kept on the map. */
+    expect(t.refuse({ type: 'image.set', id: 'im1', scenery: 'yes' as unknown as boolean })).toBe('invalid');
+    t.do({ type: 'image.set', id: 'im2', scenery: true });
+    expect(t.w.scene.images![0]!.scenery).toBe(true);
+    expect(t.refuse({ type: 'images.shift', ids: ['im1'], dx: 1, dy: 0 }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'images.shift', ids: ['im1', 'im1'], dx: 1, dy: 0 })).toBe('invalid');
+    expect(t.refuse({ type: 'images.shift', ids: ['im1', 'im9'], dx: 1, dy: 0 })).toBe('invalid');
+    expect(t.refuse({ type: 'images.shift', ids: [], dx: 1, dy: 0 })).toBe('invalid');
+    t.do({ type: 'images.shift', ids: ['im1', 'im2'], dx: 5, dy: -2 });
+    expect(t.w.scene.images!.map((m) => [m.id, m.x, m.y])).toEqual([
+      ['im2', t.w.map!.width, 0],
+      ['im1', 25, 8.1],
+      ['im5', 12.3, 8],
+    ]);
+    t.do({ type: 'image.set', id: 'im2', scenery: false });
+    expect(t.w.scene.images![0]!.scenery).toBeUndefined();
 
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);
