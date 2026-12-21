@@ -298,6 +298,19 @@ describe('the fog of war', () => {
     ]);
     t.do({ type: 'image.set', id: 'im2', scenery: false });
     expect(t.w.scene.images![0]!.scenery).toBeUndefined();
+    /* A token look: square in 5-ft steps, on the squares like a creature, never turned, on the floor. */
+    expect(t.refuse({ type: 'image.set', id: 'im1', look: 'disc' as 'token' })).toBe('invalid');
+    t.do({ type: 'image.add', art: 'builtin/props/crate.svg', x: 11, y: 8.6, w: 7, h: 3, rot: 45, layer: 'over', look: 'token' });
+    expect(t.w.scene.images!.at(-1)).toEqual({ id: 'im6', art: 'builtin/props/crate.svg', x: 12.5, y: 7.5, w: 5, h: 5, look: 'token' });
+    t.do({ type: 'image.set', id: 'im6', w: 10 });
+    expect(t.w.scene.images!.at(-1)).toMatchObject({ x: 15, y: 10, w: 10, h: 10 });
+    t.do({ type: 'image.set', id: 'im6', w: 99, h: 99 });
+    expect(t.w.scene.images!.at(-1)).toMatchObject({ w: 30, h: 30 });
+    t.do({ type: 'image.set', id: 'im6', w: 5, rot: 90 });
+    t.do({ type: 'images.shift', ids: ['im6'], dx: 6, dy: 1 });
+    expect(t.w.scene.images!.at(-1)).toEqual({ id: 'im6', art: 'builtin/props/crate.svg', x: 22.5, y: 17.5, w: 5, h: 5, look: 'token' });
+    t.do({ type: 'image.set', id: 'im6', look: 'picture', rot: 90 });
+    expect(t.w.scene.images!.at(-1)).toEqual({ id: 'im6', art: 'builtin/props/crate.svg', x: 22.5, y: 17.5, w: 5, h: 5, rot: 90 });
 
     const events = t.log.filter((r) => r.stream === 'scene').map((r) => r.event as SceneLogEvent);
     expect(replayScene(t.w.scene.id, events)).toEqual(t.w.scene);

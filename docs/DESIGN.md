@@ -369,8 +369,13 @@ and a list of steps built from a few primitives:
   category: nature, structures, dungeon and effects are scenery). The GM
   drags a loose one at any time and a box gathers it with tokens; a group
   dropped moves its pictures with one `images.shift`. Scenery is handled
-  only from the HUD's Map tab or the map editor. This is a first step toward
-  one kind of map piece grown from `MapImage` (token look, blocking, light).
+  only from the HUD's Map tab or the map editor. A picture's `look` is
+  `token` for a round piece drawn like a creature's token, its name under
+  it (a crate, a statue): the engine keeps it square in 5-ft steps (5 to
+  30), centred on the squares as a creature of that size stands, never
+  turned and on the floor; it is drawn over the grid, under the fog, and
+  picked before floor pictures. This is a step toward one kind of map piece
+  grown from `MapImage` (signs and lights next, then blocking and areas).
   Downloads carry the pictures inside the file; reading one uploads them to
   the reader's own pictures first.
 - **Linked characters.** A caster and the creatures their effect holds can be

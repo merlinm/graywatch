@@ -6,7 +6,7 @@
  */
 
 import { Gloom } from './Gloom';
-import { dragImage, imageAt, ImageHandles, ImageLayer, underCover, type ImageHandle } from './MapImages';
+import { dragImage, imageAt, ImageHandles, ImageLayer, isToken, underCover, type ImageHandle } from './MapImages';
 import {
   statusOf,
   doorOpen,
@@ -5386,7 +5386,7 @@ export function Board(props: BoardProps) {
           {props.imageSrc && (
             <ImageLayer
               className="map-images floor-images"
-              images={(props.images ?? []).filter((m) => m.layer !== 'over').map(drawn)}
+              images={(props.images ?? []).filter((m) => m.layer !== 'over' && !isToken(m)).map(drawn)}
               src={props.imageSrc}
               w={w}
               h={h}
@@ -5394,6 +5394,17 @@ export function Board(props: BoardProps) {
             />
           )}
           <div className="grid-lines" style={{ width: w, height: h, backgroundSize: `${5 * PX}px ${5 * PX}px` }} />
+          {/* Map pieces drawn as tokens: over the grid like the creatures, under the fog. */}
+          {props.imageSrc && (
+            <ImageLayer
+              className="map-images piece-images"
+              images={(props.images ?? []).filter(isToken).map(drawn)}
+              src={props.imageSrc}
+              w={w}
+              h={h}
+              outlined={group}
+            />
+          )}
           {fog && <canvas ref={fogCanvas} className="fog" style={{ width: w, height: h }} />}
           <svg
             ref={svg}

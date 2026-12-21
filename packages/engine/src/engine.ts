@@ -633,8 +633,32 @@ function imageOf(c: Ctx, was: MapImage, ch: Partial<Omit<MapImage, 'id' | 'art'>
     if (ch.scenery) out.scenery = true;
     else delete out.scenery;
   }
+  if (ch.look !== undefined) {
+    if (ch.look !== 'picture' && ch.look !== 'token') fail('invalid', 'a look is picture or token');
+    if (ch.look === 'token') out.look = 'token';
+    else delete out.look;
+  }
+  if (out.look === 'token') {
+    /* A token: square, in 5-ft steps, on the squares like a creature (odd sizes in a square's middle, even ones on a corner), never turned, on the floor. */
+    const side = Math.min(
+      TOKEN_LOOK_MAX_FT,
+      Math.max(5, Math.round((ch.w !== undefined || ch.h !== undefined ? Math.max(ch.w ?? 0, ch.h ?? 0) : Math.max(out.w, out.h)) / 5) * 5),
+    );
+    out.w = out.h = side;
+    const at = (v: number, max: number) => {
+      const s = (side / 5) % 2 === 1 ? Math.floor(v / 5) * 5 + 2.5 : Math.round(v / 5) * 5;
+      return Math.min(Math.max(s, side / 2), Math.max(side / 2, max - side / 2));
+    };
+    out.x = at(out.x, map.width);
+    out.y = at(out.y, map.height);
+    delete out.rot;
+    delete out.layer;
+  }
   return out;
 }
+
+/** The largest token-look piece, in feet a side. */
+const TOKEN_LOOK_MAX_FT = 30;
 
 function gmOnly(c: Ctx) {
   if (c.actor.role !== 'gm') fail('forbidden', 'only the GM can do that');

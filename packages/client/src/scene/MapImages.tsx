@@ -11,7 +11,16 @@ import type { MapImage } from '@graywatch/engine';
 const PX = 10;
 
 export type ImageHandle = 'move' | 'rot' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
-export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot'>;
+export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look'>;
+
+/** Whether it is drawn as a round token (a crate, a statue) rather than as a picture. */
+export const isToken = (m: Pick<MapImage, 'look'>) => m.look === 'token';
+
+/** A token piece's middle on the squares, like a creature's: odd sizes in a square's middle, even ones on a corner (the engine's rule). */
+export function tokenAt(v: number, side: number, max: number) {
+  const s = (side / 5) % 2 === 1 ? Math.floor(v / 5) * 5 + 2.5 : Math.round(v / 5) * 5;
+  return Math.min(Math.max(s, side / 2), Math.max(side / 2, max - side / 2));
+}
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** A point turned by `deg` degrees clockwise (the board's y runs down). */
@@ -31,11 +40,28 @@ export function onImage(m: ImageShape, p: { x: number; y: number }, slack = 0) {
   return Math.abs(q.x) <= m.w / 2 + slack && Math.abs(q.y) <= m.h / 2 + slack;
 }
 
-/** The picture under a point: overhead ones first, then the floor's, the last drawn first. */
+/** The sizes a token piece comes in, in feet a side. */
+export const TOKEN_SIDES = [5, 10, 15, 20, 25, 30] as const;
+
+/** A piece as the engine leaves it once it is a token: square in 5-ft steps, on the squares, never turned, on the floor (for the map editor's own copy). */
+export function asToken<T extends Omit<MapImage, 'id'>>(m: T, maxX: number, maxY: number, sized?: boolean): T {
+  if (!isToken(m)) return m;
+  const side = Math.min(30, Math.max(5, Math.round((sized ? m.w : Math.max(m.w, m.h)) / 5) * 5));
+  const out = { ...m, w: side, h: side, x: tokenAt(m.x, side, maxX), y: tokenAt(m.y, side, maxY) };
+  delete out.rot;
+  delete out.layer;
+  return out;
+}
+
+/** Whether a point (feet) falls on it: a token piece is round. */
+const onPiece = (m: MapImage, p: { x: number; y: number }) => (isToken(m) ? Math.hypot(p.x - m.x, p.y - m.y) <= m.w / 2 : onImage(m, p));
+
+/** The picture under a point: overhead ones first, then token pieces, then the floor's, the last drawn first. */
 export function imageAt(images: MapImage[], p: { x: number; y: number }): MapImage | null {
-  const over = images.filter((m) => m.layer === 'over').reverse();
-  const floor = images.filter((m) => m.layer !== 'over').reverse();
-  return [...over, ...floor].find((m) => onImage(m, p)) ?? null;
+  const over = images.filter((m) => m.layer === 'over' && !isToken(m)).reverse();
+  const tokens = images.filter(isToken).reverse();
+  const floor = images.filter((m) => m.layer !== 'over' && !isToken(m)).reverse();
+  return [...over, ...tokens, ...floor].find((m) => onPiece(m, p)) ?? null;
 }
 
 /** A side or corner handle: which way it pulls, in the picture's own frame (-1, 0, 1). */
@@ -68,6 +94,10 @@ export function dragImage(
 ): ImageShape {
   const rot = m.rot ?? 0;
   const clampC = (x: number, y: number) => ({ x: Math.min(opt.maxX, Math.max(0, x)), y: Math.min(opt.maxY, Math.max(0, y)) });
+  if (handle === 'move' && isToken(m)) {
+    /* A token piece stands on the squares, like a creature. */
+    return { ...m, x: tokenAt(m.x + to.x - from.x, m.w, opt.maxX), y: tokenAt(m.y + to.y - from.y, m.h, opt.maxY) };
+  }
   if (handle === 'move') {
     let x = m.x + to.x - from.x;
     let y = m.y + to.y - from.y;
@@ -111,8 +141,9 @@ export function dragImage(
   return { ...m, x: tenth(c.x), y: tenth(c.y), w, h };
 }
 
-/** The picture drawn, turned about its middle. */
+/** The picture drawn, turned about its middle; a token piece as a round token with its name under it. */
 function Picture({ m, src, opacity, ghost }: { m: MapImage; src: string; opacity?: number; ghost?: boolean }) {
+  if (isToken(m)) return <TokenPiece m={m} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} />;
   return (
     <image
       href={src}
@@ -126,6 +157,29 @@ function Picture({ m, src, opacity, ghost }: { m: MapImage; src: string; opacity
       className={m.hidden ? 'map-image hidden' : 'map-image'}
       pointerEvents="none"
     />
+  );
+}
+
+/** A token piece: its art fitted in a disc with a rim, cut to the circle, and its name under it like a creature's. */
+function TokenPiece({ m, src, opacity }: { m: MapImage; src: string; opacity: number }) {
+  const cx = m.x * PX;
+  const cy = m.y * PX;
+  const r = (m.w / 2) * PX - 2;
+  const clip = `piece-${m.id.replace(/[^\w-]/g, '_')}`;
+  return (
+    <g opacity={opacity} className={m.hidden ? 'map-piece hidden' : 'map-piece'} pointerEvents="none">
+      <clipPath id={clip}>
+        <circle cx={cx} cy={cy} r={r} />
+      </clipPath>
+      <circle cx={cx} cy={cy} r={r} className="piece-disc" />
+      <image href={src} x={cx - r} y={cy - r} width={2 * r} height={2 * r} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid meet" />
+      <circle cx={cx} cy={cy} r={r} className="piece-rim" />
+      {m.name && (
+        <text className="token-name" x={cx} y={cy + r + 10}>
+          {m.name}
+        </text>
+      )}
+    </g>
   );
 }
 
@@ -157,22 +211,37 @@ export function ImageLayer({
       {outlined?.length
         ? images
             .filter((m) => outlined.includes(m.id))
-            .map((m) => (
-              <rect
-                key={`ring-${m.id}`}
-                className="group-ring"
-                x={(m.x - m.w / 2) * PX}
-                y={(m.y - m.h / 2) * PX}
-                width={m.w * PX}
-                height={m.h * PX}
-                transform={m.rot ? `rotate(${m.rot} ${m.x * PX} ${m.y * PX})` : undefined}
-                fill="none"
-                stroke="#7fd3ff"
-                strokeWidth={2.5}
-                strokeDasharray="5 3"
-                pointerEvents="none"
-              />
-            ))
+            .map((m) =>
+              isToken(m) ? (
+                <circle
+                  key={`ring-${m.id}`}
+                  className="group-ring"
+                  cx={m.x * PX}
+                  cy={m.y * PX}
+                  r={(m.w / 2) * PX + 1}
+                  fill="none"
+                  stroke="#7fd3ff"
+                  strokeWidth={2.5}
+                  strokeDasharray="5 3"
+                  pointerEvents="none"
+                />
+              ) : (
+                <rect
+                  key={`ring-${m.id}`}
+                  className="group-ring"
+                  x={(m.x - m.w / 2) * PX}
+                  y={(m.y - m.h / 2) * PX}
+                  width={m.w * PX}
+                  height={m.h * PX}
+                  transform={m.rot ? `rotate(${m.rot} ${m.x * PX} ${m.y * PX})` : undefined}
+                  fill="none"
+                  stroke="#7fd3ff"
+                  strokeWidth={2.5}
+                  strokeDasharray="5 3"
+                  pointerEvents="none"
+                />
+              ),
+            )
         : null}
     </svg>
   );
@@ -187,6 +256,13 @@ export function ImageHandles({ m, w, h, scale }: { m: MapImage; w: number; h: nu
   const hw = (m.w * PX) / 2;
   const hh = (m.h * PX) / 2;
   const knob = 22 * k;
+  if (isToken(m))
+    /* A token piece is only moved here: its size is picked in the list, and it never turns. */
+    return (
+      <svg className="image-handles" width={w} height={h}>
+        <circle cx={cx} cy={cy} r={hw + 2 * k} className="image-frame" strokeWidth={1.5 * k} strokeDasharray={`${6 * k} ${4 * k}`} data-handle="move" />
+      </svg>
+    );
   const pts: [Exclude<ImageHandle, 'move' | 'rot'>, number, number][] = [
     ['nw', -hw, -hh],
     ['n', 0, -hh],
@@ -245,7 +321,7 @@ function gripCursor(hd: Exclude<ImageHandle, 'move' | 'rot'>, rot: number) {
 /** Overhead pictures a creature stands under: the creature is seen through them. */
 export function underCover(images: MapImage[], spots: { x: number; y: number }[]): Set<string> {
   const out = new Set<string>();
-  for (const m of images) if (m.layer === 'over' && spots.some((p) => onImage(m, p))) out.add(m.id);
+  for (const m of images) if (m.layer === 'over' && !isToken(m) && spots.some((p) => onImage(m, p))) out.add(m.id);
   return out;
 }
 

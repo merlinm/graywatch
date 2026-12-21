@@ -723,7 +723,8 @@ const GM_GUIDE: HelpGuide = {
               an overhead one turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map. A
               picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it; tick or untick <b>Scenery</b> on the picked
               one. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the tokens, so
-              they move together; Shift-click adds or drops one. Scenery stays put except from the Map tab.
+              they move together; Shift-click adds or drops one. Scenery stays put except from the Map tab. Set the picked one's <b>Look</b> to <b>Token</b> to
+              draw it as a round token with its name under it (a crate, a statue): it stands on the squares like a creature, 5 to 30 ft across, never turned.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

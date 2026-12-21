@@ -1775,8 +1775,16 @@ export interface MapImage {
    * gather with tokens, at any time.
    */
   scenery?: boolean;
+  /**
+   * How it is drawn. 'token': a round piece like a creature's token (a crate,
+   * a statue), its name under it, square (`w` = `h`, 5 to 30 ft in 5-ft
+   * steps), standing on the squares like a creature, never turned, on the
+   * floor. Missing: a picture, drawn as it is.
+   */
+  look?: ImageLook;
 }
 export type ImageLayer = 'floor' | 'over';
+export type ImageLook = 'picture' | 'token';
 /** At most this many pictures on one map; the smallest and largest side in feet; a name's longest. */
 export const IMAGE_LIMITS = { count: 200, minFt: 0.5, maxFt: 400, name: 40 } as const;
 /** One of the pictures that come with Graywatch (public/art/props), placed on any map as it is. */
@@ -2289,6 +2297,7 @@ export type SceneIntent =
       name?: string;
       hidden?: boolean;
       scenery?: boolean;
+      look?: ImageLook;
     }
   /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
   | {
@@ -2303,6 +2312,7 @@ export type SceneIntent =
       name?: string;
       hidden?: boolean;
       scenery?: boolean;
+      look?: ImageLook;
       to?: 'front' | 'back';
     }
   /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */

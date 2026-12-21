@@ -197,6 +197,7 @@ export function imagesIn(images: unknown, map: { width: number; height: number }
       ...(name ? { name } : {}),
       ...(m.hidden === true ? { hidden: true } : {}),
       ...(m.scenery === true ? { scenery: true } : {}),
+      ...(m.look === 'token' ? { look: 'token' as const } : {}),
     });
   }
   return out;

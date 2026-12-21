@@ -32,6 +32,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { PickedPicture } from '../scene/GmHud';
+import { asToken } from '../scene/MapImages';
 import { PicturePicker } from '../pictures/PicturePicker';
 import { droppedPicture, type Placeable } from '../pictures/pictures';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
@@ -308,7 +309,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       if (!d) return d;
       if (i.type === 'image.add') {
         const { type: _t, ...m } = i;
-        return { ...d, images: [...d.images, m].slice(0, IMAGE_LIMITS.count) };
+        return { ...d, images: [...d.images, asToken(m, width, height)].slice(0, IMAGE_LIMITS.count) };
       }
       const at = 'id' in i ? Number(String(i.id).slice(2)) - 1 : -1;
       const was = d.images[at];
@@ -316,7 +317,9 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       if (i.type === 'image.remove') return { ...d, images: d.images.filter((_, k) => k !== at) };
       if (i.type !== 'image.set') return d;
       const { type: _t, id: _id, to, ...ch } = i;
-      const now: Omit<MapImage, 'id'> = { ...was, ...ch };
+      let now: Omit<MapImage, 'id'> = { ...was, ...ch };
+      if (now.look !== 'token') delete now.look;
+      now = asToken(now, width, height, ch.w !== undefined);
       if (!now.rot) delete now.rot;
       if (now.layer !== 'over') delete now.layer;
       if (!now.name?.trim()) delete now.name;
@@ -546,9 +549,11 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                         const m = draft.images[Number(pickedImage.slice(2)) - 1]!;
                         return (
                           <>
-                            <button onClick={() => void imageEdit({ type: 'image.set', id: pickedImage, layer: m.layer === 'over' ? 'floor' : 'over' })}>
-                              {m.layer === 'over' ? 'Put it on the floor' : 'Put it overhead'}
-                            </button>
+                            {m.look !== 'token' && (
+                              <button onClick={() => void imageEdit({ type: 'image.set', id: pickedImage, layer: m.layer === 'over' ? 'floor' : 'over' })}>
+                                {m.layer === 'over' ? 'Put it on the floor' : 'Put it overhead'}
+                              </button>
+                            )}
                             <button onClick={() => void imageEdit({ type: 'image.set', id: pickedImage, hidden: !m.hidden })}>
                               {m.hidden ? 'Show players' : 'Hide from players'}
                             </button>

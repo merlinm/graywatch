@@ -26,6 +26,7 @@ import { api } from '../api';
 import { artUrl } from '../art';
 import { PicturePicker } from '../pictures/PicturePicker';
 import type { Placeable } from '../pictures/pictures';
+import { TOKEN_SIDES } from './MapImages';
 import { ask } from '../dialog';
 import { StatusBadges, statusLine } from '../status';
 import { LoreBlocks, parseLore } from '../lore/LoreText';
@@ -205,13 +206,19 @@ function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPl
               <img className="hud-thumb" src={`${src(m.art)}?thumb`} alt="" draggable={false} />
               <span className="hud-label-text">{imageName(m)}</span>
             </button>
-            <button
-              className="hud-icon"
-              title={m.layer === 'over' ? 'Overhead, above the creatures: put it on the floor' : 'On the floor, under the creatures: put it overhead'}
-              onClick={() => void submit({ type: 'image.set', id: m.id, layer: m.layer === 'over' ? 'floor' : 'over' })}
-            >
-              {m.layer === 'over' ? '⌂' : '▁'}
-            </button>
+            {m.look === 'token' ? (
+              <span className="hud-icon" title="A token: stands on the squares like a creature">
+                ●
+              </span>
+            ) : (
+              <button
+                className="hud-icon"
+                title={m.layer === 'over' ? 'Overhead, above the creatures: put it on the floor' : 'On the floor, under the creatures: put it overhead'}
+                onClick={() => void submit({ type: 'image.set', id: m.id, layer: m.layer === 'over' ? 'floor' : 'over' })}
+              >
+                {m.layer === 'over' ? '⌂' : '▁'}
+              </button>
+            )}
             <button
               className="hud-icon"
               title={m.hidden ? 'Hidden from players: show them' : 'Players can see it: hide it'}
@@ -257,6 +264,37 @@ export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </label>
+      <div className="hud-field">
+        Look
+        <span className="seg">
+          <button
+            className={m.look !== 'token' ? 'on' : ''}
+            title="Drawn as it is, any size, turned any way"
+            onClick={() => m.look === 'token' && void submit({ type: 'image.set', id: m.id, look: 'picture' })}
+          >
+            Picture
+          </button>
+          <button
+            className={m.look === 'token' ? 'on' : ''}
+            title="A round token with its name under it, standing on the squares like a creature"
+            onClick={() => m.look !== 'token' && void submit({ type: 'image.set', id: m.id, look: 'token' })}
+          >
+            Token
+          </button>
+        </span>
+      </div>
+      {m.look === 'token' && (
+        <label className="hud-field">
+          Size
+          <select value={m.w} onChange={(e) => void submit({ type: 'image.set', id: m.id, w: Number(e.target.value), h: Number(e.target.value) })}>
+            {TOKEN_SIDES.map((ft) => (
+              <option key={ft} value={ft}>
+                {ft} ft
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label
         className="check"
         title="Scenery is handled only here, while arranging the map; a loose picture can be dragged, and gathered with tokens, at any time"

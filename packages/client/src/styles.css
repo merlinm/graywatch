@@ -18855,6 +18855,18 @@ button.link.danger {
 .map-image.hidden {
   filter: grayscale(0.6);
 }
+/* A map piece drawn as a token (a crate, a statue): its art in a disc with a plain rim, unlike a creature's coloured one. */
+.piece-disc {
+  fill: #2b2620;
+}
+.piece-rim {
+  fill: none;
+  stroke: #b9a77f;
+  stroke-width: 2px;
+}
+.map-piece.hidden {
+  filter: grayscale(0.6);
+}
 /* The picked picture's frame and handles: only the handles take the pointer. */
 .zoomer svg.image-handles {
   pointer-events: none;
