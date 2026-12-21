@@ -7008,6 +7008,29 @@ const HANDLERS: Handlers = {
     }
   },
 
+  'images.turn'(c, i) {
+    gmOnly(c);
+    const images = c.w.scene.images ?? [];
+    if (!Array.isArray(i.ids) || !i.ids.length || i.ids.length > IMAGE_LIMITS.count) fail('invalid', 'ids lists the pictures to turn');
+    const ids = new Set(i.ids);
+    if (ids.size !== i.ids.length) fail('invalid', 'a picture is listed twice');
+    const ft = (v: unknown, what: string) =>
+      typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 10000 ? v : fail('invalid', `${what} is a number of feet`);
+    const [cx, cy] = [ft(i.cx, 'cx'), ft(i.cy, 'cy')];
+    const deg = typeof i.deg === 'number' && Number.isFinite(i.deg) ? ((i.deg % 360) + 360) % 360 : fail('invalid', 'deg is a number of degrees');
+    if (!deg) fail('invalid', 'nothing to turn');
+    const turning = images.filter((m) => ids.has(m.id));
+    if (turning.length !== ids.size) fail('invalid', 'no such picture');
+    const a = (deg * Math.PI) / 180;
+    for (const was of turning) {
+      /* Clockwise on the board, whose y runs down. */
+      const [ox, oy] = [was.x - cx, was.y - cy];
+      const to = { x: cx + ox * Math.cos(a) - oy * Math.sin(a), y: cy + ox * Math.sin(a) + oy * Math.cos(a) };
+      const image = imageOf(c, was, { ...to, ...(was.look === 'token' ? {} : { rot: tenth(((was.rot ?? 0) + deg) % 360) }) });
+      if (JSON.stringify(image) !== JSON.stringify(was)) scene(c, { type: 'image.set', id: was.id, image });
+    }
+  },
+
   'image.lit'(c, i) {
     const m = (c.w.scene.images ?? []).find((x) => x.id === i.id && (!x.hidden || c.actor.role === 'gm')) ?? fail('invalid', 'no such picture');
     const light = m.light ?? fail('invalid', `the ${(m.name ?? 'picture').toLowerCase()} gives no light`);
@@ -7404,8 +7427,17 @@ const HANDLERS: Handlers = {
 
   moves(c, i) {
     if (c.w.scene.mode === 'combat' && engineOn(c)) fail('wrong_mode', 'a group moves together only outside combat');
-    if (!Array.isArray(i.moves) || !i.moves.length || i.moves.length > MAX_GROUP) fail('invalid', `a group is 1 to ${MAX_GROUP} moves`);
+    const pics = i.images;
+    if (!Array.isArray(i.moves) || (!i.moves.length && !pics) || i.moves.length > MAX_GROUP) fail('invalid', `a group is 1 to ${MAX_GROUP} moves`);
     if (new Set(i.moves.map((m) => m?.creatureId)).size !== i.moves.length) fail('invalid', 'each creature moves once');
+    if (i.place) gmOnly(c);
+    /* The pictures first: they go all together, or the whole move is refused. */
+    if (pics) {
+      if (typeof pics !== 'object') fail('invalid', 'images lists the pictures that go along');
+      if ('deg' in pics) HANDLERS['images.turn'](c, { type: 'images.turn', ids: pics.ids, cx: pics.cx, cy: pics.cy, deg: pics.deg });
+      else HANDLERS['images.shift'](c, { type: 'images.shift', ids: pics.ids, dx: pics.dx, dy: pics.dy });
+      if (!i.moves.length) return;
+    }
     let refused: RuleError | null = null;
     let moved = 0;
     for (const m of i.moves) {
@@ -7421,7 +7453,10 @@ const HANDLERS: Handlers = {
         },
       };
       try {
-        HANDLERS.move(one, { type: 'move', creatureId: m?.creatureId, path: m?.path });
+        if (i.place) {
+          const to = Array.isArray(m?.path) ? m.path[m.path.length - 1] : undefined;
+          HANDLERS['gm.set'](one, { type: 'gm.set', targetId: m?.creatureId, set: { pos: to ? { x: to.x, y: to.y } : undefined }, reason: 'moved by the GM' });
+        } else HANDLERS.move(one, { type: 'move', creatureId: m?.creatureId, path: m?.path });
       } catch (err) {
         if (!(err instanceof RuleError)) throw err;
         refused ??= err;

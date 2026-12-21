@@ -195,8 +195,14 @@ show a dashed ring, and nothing opens on the side. Dragging one of them moves
 them all, keeping their places round it: each goes by its own route, and one
 whose place is walled or taken goes to the nearest free spot within 5 ft it
 can reach, else stays. One intent, `moves`, takes them all (the foremost
-first): one that cannot move is left, and it is refused only if none can. In
-combat there are no boxes (kept for the GM, later).
+first): one that cannot move is left, and it is refused only if none can. The
+group's pictures go in the same intent (`images`: a shift, or a turn), and
+with free hand on the GM's tokens are set down where they go (`place`), so a
+group of any size is one intent and one scene write. A knob above a group of
+two or more turns it round its middle (15° steps; Shift for none): pictures
+turn with it (`images.turn`), tokens go round as best they can, the furthest
+first, to the nearest free spot within 5 ft, the others' old spots counting as
+free. In combat there are no boxes (kept for the GM, later).
 
 **Summons and hirelings.** The GM hands a monster token to a player from its
 sheet ("Played by"): `gm.set {controller}` with the player's user id, or `null`
@@ -368,7 +374,7 @@ and a list of steps built from a few primitives:
   A picture is loose or scenery (`scenery`, set at placement from its
   category: nature, structures, dungeon and effects are scenery). The GM
   drags a loose one at any time and a box gathers it with tokens; a group
-  dropped moves its pictures with one `images.shift`. Scenery is handled
+  dropped moves its pictures in its `moves` intent. A click on a loose picture picks it out alone. Scenery is handled
   only from the HUD's Map tab or the map editor. A picture's `look` is
   `token` for a round piece drawn like a creature's token (a crate, a
   statue): the engine keeps it square, 2.5 ft or 5 to 30 in 5-ft steps

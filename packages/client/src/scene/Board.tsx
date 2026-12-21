@@ -6,7 +6,7 @@
  */
 
 import { Gloom } from './Gloom';
-import { dragImage, imageAt, ImageHandles, ImageLayer, isToken, underCover, type ImageHandle } from './MapImages';
+import { dragImage, imageAt, ImageHandles, ImageLayer, isToken, turnedCell, underCover, type ImageHandle } from './MapImages';
 import {
   statusOf,
   pieceLights,
@@ -244,6 +244,8 @@ export interface BoardProps {
   onGroup?(ids: string[]): void;
   /** The group dropped: `lead` (a token or a picture) was dragged to `to`, the whole group by `by` feet; the others keep their places round it. */
   onGroupDrop?(lead: string, to: Cell, by: { dx: number; dy: number }): unknown;
+  /** The group turned round a point (feet) by degrees clockwise, with the knob above it. Missing: no knob. */
+  onGroupTurn?(cx: number, cy: number, deg: number): unknown;
   /**
    * The GM's hands on pictures besides arranging them: a loose one (not scenery) is dragged where it goes, and a box
    * gathers it with the tokens (while arranging, scenery too). Missing: pictures are let be.
@@ -2728,6 +2730,8 @@ type Gesture =
   | { kind: 'edit'; last: Cell; from: Cell; x: number; y: number }
   | { kind: 'shape'; x: number; y: number }
   | { kind: 'shapeMove'; id: string; x: number; y: number; dragging: boolean }
+  /* The group turned by its knob round its middle (feet): the pointer's angle from there when pressed (degrees, 0 up). */
+  | { kind: 'turn'; cx: number; cy: number; a0: number }
   /* A placed picture moved, sized or turned by the GM: where the pointer began (feet, and on the screen), and the picture then. */
   | { kind: 'image'; id: string; handle: ImageHandle; from: { x: number; y: number }; x: number; y: number; was: MapImage; dragging: boolean }
   /* The right button: a click (the menu, or cancel) unless it drags, then it pans. */
@@ -3000,6 +3004,8 @@ export function Board(props: BoardProps) {
   /* On a tilted or turned board the box is drawn on the screen, corner to corner where the pointer went (viewport px). */
   const [screenBox, setScreenBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [groupDrag, setGroupDrag] = useState<{ dx: number; dy: number } | null>(null);
+  /* The group being turned: round its middle (feet), by degrees clockwise. */
+  const [groupTurn, setGroupTurn] = useState<{ cx: number; cy: number; deg: number } | null>(null);
   const group = props.group ?? [];
   /* The pictures the GM may take hold of now: loose ones, or any while arranging. */
   const grabbable = useMemo(
@@ -3007,8 +3013,32 @@ export function Board(props: BoardProps) {
     [props.images, props.onShiftImages, props.arrange],
   );
   /* A picture as drawn now: where a drag has it, or shifted with its group. */
-  const drawn = (m: MapImage) =>
-    m.id === imageDrag?.id ? imageDrag : groupDrag && group.includes(m.id) ? { ...m, x: m.x + groupDrag.dx, y: m.y + groupDrag.dy } : m;
+  const drawn = (m: MapImage) => {
+    if (m.id === imageDrag?.id) return imageDrag;
+    if (groupDrag && group.includes(m.id)) return { ...m, x: m.x + groupDrag.dx, y: m.y + groupDrag.dy };
+    if (groupTurn && group.includes(m.id)) {
+      const a = rad(groupTurn.deg);
+      const [ox, oy] = [m.x - groupTurn.cx, m.y - groupTurn.cy];
+      const x = groupTurn.cx + ox * Math.cos(a) - oy * Math.sin(a);
+      const y = groupTurn.cy + ox * Math.sin(a) + oy * Math.cos(a);
+      return isToken(m) ? { ...m, x, y } : { ...m, x, y, rot: (m.rot ?? 0) + groupTurn.deg };
+    }
+    return m;
+  };
+  /* The group's bounds (feet), its tokens and pictures together; its middle is what it turns round. */
+  const groupBounds = () => {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const id of group) {
+      const cr = board.creatures[id];
+      const m = cr ? null : props.images?.find((x) => x.id === id);
+      const [cx, cy, hw, hh] = cr ? [cr.pos.x + 0.5, cr.pos.y + 0.5, cr.sizeFt / 2, cr.sizeFt / 2] : m ? [m.x, m.y, m.w / 2, m.h / 2] : [NaN, 0, 0, 0];
+      if (Number.isNaN(cx)) continue;
+      [x0, y0, x1, y1] = [Math.min(x0, cx - hw), Math.min(y0, cy - hh), Math.max(x1, cx + hw), Math.max(y1, cy + hh)];
+    }
+    return x0 <= x1 ? { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 } : null;
+  };
+  /* The pointer's angle (degrees, 0 straight up, clockwise) from a point, both in feet. */
+  const angleFrom = (cx: number, cy: number, p: { x: number; y: number }) => (Math.atan2(p.x - cx, -(p.y - cy)) * 180) / Math.PI;
   /* A dropped token, shown where it was dropped until the server has answered (and the board shows it there, or back). */
   const [landing, setLanding] = useState<{ id: string; to: Cell } | null>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -4184,6 +4214,20 @@ export function Board(props: BoardProps) {
       return;
     }
     if (e.button !== 0) return;
+    /* The group's knob, or the turning knob of a picked picture that is one of a group: the whole group turns. */
+    const turnKnob = !!(e.target as Element).closest?.('[data-group-turn]');
+    const pickedTurn =
+      !!props.arrange?.picked &&
+      group.length > 1 &&
+      group.includes(props.arrange.picked) &&
+      (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') === 'rot';
+    if ((turnKnob || pickedTurn) && props.onGroupTurn && !props.aiming) {
+      const b = groupBounds();
+      if (b) {
+        gesture.current = { kind: 'turn', cx: b.cx, cy: b.cy, a0: angleFrom(b.cx, b.cy, at(e)) };
+        return;
+      }
+    }
     /* The GM arranging pictures: a handle of the picked one, or a picture where no token stands. */
     if (props.arrange && !props.aiming) {
       const handle = (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') as ImageHandle | null;
@@ -4312,6 +4356,11 @@ export function Board(props: BoardProps) {
     } else if (g.kind === 'shape') {
       const sh = shapeOf(g, e);
       setSketch(sh.w > 0 && sh.h > 0 ? sh : null);
+    } else if (g.kind === 'turn') {
+      let deg = angleFrom(g.cx, g.cy, at(e)) - g.a0;
+      if (!e.shiftKey) deg = Math.round(deg / 15) * 15;
+      deg = ((deg % 360) + 360) % 360;
+      setGroupTurn({ cx: g.cx, cy: g.cy, deg });
     } else if (g.kind === 'image') {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3) return;
       g.dragging = true;
@@ -4420,6 +4469,12 @@ export function Board(props: BoardProps) {
       setSketch(null);
       if (sh.w > 0 && sh.h > 0) props.onShape?.(sh);
       else props.onPickShape?.(shapeAt(props.shapes, at(e))?.id ?? null);
+      return;
+    }
+    if (g?.kind === 'turn') {
+      const deg = groupTurn?.deg ?? 0;
+      setGroupTurn(null);
+      if (deg) void props.onGroupTurn?.(g.cx, g.cy, Math.round(deg * 10) / 10);
       return;
     }
     if (g?.kind === 'image') {
@@ -4539,6 +4594,9 @@ export function Board(props: BoardProps) {
     } else if (g.pic && g.shift && props.onGroup) {
       const pic = g.pic;
       props.onGroup(group.includes(pic) ? group.filter((x) => x !== pic) : [...group, pic]);
+    } else if (g.pic && props.onGroup && !props.arrange) {
+      /* A click on a loose picture picks it out, as a box round it would. */
+      props.onGroup([g.pic]);
     } else if (g.id) {
       if (group.length) props.onGroup?.([]);
       if (props.tool === 'inspect' && props.selectedShape) props.onPickShape?.(null);
@@ -5570,6 +5628,38 @@ export function Board(props: BoardProps) {
                   </g>
                 );
               })}
+            {groupTurn &&
+              group.map((id) => {
+                const cr = board.creatures[id];
+                if (!cr) return null;
+                const to = turnedCell(cr.pos, groupTurn.cx, groupTurn.cy, groupTurn.deg);
+                const r = radius(cr, to);
+                return (
+                  <g key={`turn-ghost-${id}`} className="drag-ghost" opacity={0.55} pointerEvents="none" transform={flatUp(c(to.x), c(to.y))}>
+                    <circle cx={c(to.x)} cy={c(to.y)} r={r} fill={SIDE_COLORS[cr.side]} stroke="#7fd3ff" strokeWidth={2} />
+                    {cr.art && <Art href={props.artUrl(cr.art, cr.id)} cx={c(to.x)} cy={c(to.y)} r={r} id={`${cr.id}-tghost`} down={false} scale={artScale} />}
+                  </g>
+                );
+              })}
+            {/* The group's knob: drag it round to turn the whole group. */}
+            {group.length > 1 &&
+              props.onGroupTurn &&
+              !tilted &&
+              !cam.yaw &&
+              !groupDrag &&
+              (() => {
+                const b = groupBounds();
+                if (!b) return null;
+                const [kx, ky] = [b.cx * PX, b.y0 * PX - 22 / zoom];
+                return (
+                  <g className="group-turn" transform={groupTurn ? `rotate(${groupTurn.deg} ${b.cx * PX} ${b.cy * PX})` : undefined}>
+                    <line x1={kx} y1={b.y0 * PX} x2={kx} y2={ky} stroke="#7fd3ff" strokeWidth={1.5 / zoom} pointerEvents="none" />
+                    <circle data-group-turn="1" cx={kx} cy={ky} r={7 / zoom} fill="#7fd3ff" stroke="#123" strokeWidth={1.5 / zoom} style={{ cursor: 'grab' }}>
+                      <title>Drag round to turn the group</title>
+                    </circle>
+                  </g>
+                );
+              })()}
             {box && (
               <rect
                 className="group-box"

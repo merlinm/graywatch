@@ -136,6 +136,7 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
+import { turnedCell } from './MapImages';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -1436,42 +1437,73 @@ export function ScenePage({
   );
   const groupable = useCallback((id: string) => !!board?.creatures[id] && (gm || mine(id)), [board, gm, mine]);
   /*
-   * The group dropped: each keeps its place round the one dragged. One whose
-   * place is walled or taken goes to the nearest free spot within 5 ft that
-   * it can reach; failing that, it stays. The foremost move first.
+   * Group members sent where they are wanted, as best they can: one whose
+   * spot is walled or taken goes to the nearest free spot within 5 ft that it
+   * can reach; failing that, it stays. A spot another member has just taken
+   * counts as taken; one a member is leaving does not. `first` orders them.
    */
-  const dropGroup = (_lead: string, _to: Cell, { dx, dy }: { dx: number; dy: number }) => {
-    if (!board) return;
-    /* Its pictures go along, all at once. */
-    const pics = group.filter((id) => images.some((m) => m.id === id));
-    if (pics.length && gm) void submit({ type: 'images.shift', ids: pics, dx, dy });
-    const members = group.filter((id) => board.creatures[id]);
-    if (!members.length) return;
+  const placeGroup = (
+    wants: { id: string; to: Cell }[],
+    first: (a: { path: Cell[] }, b: { path: Cell[] }) => number,
+    pics?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number },
+  ) => {
+    if (!board || (!wants.length && !pics)) return;
+    const members = new Set(wants.map((w) => w.id));
+    const taken: { pos: Cell; sizeFt: number }[] = [];
     const moves: { creatureId: string; path: Cell[] }[] = [];
-    for (const id of members) {
+    for (const { id, to: want } of wants) {
       const c = board.creatures[id]!;
-      const want = { x: c.pos.x + dx, y: c.pos.y + dy };
       let tries = 0;
       for (const o of NEAR_OFFSETS) {
         const p = { x: want.x + o.x, y: want.y + o.y };
-        if (!fits(board.map, p, c.sizeFt) || occupantsAt(board, p, c.sizeFt, c.id, c.side).length) continue;
+        if (!fits(board.map, p, c.sizeFt)) continue;
+        if (occupantsAt(board, p, c.sizeFt, c.id, c.side).some((x) => !members.has(x.id))) continue;
+        if (taken.some((t) => Math.abs(t.pos.x - p.x) * 2 < t.sizeFt + c.sizeFt && Math.abs(t.pos.y - p.y) * 2 < t.sizeFt + c.sizeFt)) continue;
+        if (p.x === c.pos.x && p.y === c.pos.y) {
+          taken.push({ pos: p, sizeFt: c.sizeFt });
+          break;
+        }
         /* A spot it fits: can it get there? (A route searched in vain is dear on a big map: a few at most.) */
-        const plan = planPath(id, p);
+        const plan = freeHand ? { path: [c.pos, p] } : planPath(id, p);
         if (plan) {
           moves.push({ creatureId: id, path: plan.path });
+          taken.push({ pos: p, sizeFt: c.sizeFt });
           break;
         }
         if (++tries >= 3) break;
       }
     }
-    moves.sort((a, b) => along(b, dx, dy) - along(a, dx, dy));
-    if (!moves.length) return void setError('There is no room for the group there.');
-    if (freeHand)
-      return moves.reduce<Promise<unknown>>(
-        (p, m) => p.then(() => submit({ type: 'gm.set', targetId: m.creatureId, set: { pos: m.path[m.path.length - 1] }, reason: 'moved by the GM' })),
-        Promise.resolve(),
-      );
-    return submit({ type: 'moves', moves });
+    moves.sort(first);
+    if (!moves.length && !pics) return void setError('There is no room for the group there.');
+    /* All in one: the tokens, set down by the GM or walking, and the pictures with them. */
+    return submit({ type: 'moves', moves, ...(freeHand ? { place: true } : {}), ...(pics ? { images: pics } : {}) });
+  };
+  /* The group dropped: each keeps its place round the one dragged; the foremost move first. */
+  const dropGroup = (_lead: string, _to: Cell, { dx, dy }: { dx: number; dy: number }) => {
+    if (!board) return;
+    /* Its pictures go along, all at once. */
+    const pics = gm ? group.filter((id) => images.some((m) => m.id === id)) : [];
+    const wants = group
+      .filter((id) => board.creatures[id])
+      .map((id) => ({ id, to: { x: board.creatures[id]!.pos.x + dx, y: board.creatures[id]!.pos.y + dy } }));
+    return placeGroup(wants, (a, b) => along(b, dx, dy) - along(a, dx, dy), pics.length ? { ids: pics, dx, dy } : undefined);
+  };
+  /* The group turned round a point (feet) by degrees clockwise: its pictures turn with it, its tokens go round as best they can. */
+  const turnGroup = (cx: number, cy: number, deg: number) => {
+    if (!board) return;
+    const pics = gm ? group.filter((id) => images.some((m) => m.id === id)) : [];
+    const wants = group
+      .filter((id) => board.creatures[id])
+      .map((id) => {
+        const p = board.creatures[id]!.pos;
+        return { id, to: turnedCell(p, cx, cy, deg) };
+      });
+    /* Those going furthest first, so the rest find their spots free. */
+    const far = (m: { path: Cell[] }) => {
+      const [a, b] = [m.path[0]!, m.path[m.path.length - 1]!];
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    return placeGroup(wants, (a, b) => far(b) - far(a), pics.length ? { ids: pics, cx, cy, deg } : undefined);
   };
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
@@ -3242,6 +3274,7 @@ export function ScenePage({
             groupable={groupable}
             onGroup={combat && !engineOff ? undefined : setGroup}
             onGroupDrop={dropGroup}
+            onGroupTurn={turnGroup}
             onShiftImages={gm && !action ? (ids, dx, dy) => submit({ type: 'images.shift', ids, dx, dy }) : undefined}
             strikeAt={strikeAt}
             onStrike={strike}

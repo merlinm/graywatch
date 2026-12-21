@@ -2342,6 +2342,8 @@ export type SceneIntent =
     }
   /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */
   | { type: 'images.shift'; ids: string[]; dx: number; dy: number }
+  /** Turns several pictures together about a point (feet), by degrees clockwise: each centre goes round it, and each picture turns with it (GM). */
+  | { type: 'images.turn'; ids: string[]; cx: number; cy: number; deg: number }
   /** Takes a picture off the map (GM). */
   | { type: 'image.remove'; id: string }
   /** Lights a piece that gives light, or puts it out (anyone). */
@@ -2524,7 +2526,17 @@ export type SceneIntent =
    * A group moved together, outside combat (each as by `move`, in order):
    * one that cannot is left where it is; refused only if none can.
    */
-  | { type: 'moves'; moves: { creatureId: string; path: Cell[] }[] }
+  /**
+   * A group moved together, as one: each creature walks its path (or, with
+   * `place`, the GM sets it down at the path's end), as best it can; and the
+   * group's pictures, if any, shift or turn with it (GM).
+   */
+  | {
+      type: 'moves';
+      moves: { creatureId: string; path: Cell[] }[];
+      place?: boolean;
+      images?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number };
+    }
   | { type: 'stand'; creatureId: string }
   /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash); for one with Cunning Action, a free Dash or Disengage. */
   /** `ki`: with `bonus`, for 1 ki (a monk's Patient Defense, Dodge; Step of the Wind, Dash or Disengage). */

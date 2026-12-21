@@ -161,6 +161,24 @@ describe('free movement (outside combat)', () => {
       ],
     };
     expect(t.refuse(twice, ana)).toBe('invalid');
+    /* The GM sets them down where they go, pictures along, all in one intent. */
+    t.do({ type: 'image.add', art: 'builtin/props/crate.svg', x: 30, y: 10, w: 4, h: 4 });
+    const placed = t.log.length;
+    t.do({
+      type: 'moves',
+      place: true,
+      moves: [
+        { creatureId: 'ana', path: [sq(4, 1), sq(5, 2)] },
+        { creatureId: 'bo', path: [sq(5, 4)] },
+      ],
+      images: { ids: ['im1'], dx: 5, dy: 0 },
+    });
+    expect([t.c('ana').pos, t.c('bo').pos, t.w.scene.images![0]!.x]).toEqual([sq(5, 2), sq(5, 4), 35]);
+    expect(t.log.slice(placed).filter((r) => r.event.type === 'moved')).toHaveLength(0);
+    expect(t.refuse({ type: 'moves', place: true, moves: [{ creatureId: 'ana', path: [sq(6, 2)] }] }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'moves', moves: [], images: { ids: ['im1'], dx: 1, dy: 0 } }, ana)).toBe('forbidden');
+    t.do({ type: 'moves', moves: [], images: { ids: ['im1'], cx: 30, cy: 10, deg: 180 } });
+    expect(t.w.scene.images![0]!.x).toBe(25);
     t.monster(goblin('g'), 7, 4);
     t.do({ type: 'combat.start' }, [15, 1000, 10, 999, 5, 998]);
     expect(t.refuse({ type: 'moves', moves: [{ creatureId: 'ana', path: [sq(5, 1)] }] }, ana)).toBe('wrong_mode');

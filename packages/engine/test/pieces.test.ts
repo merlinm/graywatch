@@ -197,3 +197,23 @@ describe('signs and lights of old', () => {
     ]);
   });
 });
+
+describe('pictures turned together', () => {
+  it('turns each picture round a point, a token piece staying on the squares and unturned', () => {
+    const t = new Table({ rows: ROOMS });
+    t.do({ type: 'image.add', art: 'builtin/props/crate.svg', x: 30, y: 10, w: 10, h: 4 });
+    t.do({ type: 'image.add', art: 'builtin/props/crate.svg', x: 22.5, y: 12.5, w: 5, h: 5, look: 'token' });
+    expect(t.refuse({ type: 'images.turn', ids: ['im1'], cx: 20, cy: 10, deg: 90 }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'images.turn', ids: ['im1', 'im9'], cx: 20, cy: 10, deg: 90 })).toBe('invalid');
+    expect(t.refuse({ type: 'images.turn', ids: ['im1'], cx: 20, cy: 10, deg: 360 })).toBe('invalid');
+    t.do({ type: 'images.turn', ids: ['im1', 'im2'], cx: 20, cy: 10, deg: 90 });
+    /* A quarter turn clockwise: 10 ft east of the point goes 10 ft south of it; the 2.5 ft east and south, 2.5 west and south. */
+    expect(t.w.scene.images!.map((m) => [m.x, m.y, m.rot])).toEqual([
+      [20, 20, 90],
+      [17.5, 12.5, undefined],
+    ]);
+    t.do({ type: 'images.turn', ids: ['im1'], cx: 20, cy: 20, deg: -90 });
+    expect(t.w.scene.images![0]!.rot).toBeUndefined();
+    replays(t);
+  });
+});

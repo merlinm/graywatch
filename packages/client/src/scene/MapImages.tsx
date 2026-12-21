@@ -23,6 +23,13 @@ const turn = (p: { x: number; y: number }, deg: number) => {
   return { x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) };
 };
 
+/** A creature's spot (its middle at the cell's middle) turned round a point (feet) by degrees clockwise. */
+export const turnedCell = (p: { x: number; y: number }, cx: number, cy: number, deg: number): { x: number; y: number } => {
+  const a = (deg * Math.PI) / 180;
+  const [ox, oy] = [p.x + 0.5 - cx, p.y + 0.5 - cy];
+  return { x: Math.round(cx + ox * Math.cos(a) - oy * Math.sin(a) - 0.5), y: Math.round(cy + ox * Math.sin(a) + oy * Math.cos(a) - 0.5) };
+};
+
 /** A point (feet) in the picture's own frame: from its middle, before it is turned. */
 export function localOf(m: ImageShape, p: { x: number; y: number }) {
   return turn({ x: p.x - m.x, y: p.y - m.y }, -(m.rot ?? 0));
