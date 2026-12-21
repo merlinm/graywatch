@@ -681,11 +681,12 @@ const GM_GUIDE: HelpGuide = {
               adding one again brings in its events' order.
             </li>
             <li>
-              <b>Map:</b> the map's pictures: <b>Add a picture…</b> uploads one and puts it where you next click (earlier ones wait as thumbnails to use again);
-              while the Map tab is open, click a picture on the map to pick it, drag it to move it, and use its handles to size and turn it. Each in the list
-              can go overhead or on the floor, be hidden from players or removed. Below them, the map's labels and signs in a list, to find (click one), change,
-              hide from players or remove; <b>Add a label</b> and <b>Add a sign</b> put a new one where you next click. The guide's places on this map with no
-              label yet are listed below it: <b>+</b> puts a place's name on the map as a label, <b>Label them all</b> every one.
+              <b>Map:</b> the map's pictures: pick one of Graywatch's own or yours (<b>Mine</b>; <b>Add…</b> uploads more), by category or by name, and drag it
+              onto the map (or click it, then the map); while the Map tab is open, click a picture on the map to pick it, drag it to move it, and use its
+              handles to size and turn it. Each in the list can go overhead or on the floor, be hidden from players or removed. Below them, the map's labels and
+              signs in a list, to find (click one), change, hide from players or remove; <b>Add a label</b> and <b>Add a sign</b> put a new one where you next
+              click. The guide's places on this map with no label yet are listed below it: <b>+</b> puts a place's name on the map as a label,{' '}
+              <b>Label them all</b> every one.
             </li>
           </ul>
         </>
@@ -716,14 +717,19 @@ const GM_GUIDE: HelpGuide = {
               downloaded map takes them along, and a new scene on a library map starts with them.
             </li>
             <li>
-              <b>Pictures:</b> your own pictures laid on the map, a rug, a cart, a roof. Add them from the GM HUD's <b>Map</b> tab; with that tab open, click
-              one to pick it, drag it to move it, pull a corner to size it (Alt: stretch it), a side to stretch it, and the knob above it to turn it. Moves snap
-              to whole feet and turns to 15°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over them: an overhead one
-              turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map.
+              <b>Pictures:</b> pictures laid on the map, a rug, a cart, a roof: Graywatch's own or yours. Add them from the GM HUD's <b>Map</b> tab; with that
+              tab open, click one to pick it, drag it to move it, pull a corner to size it (Alt: stretch it), a side to stretch it, and the knob above it to
+              turn it. Moves snap to whole feet and turns to 15°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over them:
+              an overhead one turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and
               pictures there, and download them as files. A new scene starts from the map as it is; scenes already open keep their own copy.
+            </li>
+            <li>
+              <b>Your pictures</b> are in the Library (<a href="#/pictures">Pictures</a>), up to 500, for any map or campaign of yours: add them, name them,
+              sort them into categories, or remove them (one a map still uses stays for that map). An upload is kept at 256 KB at most, made smaller if it has
+              to be; an SVG stays sharp at any zoom, with anything that could run or reach out taken out. Graywatch's own pictures are listed below yours.
             </li>
           </ul>
           <p>

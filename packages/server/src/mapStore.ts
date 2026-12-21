@@ -18,6 +18,7 @@ import {
   MAP_FILE_VERSION,
   MAP_LIMITS,
   MapFileError,
+  PROP_ART,
   readMapFile,
   rleEncode,
   type LightLevel,
@@ -28,8 +29,9 @@ import {
 import type { Db } from './store';
 import { accountImagesById, campaignAsset, embedded, type Image } from './assets';
 
-/** A library map's placed pictures: its owner's own (a<account>.<n>). */
-const ownArt = (accountId: number) => new RegExp(`^a${accountId}\\.\\d{1,9}$`);
+/** A library map's placed pictures: its owner's own (a<account>.<n>), or Graywatch's (builtin/props/…). */
+const ownArt = (accountId: number) => new RegExp(`^a${accountId}\\.\\d{1,9}$|${PROP_ART.source}`);
+const isOwn = (art: string) => art.startsWith('a');
 /** The number of an account's picture in a<account>.<n>. */
 const imageNo = (art: string) => Number(art.slice(art.indexOf('.') + 1));
 
@@ -167,9 +169,10 @@ export async function storedMapFile(db: Db, accountId: number, owner: number, ma
   const placed = await accountImagesById(
     db,
     r.account_id,
-    (r.details.images ?? []).map((m) => imageNo(m.art)),
+    (r.details.images ?? []).filter((m) => isOwn(m.art)).map((m) => imageNo(m.art)),
   );
-  file.images = (r.details.images ?? []).flatMap((m) => {
+  file.images = (r.details.images ?? []).flatMap((m): NonNullable<MapFile['images']> => {
+    if (!isOwn(m.art)) return [m];
     const img = placed.get(imageNo(m.art));
     return img ? [{ ...m, art: embedded(img) }] : [];
   });
@@ -352,15 +355,16 @@ export async function openingOf(db: Db, accountId: number, campaignId: number, o
   else if (pic && (await ownPicture(db, r.account_id, r.map_id))) background = `m${r.account_id}.${r.map_id}`;
   const { steps } = readMapFile(fileOf(r));
   const images = imagesIn(r.details.images, { width: r.width, height: r.height }, ownArt(r.account_id));
-  if (images.length) {
-    const copies = await db.query<{ image_id: number; asset_id: number }>('SELECT image_id, asset_id FROM gw.account_images_to_campaign($1, $2, $3)', [
-      campaignId,
-      r.account_id,
-      [...new Set(images.map((m) => imageNo(m.art)))],
-    ]);
-    const asset = new Map(copies.rows.map((x) => [x.image_id, x.asset_id]));
-    steps.push(...imageSteps(images.flatMap((m) => (asset.has(imageNo(m.art)) ? [{ ...m, art: `c${asset.get(imageNo(m.art))}` }] : []))));
-  }
+  const own = images.filter((m) => isOwn(m.art));
+  const copies = own.length
+    ? await db.query<{ image_id: number; asset_id: number }>('SELECT image_id, asset_id FROM gw.account_images_to_campaign($1, $2, $3)', [
+        campaignId,
+        r.account_id,
+        [...new Set(own.map((m) => imageNo(m.art)))],
+      ])
+    : { rows: [] };
+  const asset = new Map(copies.rows.map((x) => [x.image_id, x.asset_id]));
+  steps.push(...imageSteps(images.flatMap((m) => (!isOwn(m.art) ? [m] : asset.has(imageNo(m.art)) ? [{ ...m, art: `c${asset.get(imageNo(m.art))}` }] : []))));
   return { fromMap: { accountId: r.account_id, mapId: r.map_id }, name: r.name, background, steps };
 }
 
@@ -386,19 +390,20 @@ export async function rememberMap(db: Db, accountId: number, campaignId: number,
     labels: labelsOf(scene),
     images: [],
   };
-  /* Its placed pictures, copied into the GM's own for the library map. */
+  /* Its placed pictures, copied into the GM's own for the library map (Graywatch's stay as they are), in their order. */
   const placed = (scene.images ?? []).filter((m) => /^c\d+$/.test(m.art));
-  if (placed.length) {
-    const copies = await db.query<{ asset_id: number; image_id: number }>('SELECT asset_id, image_id FROM gw.campaign_images_to_account($1, $2, $3)', [
-      accountId,
-      campaignId,
-      [...new Set(placed.map((m) => Number(m.art.slice(1))))],
-    ]);
-    const image = new Map(copies.rows.map((x) => [x.asset_id, x.image_id]));
-    details.images = placed.flatMap(({ id: _id, ...m }) => {
-      const n = image.get(Number(m.art.slice(1)));
-      return n ? [{ ...m, art: `a${accountId}.${n}` }] : [];
-    });
-  }
+  const copies = placed.length
+    ? await db.query<{ asset_id: number; image_id: number }>('SELECT asset_id, image_id FROM gw.campaign_images_to_account($1, $2, $3)', [
+        accountId,
+        campaignId,
+        [...new Set(placed.map((m) => Number(m.art.slice(1))))],
+      ])
+    : { rows: [] };
+  const image = new Map(copies.rows.map((x) => [x.asset_id, x.image_id]));
+  details.images = (scene.images ?? []).flatMap(({ id: _id, ...m }) => {
+    if (PROP_ART.test(m.art)) return [m];
+    const n = /^c\d+$/.test(m.art) ? image.get(Number(m.art.slice(1))) : undefined;
+    return n ? [{ ...m, art: `a${accountId}.${n}` }] : [];
+  });
   await db.query('SELECT gw.map_remember($1, $2, $3, $4, $5)', [accountId, Number(m[2]), picture, JSON.stringify(details), libraryId ?? null]);
 }

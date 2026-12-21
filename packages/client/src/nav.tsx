@@ -32,6 +32,7 @@ export function crumbsFor(hash: string, me: Me): Crumb[] {
   if (hash === '#/feats') return [{ label: 'Feats' }];
   if (hash === '#/items') return [{ label: 'Items' }];
   if (hash === '#/maps') return [{ label: 'Maps' }];
+  if (hash === '#/pictures') return [{ label: 'Pictures' }];
   if (hash === '#/campaigns') return [{ label: 'Campaigns' }];
   if (hash === '#/account') return [{ label: 'Your account' }];
   if (hash === '#/admin') return [{ label: 'Admin' }];
@@ -112,6 +113,9 @@ function LibraryLinks({ me, newTab = false, close }: { me: Me; newTab?: boolean;
       </a>
       <a role="menuitem" href="#/maps" onClick={close} {...target}>
         Maps
+      </a>
+      <a role="menuitem" href="#/pictures" onClick={close} {...target}>
+        Pictures
       </a>
       <a role="menuitem" href="#/campaigns" onClick={close} {...target}>
         Campaigns

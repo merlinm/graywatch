@@ -89,6 +89,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
   dark: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 };
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { droppedPicture, type Placeable } from '../pictures/pictures';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { CampaignGuide, LogContext, ScreenFx, Sigil } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
@@ -132,7 +133,6 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
-import { startSize } from './MapImages';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -307,7 +307,8 @@ export function ScenePage({
   const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
   /* Pictures placed on the map: the one the GM has picked; one waiting for a click to be placed (its art and starting size); whether the HUD's Map tab is open (then the GM arranges them). */
   const [pickedImage, setPickedImage] = useState<string | null>(null);
-  const [placingImage, setPlacingImage] = useState<{ art: string; w: number; h: number } | null>(null);
+  /* The picture waiting for a click on the map: its art in the campaign (from: in the library it came from). */
+  const [placingImage, setPlacingImage] = useState<(Placeable & { from: string }) | null>(null);
   const [mapTab, setMapTab] = useState(false);
   const [pickedArea, setPickedArea] = useState<string | null>(null);
   const [lightMenu, setLightMenu] = useState(false);
@@ -1742,15 +1743,32 @@ export function ScenePage({
     setAction(a);
   };
 
+  /** One of the GM's own pictures goes into the campaign first, as a copy its players can see; Graywatch's own go as they are. */
+  const inCampaign = async (art: string) =>
+    art.startsWith('a') ? (await api<{ art: string }>('POST', `/campaigns/${campaignId}/assets/from-library`, { art })).art : art;
+  const addPicture = async ({ art, w, h, layer, name }: Placeable, p: Cell) => {
+    /* Its left and top edges on whole feet, about the spot clicked. */
+    const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
+    const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
+    const id = `im${(scene?.imageSeq ?? 0) + 1}`;
+    if (await submit({ type: 'image.add', art, x, y, w, h, ...(layer ? { layer } : {}), ...(name ? { name } : {}) })) setPickedImage(id);
+  };
+  const dropPicture = async (at: Cell) => {
+    const got = droppedPicture();
+    if (!got) return;
+    setPlacingImage(null);
+    try {
+      const p = await got;
+      await addPicture({ ...p, art: await inCampaign(p.art) }, at);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const onPoint = async (p: Cell) => {
     if (placingImage) {
-      const { art, w, h } = placingImage;
       setPlacingImage(null);
-      /* Its left and top edges on whole feet, about the spot clicked. */
-      const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
-      const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
-      const id = `im${(scene?.imageSeq ?? 0) + 1}`;
-      if (await submit({ type: 'image.add', art, x, y, w, h })) setPickedImage(id);
+      await addPicture(placingImage, p);
       return;
     }
     if (movingObj?.startsWith('new:')) {
@@ -3152,6 +3170,7 @@ export function ScenePage({
             onDoor={gm ? (door, open) => void submit({ type: 'scene.door', door, open }) : undefined}
             onPaintHeight={gm ? (from, to) => void submit({ type: 'scene.height', from, to, level: paintLevel }) : undefined}
             onDropToken={gm ? dropToken : undefined}
+            onDropPicture={gm ? (at) => void dropPicture(at) : undefined}
             dropType={TOKEN_DRAG}
             artUrl={(a: string, id?: string) => artUrl(a, campaignId, id)}
             onToken={onToken}
@@ -3377,15 +3396,14 @@ export function ScenePage({
               images={images}
               pickedImage={pickedImage}
               setPickedImage={setPickedImage}
-              placingImage={placingImage?.art ?? null}
-              onPlaceImage={(art) => {
-                if (!art || placingImage?.art === art) return setPlacingImage(null);
+              placingImage={placingImage?.from ?? null}
+              onPlaceImage={(p) => {
+                if (!p || placingImage?.from === p.art) return setPlacingImage(null);
                 setMovingObj(null);
-                /* Its starting size from the picture's own shape: the long side 10 ft. */
-                const img = new Image();
-                img.onload = () => setPlacingImage({ art, ...startSize(img.naturalWidth, img.naturalHeight) });
-                img.onerror = () => setPlacingImage({ art, w: 5, h: 5 });
-                img.src = artUrl(art, campaignId);
+                inCampaign(p.art).then(
+                  (art) => setPlacingImage({ ...p, art, from: p.art }),
+                  (e) => setError((e as Error).message),
+                );
               }}
               onMapTab={setMapTab}
               pickedArea={pickedArea}

@@ -340,13 +340,28 @@ and a list of steps built from a few primitives:
   `label.*` events at all (their page reloads the scene). Map files and
   library maps carry them (`labels`), so a downloaded map takes them along and
   a new scene on a library map starts with them; the map page edits them too.
-- **Pictures on the map.** The GM's own pictures laid on it, part of the map
+- **Pictures on the map.** Pictures laid on it, part of the map
   (`SceneState.images`, `MapImage`: centre, size and turn in feet and degrees,
   a floor or overhead layer, a name, hidden; intents `image.add`,
   `image.set`, `image.remove`, the GM's alone; drawing order is the list's).
-  A scene's art is a campaign asset of kind `stamp`; a library map's is the
-  owner's own picture (`gw.account_image`, `a<account>.<n>`), copied into the
-  campaign when a scene opens on it and back when a scene is remembered. Floor
+  Art is one of Graywatch's own props (`builtin/props/<name>.svg`, original
+  CC0 SVGs listed in `public/art/props/index.json` with a name, category and
+  size) or an account's own picture. Each account keeps a library of pictures
+  (`gw.account_image`, `a<account>.<n>`, with a name and category; at most 500
+  listed, the cap set by `GRAYWATCH_PICTURES_PER_ACCOUNT`), shown on the
+  Pictures page and in the picker of the map editor and the GM HUD. An upload
+  is kept at 256 KB at most (`GRAYWATCH_PICTURE_STORED_KB`): WebP, lossless if
+  that fits, else lossy at falling quality, then smaller, never under 512 px,
+  at most 2048 px. An SVG is kept as SVG (512 KB at most), cleaned by an
+  allowlist: no scripts, event attributes, outside links or foreign elements,
+  at most 5000 elements and 500 `<use>`; it is served with a sandboxing CSP.
+  There is no campaign library: placing an own picture on a scene copies it
+  into the campaign (`POST /campaigns/:c/assets/from-library`, kind `stamp`);
+  a library map's pictures are the owner's own, copied into the campaign when
+  a scene opens on it and back when a scene is remembered; props pass as is.
+  Reading a map file adds its pictures to the reader's list. Removing a
+  picture a map still uses only takes it off the list (a copy back from a
+  remembered scene is unlisted too). Floor
   pictures sit under the fog and the creatures; overhead ones over the
   creatures, see-through above a shown one, with the fog drawn again over them
   for players. Players are sent no hidden picture and no `image.*` events.

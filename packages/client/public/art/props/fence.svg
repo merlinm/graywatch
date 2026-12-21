@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 30" width="200" height="30">
+  <!-- Graywatch's own fence (CC0), seen from above, for placing on maps. -->
+  <g transform="translate(3 4)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="6.0" y="12.0" width="188.0" height="6"/></g>
+  <rect x="6.0" y="10.0" width="188.0" height="4" fill="#8a5a30" stroke="#3c2412" stroke-width="1"/>
+  <rect x="6.0" y="16.0" width="188.0" height="4" fill="#8a5a30" stroke="#3c2412" stroke-width="1"/>
+  <rect x="4.0" y="8.0" width="8" height="14" rx="1.5" fill="#6e4526" stroke="#2e1a0b" stroke-width="1.5"/><rect x="66.0" y="8.0" width="8" height="14" rx="1.5" fill="#6e4526" stroke="#2e1a0b" stroke-width="1.5"/><rect x="126.0" y="8.0" width="8" height="14" rx="1.5" fill="#6e4526" stroke="#2e1a0b" stroke-width="1.5"/><rect x="188.0" y="8.0" width="8" height="14" rx="1.5" fill="#6e4526" stroke="#2e1a0b" stroke-width="1.5"/>
+</svg>

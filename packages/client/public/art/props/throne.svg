@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <!-- Graywatch's own throne (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c46a"/><stop offset="1" stop-color="#8a6420"/></linearGradient>
+    <linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a2030"/><stop offset="1" stop-color="#40101a"/></linearGradient>
+  </defs>
+  <g transform="translate(6 8)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="9.6" y="8.0" width="60.8" height="64.0" rx="6"/></g>
+  <rect x="9.6" y="8.0" width="60.8" height="64.0" rx="6" fill="url(#g)" stroke="#4a3410" stroke-width="2.5"/>
+  <rect x="17.6" y="24.0" width="44.800000000000004" height="40.0" rx="4" fill="url(#v)"/>
+  <rect x="9.6" y="8.0" width="60.8" height="14.399999999999999" rx="6" fill="#b08a34" stroke="#4a3410" stroke-width="2"/>
+  <circle cx="40.0" cy="15.2" r="5" fill="#9a1a2a" stroke="#f0d888" stroke-width="1.5"/>
+</svg>

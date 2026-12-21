@@ -106,11 +106,36 @@ const megabytes = (name: string, fallback: number): number => {
   }
   return Math.round(mb * (1 << 20));
 };
+/* GRAYWATCH_PICTURE_STORED_KB: the most a picture placed on maps may be kept as (re-encoded to fit; SVGs are kept as they are). */
+const kilobytes = (name: string, fallback: number): number => {
+  const v = env[name];
+  if (v === undefined || v === '') return fallback;
+  const kb = Number(v);
+  if (!(kb >= 16)) {
+    console.error(`${name} must be a number of kilobytes, at least 16, e.g. 256`);
+    process.exit(1);
+  }
+  return Math.round(kb * 1024);
+};
+/* GRAYWATCH_PICTURES_PER_ACCOUNT: the most pictures each account's library may hold. */
+const count = (name: string, fallback: number): number => {
+  const v = env[name];
+  if (v === undefined || v === '') return fallback;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1) {
+    console.error(`${name} must be a whole number above 0, e.g. 500`);
+    process.exit(1);
+  }
+  return n;
+};
 const pictureLimits = {
   mapUpload: megabytes('GRAYWATCH_MAP_UPLOAD_MB', PICTURE_LIMITS.mapUpload),
   mapStored: megabytes('GRAYWATCH_MAP_STORED_MB', PICTURE_LIMITS.mapStored),
   tokenUpload: megabytes('GRAYWATCH_TOKEN_UPLOAD_MB', PICTURE_LIMITS.tokenUpload),
   tokenStored: megabytes('GRAYWATCH_TOKEN_STORED_MB', PICTURE_LIMITS.tokenStored),
+  pictureStored: kilobytes('GRAYWATCH_PICTURE_STORED_KB', PICTURE_LIMITS.pictureStored),
+  svgStored: PICTURE_LIMITS.svgStored,
+  perAccount: count('GRAYWATCH_PICTURES_PER_ACCOUNT', PICTURE_LIMITS.perAccount),
 };
 
 const gateway = createGateway({

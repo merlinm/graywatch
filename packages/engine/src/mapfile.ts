@@ -8,6 +8,7 @@
 import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from './grid';
 import {
   IMAGE_LIMITS,
+  PROP_ART,
   LABEL_LIMITS,
   MAX_OBJECTS,
   type GridMap,
@@ -231,8 +232,8 @@ export function labelSteps(labels: unknown, map: { width: number; height: number
   return steps;
 }
 
-/** The art a scene's picture may have: one of its campaign's. */
-export const SCENE_ART = /^c\d{1,9}$/;
+/** The art a scene's picture may have: one of its campaign's, or one that comes with Graywatch. */
+export const SCENE_ART = new RegExp(`^c\\d{1,9}$|${PROP_ART.source}`);
 
 export class MapFileError extends Error {}
 

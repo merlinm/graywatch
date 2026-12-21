@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Graywatch's own round rug (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="r" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#a89060"/><stop offset="1" stop-color="#6a5430"/></radialGradient>
+  </defs>
+  <circle cx="80.0" cy="80.0" r="73.60000000000001" fill="url(#r)" stroke="#3a2a10" stroke-width="2"/>
+  <circle cx="80.0" cy="80.0" r="64.0" fill="none" stroke="#c9a85a" stroke-width="3"/><circle cx="80.0" cy="80.0" r="54.400000000000006" fill="none" stroke="#3d5a2a" stroke-width="2"/><circle cx="80.0" cy="80.0" r="35.2" fill="none" stroke="#c9a85a" stroke-width="2"/><circle cx="80.0" cy="80.0" r="16.0" fill="none" stroke="#3d5a2a" stroke-width="3"/>
+</svg>

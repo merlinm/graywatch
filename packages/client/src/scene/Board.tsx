@@ -65,6 +65,7 @@ import { statusIconUrl, statusLine } from '../status';
 import { buildRaised, FACE_BUDGET, groundZ, rampZ, runsPath, WALL_CODES, type Face, type Raised, type RaisedLimit } from './raised';
 import { ATK_ICONS, AtkIcon } from './Sheet';
 import type { Edge } from './targeting';
+import { PICTURE_DRAG } from '../pictures/pictures';
 
 /** Screen pixels per foot at zoom 1. */
 export const PX = 10;
@@ -254,6 +255,8 @@ export interface BoardProps {
   /** A token dragged in from the token browser (GM), and the drag data type that marks one. */
   onDropToken?(key: string, p: Cell): void;
   dropType?: string;
+  /** A picture dragged from a picker let go over the map, at that point (the picture is droppedPicture()). */
+  onDropPicture?(p: Cell): void;
   /** The GM opens or shuts a door by clicking its icon. None: the icons only show. */
   onDoor?(door: string, open: boolean): void;
   /** Draw the door icons (the viewer can hide them over the map's picture). */
@@ -5223,13 +5226,19 @@ export function Board(props: BoardProps) {
       }}
       onAuxClick={(e) => e.preventDefault()}
       onDragOver={(e) => {
-        if (!props.onDropToken || !props.dropType || !e.dataTransfer.types.includes(props.dropType)) return;
+        const token = !!props.onDropToken && !!props.dropType && e.dataTransfer.types.includes(props.dropType);
+        if (!token && !(props.onDropPicture && e.dataTransfer.types.includes(PICTURE_DRAG))) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         props.onHover(feet(e));
       }}
       onDragLeave={() => props.onHover(null)}
       onDrop={(e) => {
+        if (props.onDropPicture && e.dataTransfer.types.includes(PICTURE_DRAG)) {
+          e.preventDefault();
+          props.onHover(null);
+          return props.onDropPicture(feet(e));
+        }
         const key = props.dropType ? e.dataTransfer.getData(props.dropType) : '';
         if (!key || !props.onDropToken) return;
         e.preventDefault();

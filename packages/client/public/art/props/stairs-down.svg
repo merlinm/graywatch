@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200" width="100" height="200">
+  <!-- Graywatch's own stairs down (CC0), seen from above, for placing on maps. -->
+  <rect x="6.0" y="8.0" width="88.0" height="18.9" fill="#b0aaa0"/>
+  <line x1="6.0" y1="8.0" x2="94.0" y2="8.0" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="26.4" width="88.0" height="18.9" fill="#a29c92"/>
+  <line x1="6.0" y1="26.4" x2="94.0" y2="26.4" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="44.8" width="88.0" height="18.9" fill="#948e84"/>
+  <line x1="6.0" y1="44.8" x2="94.0" y2="44.8" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="63.2" width="88.0" height="18.9" fill="#868076"/>
+  <line x1="6.0" y1="63.2" x2="94.0" y2="63.2" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="81.6" width="88.0" height="18.9" fill="#787268"/>
+  <line x1="6.0" y1="81.6" x2="94.0" y2="81.6" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="100.0" width="88.0" height="18.9" fill="#6a645a"/>
+  <line x1="6.0" y1="100.0" x2="94.0" y2="100.0" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="118.4" width="88.0" height="18.9" fill="#5c564c"/>
+  <line x1="6.0" y1="118.4" x2="94.0" y2="118.4" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="136.8" width="88.0" height="18.9" fill="#4e483e"/>
+  <line x1="6.0" y1="136.8" x2="94.0" y2="136.8" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="155.2" width="88.0" height="18.9" fill="#403a30"/>
+  <line x1="6.0" y1="155.2" x2="94.0" y2="155.2" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="173.6" width="88.0" height="18.9" fill="#322c22"/>
+  <line x1="6.0" y1="173.6" x2="94.0" y2="173.6" stroke="#2a2620" stroke-width="1.5"/>
+  <rect x="6.0" y="8.0" width="88.0" height="184.0" fill="none" stroke="#2a2620" stroke-width="3"/>
+  <rect x="6.0" y="8.0" width="6" height="184.0" fill="#5a564e"/>
+  <rect x="88.0" y="8.0" width="6" height="184.0" fill="#5a564e"/>
+</svg>

@@ -11,8 +11,10 @@ sources that are not open.
 Token files: square, at least 256 × 256, WebP, PNG or SVG; names in lower
 case (`goblin.svg`). An SVG here is drawn as vector, sharp at any zoom: keep
 it self-contained (no scripts, no outside links, fonts or pictures), as it is
-served as is. SVGs a GM uploads are different: the server draws them into a
-WebP and keeps only that. Map pictures: `map-<name>.webp`, any shape, 8 to 16 px to a
+served as is. SVGs a user uploads are different: the server cleans them by
+an allowlist and serves them with a sandboxing CSP. Props for laying on maps:
+`props/<name>.svg`, top down, 20 units to a foot, listed with a name,
+category and size in feet in `props/index.json`. Map pictures: `map-<name>.webp`, any shape, 8 to 16 px to a
 foot, each with a small copy for lists (`map-<name>.thumb.webp`, 480 px).
 
 ## Credits
@@ -28,5 +30,7 @@ foot, each with a small copy for lists (`map-<name>.thumb.webp`, 480 px).
   the library's monster tokens and listed in the engine's `MONSTER_ART`.
 - `spiritual-weapon.svg`: Graywatch's own (CC0), the spectral sword that
   the Spiritual Weapon spell puts on the map.
+- `props/*.svg`: Graywatch's own (CC0), the furniture, trees, carts and
+  other pictures offered on the Pictures page and in the map pickers.
 - `status/*.svg`: Graywatch's own (CC0), the badges for conditions and
   lasting effects on tokens, sheets and the encounter list.

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { doorsOf, rleDecode, rleEncode } from '@graywatch/engine';
-import { mapImage, PICTURE_LIMITS } from '../src/assets';
+import { mapImage, PICTURE_LIMITS, PictureLimitError, putAccountImage } from '../src/assets';
 import { createGateway } from '../src/gateway';
 import { verifyStream } from '../src/store';
 import { redactScene, visibleEvents } from '../src/views';
@@ -401,14 +401,16 @@ describe('map intake and map files', () => {
     const rug = await sharp({ create: { width: 200, height: 100, channels: 4, background: { r: 160, g: 30, b: 30, alpha: 0.5 } } })
       .png()
       .toBuffer();
-    expect((await alice.raw('POST', '/api/campaigns/1/assets/stamp', rug, 'image/png')).status).toBe(403);
-    const { art } = (await (await gm.raw('POST', '/api/campaigns/1/assets/stamp', rug, 'image/png')).json()) as { art: string };
+    /* It goes into the GM's own library, and a copy into the campaign to place there: only the GM's own, by the GM. */
+    const { art: mine } = (await (await gm.raw('POST', '/api/images?name=Rug&category=furniture', rug, 'image/png')).json()) as { art: string };
+    expect((await alice.call('POST', '/api/campaigns/1/assets/from-library', { art: mine })).status).toBe(403);
+    expect((await gm.call('POST', '/api/campaigns/1/assets/from-library', { art: 'a999.1' })).status).toBe(400);
+    const { art } = (await gm.call('POST', '/api/campaigns/1/assets/from-library', { art: mine })).body as { art: string };
+    expect(art).toMatch(/^c\d+$/);
     const kept = await sharp(Buffer.from(await (await gm.raw('GET', `/api/campaigns/1/assets/${art.slice(1)}`)).arrayBuffer())).metadata();
     expect([kept.width, kept.height, kept.hasAlpha]).toEqual([200, 100, true]);
-    /* Not among the token library's pictures; the GM lists them apart. */
+    /* Not among the token library's pictures. */
     expect((await gm.call('GET', '/api/campaigns/1/assets')).body.pictures.map((p: any) => p.art)).not.toContain(art);
-    expect((await gm.call('GET', '/api/campaigns/1/assets?stamps')).body.pictures.map((p: any) => p.art)).toEqual([art]);
-    expect((await alice.call('GET', '/api/campaigns/1/assets?stamps')).status).toBe(403);
 
     /* A scene on new material with two of them: it makes a map in the GM's library with copies of its own. */
     const yard = {
@@ -476,6 +478,91 @@ describe('map intake and map files', () => {
     });
     expect(saved.status).toBe(200);
     expect(saved.body.file.images).toEqual([{ art: own, x: 1, y: 2, w: 3, h: 4 }]);
+  });
+
+  it("keeps each account's library of pictures: named, filed, limited, removed or kept for a map; SVGs cleaned; bitmaps small", async () => {
+    const bob = new Browser();
+    await bob.signIn('Bob');
+    const alice = new Browser();
+    await alice.signIn('Alice');
+    const flat = (colour: string) =>
+      sharp({ create: { width: 300, height: 200, channels: 4, background: colour } })
+        .png()
+        .toBuffer();
+    const crate = (await (await bob.raw('POST', '/api/images?name=%20Old%20%20crate%20&category=containers', await flat('#963'), 'image/png')).json()) as any;
+    const bush = (await (await bob.raw('POST', '/api/images?category=shrubs', await flat('#363'), 'image/png')).json()) as any;
+    let lib = (await bob.call('GET', '/api/images')).body;
+    expect(lib.max).toBe(PICTURE_LIMITS.perAccount);
+    expect(lib.pictures).toEqual([
+      { art: bush.art, name: '', category: 'other', svg: false },
+      { art: crate.art, name: 'Old crate', category: 'containers', svg: false },
+    ]);
+    /* Flat colour goes lossless, small. */
+    const [owner, n] = crate.art.slice(1).split('.');
+    const got = Buffer.from(await (await alice.raw('GET', `/api/images/${owner}/${n}`)).arrayBuffer());
+    expect(got.length).toBeLessThan(PICTURE_LIMITS.pictureStored);
+    expect((await sharp(got).metadata()).format).toBe('webp');
+    /* Only the owner names, files or removes one. */
+    expect((await alice.call('PATCH', `/api/images/${owner}/${n}`, { name: 'Mine now' })).status).toBe(403);
+    expect((await bob.call('PATCH', `/api/images/${owner}/${n}`, { name: 'Crate', category: 'furniture' })).status).toBe(200);
+    expect((await bob.call('GET', '/api/images')).body.pictures[1]).toEqual({ art: crate.art, name: 'Crate', category: 'furniture', svg: false });
+
+    /* Removed while a map of Bob's shows it, it stays stored for the map; otherwise it goes. */
+    const yard = (await bob.call('POST', '/api/maps', { name: 'Crate yard', widthFt: 20, heightFt: 20 })).body;
+    const path = `/api/maps/${yard.accountId}/${yard.mapId}`;
+    const file = (await bob.call('GET', path)).body.file;
+    expect(
+      (
+        await bob.call('PUT', path, {
+          name: 'Crate yard',
+          file: {
+            ...file,
+            images: [
+              { art: crate.art, x: 5, y: 5, w: 5, h: 5 },
+              { art: 'builtin/props/barrel.svg', x: 10, y: 10, w: 3, h: 3 },
+            ],
+          },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await bob.call('DELETE', `/api/images/${owner}/${n}`)).body).toEqual({ outcome: 'kept' });
+    expect((await alice.raw('GET', `/api/images/${owner}/${n}`)).status).toBe(200);
+    const [, m] = bush.art.slice(1).split('.');
+    expect((await bob.call('DELETE', `/api/images/${owner}/${m}`)).body).toEqual({ outcome: 'deleted' });
+    expect((await alice.raw('GET', `/api/images/${owner}/${m}`)).status).toBe(404);
+    expect((await bob.call('DELETE', `/api/images/${owner}/${m}`)).status).toBe(404);
+    expect((await bob.call('GET', '/api/images')).body.pictures).toEqual([]);
+    /* The map keeps both, Graywatch's by name, in its file too. */
+    expect((await (await bob.raw('GET', `${path}/file`)).json()).images.map((x: any) => (typeof x.art === 'string' ? x.art : x.art.mime))).toEqual([
+      'image/webp',
+      'builtin/props/barrel.svg',
+    ]);
+    /* Sent again, the kept one comes back to the library. */
+    const again = (await (await bob.raw('POST', '/api/images?name=Back', await flat('#963'), 'image/png')).json()) as any;
+    expect(again.art).toBe(crate.art);
+    expect((await bob.call('GET', '/api/images')).body.pictures.map((p: any) => [p.art, p.name])).toEqual([[crate.art, 'Back']]);
+    /* A full library takes no more. */
+    await expect(
+      putAccountImage(pool, Number(owner), { mime: 'image/webp', bytes: Buffer.from('x'), sha256: 'f'.repeat(64) }, { max: 1, name: '', category: 'other' }),
+    ).rejects.toBeInstanceOf(PictureLimitError);
+
+    /* An SVG stays SVG, cleaned of what could run or fetch, and is served so nothing could. */
+    const svg = `<?xml version="1.0"?><!DOCTYPE svg><svg viewBox="0 0 40 20" onload="alert(1)"><script>alert(2)</script>
+      <rect width="40" height="20" fill="url(#g)" style="fill:url(http://evil/x)"/><a href="javascript:alert(3)"><circle r="5" cx="10" cy="10"/></a>
+      <foreignObject><div>hi</div></foreignObject><image href="http://evil/y.png" width="5" height="5"/><linearGradient id="g"><stop offset="0"/></linearGradient></svg>`;
+    const up = (await (await bob.raw('POST', '/api/images?name=Banner', svg, 'image/svg+xml')).json()) as any;
+    const [, s] = up.art.slice(1).split('.');
+    const res = await alice.raw('GET', `/api/images/${owner}/${s}`);
+    const text = await res.text();
+    expect(res.headers.get('content-type')).toBe('image/svg+xml');
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(text).not.toMatch(/script|onload|javascript|evil|foreignObject|DOCTYPE/);
+    expect(text).toContain('fill="url(#g)"');
+    expect(text).toContain('<circle r="5" cx="10" cy="10"/>');
+    expect(text).toMatch(/^<svg [^>]*width="40" height="20">/);
+    expect((await bob.call('GET', '/api/images')).body.pictures[0]).toEqual({ art: up.art, name: 'Banner', category: 'other', svg: true });
+    const bad = await bob.raw('POST', '/api/images', '<svg><g></svg>', 'image/svg+xml');
+    expect([bad.status, ((await bad.json()) as any).message]).toEqual([400, "the SVG's <g> is not closed properly"]);
   });
 
   it('deletes a campaign whole, letting its characters go, and then its maps can go', async () => {

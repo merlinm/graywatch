@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- Graywatch's own statue (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="p" cx="38%" cy="35%" r="65%"><stop offset="0" stop-color="#e2ddd2"/><stop offset="0.7" stop-color="#a8a296"/><stop offset="1" stop-color="#6a665e"/></radialGradient>
+  </defs>
+  <g transform="translate(6 8)" fill="#000" fill-opacity="0.4" stroke="none"><rect x="10.0" y="10.0" width="80.0" height="80.0" rx="3"/></g>
+  <rect x="10.0" y="10.0" width="80.0" height="80.0" rx="3" fill="#8e887c" stroke="#4e4a42" stroke-width="2.5"/>
+  <rect x="18.0" y="18.0" width="64.0" height="64.0" rx="2" fill="#a8a296" stroke="#6a665e" stroke-width="1.5"/>
+  <ellipse cx="50.0" cy="56.0" rx="26.0" ry="14.000000000000002" fill="url(#p)" stroke="#4e4a42" stroke-width="1.5"/>
+  <circle cx="50.0" cy="46.0" r="12.0" fill="url(#p)" stroke="#4e4a42" stroke-width="1.5"/>
+  <path d="M70.0 20.0 L74.0 80.0" stroke="#6a665e" stroke-width="4" stroke-linecap="round"/>
+</svg>

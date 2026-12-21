@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" width="120" height="40">
+  <!-- Graywatch's own bookshelf (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e4526"/><stop offset="1" stop-color="#3c2412"/></linearGradient>
+  </defs>
+  <g transform="translate(4 5)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="3.5999999999999996" y="4.8" width="110.4" height="28.799999999999997" rx="2"/></g>
+  <rect x="3.5999999999999996" y="4.8" width="110.4" height="28.799999999999997" rx="2" fill="url(#s)" stroke="#24150a" stroke-width="2.5"/>
+  <rect x="9.6" y="9.8" width="6.5" height="18.799999999999997" fill="#8a6a2a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="16.9" y="9.8" width="5.4" height="18.799999999999997" fill="#8a6a2a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="23.1" y="9.8" width="7.8" height="18.799999999999997" fill="#8a6a2a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="31.7" y="9.8" width="6.6" height="18.799999999999997" fill="#4a2a5a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="39.1" y="9.8" width="4.1" height="18.799999999999997" fill="#6b4a1e" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="44.0" y="9.8" width="7.1" height="18.799999999999997" fill="#2e4a66" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="51.9" y="9.8" width="6.6" height="18.799999999999997" fill="#2e4a66" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="59.3" y="9.8" width="4.5" height="18.799999999999997" fill="#6b4a1e" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="64.6" y="9.8" width="7.5" height="18.799999999999997" fill="#6b4a1e" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="72.8" y="9.8" width="6.2" height="18.799999999999997" fill="#4a2a5a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="79.8" y="9.8" width="5.0" height="18.799999999999997" fill="#8a6a2a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="85.6" y="9.8" width="4.9" height="18.799999999999997" fill="#3d5a2a" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="91.3" y="9.8" width="4.7" height="18.799999999999997" fill="#6b4a1e" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="96.8" y="9.8" width="4.6" height="18.799999999999997" fill="#7a2a1e" stroke="#1a1008" stroke-width="0.6"/>
+  <rect x="102.3" y="9.8" width="4.6" height="18.799999999999997" fill="#4a2a5a" stroke="#1a1008" stroke-width="0.6"/>
+</svg>

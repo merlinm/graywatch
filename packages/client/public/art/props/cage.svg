@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- Graywatch's own cage (CC0), seen from above, for placing on maps. -->
+  <g transform="translate(5 7)" fill="#000" fill-opacity="0.25" stroke="none"><rect x="9.6" y="9.6" width="100.8" height="100.8"/></g>
+  <rect x="9.6" y="9.6" width="100.8" height="100.8" fill="#000" fill-opacity=".12" stroke="#222226" stroke-width="5"/>
+  <line x1="19.7" y1="9.6" x2="19.7" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="29.8" y1="9.6" x2="29.8" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="39.8" y1="9.6" x2="39.8" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="49.9" y1="9.6" x2="49.9" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="60.0" y1="9.6" x2="60.0" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="70.1" y1="9.6" x2="70.1" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="80.2" y1="9.6" x2="80.2" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="90.2" y1="9.6" x2="90.2" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/><line x1="100.3" y1="9.6" x2="100.3" y2="110.39999999999999" stroke="#3a3a3e" stroke-width="3"/>
+  <line x1="9.6" y1="60.0" x2="110.39999999999999" y2="60.0" stroke="#222226" stroke-width="4"/>
+  <rect x="96.39999999999999" y="51.936" width="10" height="14" rx="2" fill="#8a7a4a" stroke="#222" stroke-width="1"/>
+</svg>

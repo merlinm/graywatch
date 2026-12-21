@@ -32,7 +32,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { PickedPicture } from '../scene/GmHud';
-import { startSize } from '../scene/MapImages';
+import { PicturePicker } from '../pictures/PicturePicker';
+import { droppedPicture, type Placeable } from '../pictures/pictures';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
 import { ask } from '../dialog';
 import { LabelModal, type LabelOpen } from '../scene/LabelModal';
@@ -75,7 +76,11 @@ const TOOLS: { tool: PageTool; label: string; note: string }[] = [
   { tool: 'height', label: 'Heights', note: 'Drag to paint ground high, low, or a ramp between' },
   { tool: 'light', label: 'Lights', note: 'Click to place the light picked; click a light to take it away' },
   { tool: 'label', label: 'Labels', note: 'Click to put a label or sign there; click one to change or remove it' },
-  { tool: 'picture', label: 'Pictures', note: 'Add a picture, then click where it goes. Click one to pick it: drag to move, its handles size and turn it' },
+  {
+    tool: 'picture',
+    label: 'Pictures',
+    note: 'Drag a picture onto the map, or click it, then the map. Click one to pick it: drag to move, its handles size and turn it',
+  },
   { tool: 'pan', label: 'Move map', note: 'Drag the map around (the middle button always does)' },
 ];
 const CODES: { code: string; label: string }[] = [
@@ -134,7 +139,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   const [labelKind, setLabelKind] = useState<'label' | 'sign'>('label');
   const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
   const [pickedImage, setPickedImage] = useState<string | null>(null);
-  const [placingImage, setPlacingImage] = useState<{ art: string; w: number; h: number } | null>(null);
+  const [placingImage, setPlacingImage] = useState<Placeable | null>(null);
   const [ft, setFt] = useState<1 | 5>(5);
   const [code, setCode] = useState('#');
   const [level, setLevel] = useState<Height>('low');
@@ -334,25 +339,22 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     });
     return true;
   };
-  const addPicture = async () => {
-    const f = await pickImage();
-    if (!f) return;
-    setError(null);
-    try {
-      const { art } = await upload<{ art: string }>('/images', f);
-      const img = new Image();
-      img.onload = () => setPlacingImage({ art, ...startSize(img.naturalWidth, img.naturalHeight) });
-      img.onerror = () => setPlacingImage({ art, w: 5, h: 5 });
-      img.src = artUrl(art, null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
   const placePicture = (p: Cell) => {
     if (!placingImage) return;
-    const { art, w, h } = placingImage;
     setPlacingImage(null);
-    void imageEdit({ type: 'image.add', art, x: Math.round(p.x + 0.5 - w / 2) + w / 2, y: Math.round(p.y + 0.5 - h / 2) + h / 2, w, h });
+    addPicture(placingImage, p);
+  };
+  const addPicture = ({ art, w, h, layer, name }: Placeable, p: Cell) => {
+    void imageEdit({
+      type: 'image.add',
+      art,
+      x: Math.round(p.x + 0.5 - w / 2) + w / 2,
+      y: Math.round(p.y + 0.5 - h / 2) + h / 2,
+      w,
+      h,
+      ...(layer ? { layer } : {}),
+      ...(name ? { name } : {}),
+    });
     setPickedImage(`im${draft.images.length + 1}`);
   };
   const paintHeight = (from: Cell, to: Cell) => {
@@ -532,7 +534,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             {tool === 'picture' && (
               <>
                 <h3>Pictures ({draft.images.length})</h3>
-                <button onClick={() => void addPicture()}>Add a picture…</button>
+                <PicturePicker armed={placingImage?.art ?? null} onPick={setPlacingImage} />
                 {placingImage && <p className="hud-armed small">Click the map where it goes. Esc to stop.</p>}
                 {pickedImage && draft.images[Number(pickedImage.slice(2)) - 1] && (
                   <>
@@ -672,6 +674,15 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             planPath={() => null}
             onHover={noop}
             onPoint={placePicture}
+            onDropPicture={
+              editable
+                ? (at) =>
+                    void droppedPicture()?.then((p) => {
+                      setPlacingImage(null);
+                      addPicture(p, at);
+                    })
+                : undefined
+            }
             onToken={noop}
             onDrop={noop}
             onMark={noop}

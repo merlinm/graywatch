@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- Graywatch's own tent (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e6d6b0"/><stop offset="1" stop-color="#b8a47a"/></linearGradient>
+    <linearGradient id="r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a8946a"/><stop offset="1" stop-color="#d6c6a0"/></linearGradient>
+  </defs>
+  <g transform="translate(10 12)" fill="#000" fill-opacity="0.35" stroke="none"><rect x="16.0" y="16.0" width="168.0" height="168.0"/></g>
+  <path d="M16.0 16.0 L100.0 100.0 L16.0 184.0 Z" fill="url(#l)" stroke="#5a4a2a" stroke-width="2"/>
+  <path d="M184.0 16.0 L100.0 100.0 L184.0 184.0 Z" fill="url(#r)" stroke="#5a4a2a" stroke-width="2"/>
+  <path d="M16.0 16.0 L100.0 100.0 L184.0 16.0 Z" fill="#cfbd92" stroke="#5a4a2a" stroke-width="2"/>
+  <path d="M16.0 184.0 L100.0 100.0 L184.0 184.0 Z" fill="#a8946a" stroke="#5a4a2a" stroke-width="2"/>
+  <circle cx="100.0" cy="100.0" r="5" fill="#5a3e24" stroke="#2a1a0c" stroke-width="1.5"/>
+</svg>

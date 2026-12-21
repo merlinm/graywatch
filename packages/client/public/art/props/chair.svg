@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="50" height="50">
+  <!-- Graywatch's own chair (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8743f"/><stop offset="0.5" stop-color="#8a5a30"/><stop offset="1" stop-color="#5e3b1d"/></linearGradient>
+  </defs>
+  <g transform="translate(3 4)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="9.0" y="11.0" width="32.0" height="31.0" rx="3"/></g>
+  <rect x="9.0" y="11.0" width="32.0" height="31.0" rx="3" fill="url(#seat)" stroke="#3c2412" stroke-width="2"/>
+  <rect x="7.000000000000001" y="5.0" width="36.0" height="8.0" rx="3" fill="#5e3b1d" stroke="#2e1a0b" stroke-width="2"/>
+  <line x1="19.7" y1="11.0" x2="19.7" y2="42.0" stroke="#4a2c14" stroke-opacity="0.45" stroke-width="1.5"/>
+  <line x1="30.3" y1="11.0" x2="30.3" y2="42.0" stroke="#4a2c14" stroke-opacity="0.45" stroke-width="1.5"/>
+</svg>

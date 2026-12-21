@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 140" width="80" height="140">
+  <!-- Graywatch's own bed (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e4526"/><stop offset="1" stop-color="#3c2412"/></linearGradient>
+    <linearGradient id="blanket" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a7a9a"/><stop offset="1" stop-color="#2e4a66"/></linearGradient>
+  </defs>
+  <g transform="translate(6 8)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="6.4" y="7.0" width="65.6" height="120.39999999999999" rx="4"/></g>
+  <rect x="6.4" y="7.0" width="65.6" height="120.39999999999999" rx="4" fill="url(#frame)" stroke="#24150a" stroke-width="3"/>
+  <rect x="12.4" y="13.0" width="53.599999999999994" height="108.39999999999999" rx="3" fill="#e6dcc6"/>
+  <rect x="18.4" y="17.0" width="41.599999999999994" height="16.856" rx="8" fill="#f4eee0" stroke="#b9ad92" stroke-width="1.5"/>
+  <path d="M12.4 43.12 h53.599999999999994 v78.27999999999999 a3 3 0 0 1 -3 3 h-47.599999999999994 a3 3 0 0 1 -3 -3 z" fill="url(#blanket)"/>
+  <path d="M12.4 43.12 h53.599999999999994 v12 h-53.599999999999994 z" fill="#e6dcc6" fill-opacity="0.85"/>
+  <line x1="12.4" y1="73.22" x2="66.0" y2="73.22" stroke="#1e3348" stroke-opacity="0.4" stroke-width="2"/>
+  <line x1="12.4" y1="97.3" x2="66.0" y2="97.3" stroke="#1e3348" stroke-opacity="0.4" stroke-width="2"/>
+</svg>

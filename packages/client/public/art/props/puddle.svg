@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" width="120" height="80">
+  <!-- Graywatch's own puddle (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="w" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#7aa0c0" stop-opacity="0.8"/><stop offset="1" stop-color="#2a4a6a" stop-opacity="0.9"/></radialGradient>
+  </defs>
+  <path d="M92.4 29.6 Q100.0 40.0 92.2 50.3 Q84.5 60.5 75.6 69.2 Q66.7 77.8 55.9 71.8 Q45.1 65.9 36.9 58.6 Q28.7 51.4 30.1 40.5 Q31.6 29.7 37.2 20.0 Q42.9 10.4 53.8 11.7 Q64.7 13.1 74.8 16.1 Q84.8 19.2 92.4 29.6 Z" transform="translate(60.0 40.0) scale(1.35 1) translate(-60.0 -40.0)" fill="url(#w)" stroke="#1e3a52" stroke-opacity=".6" stroke-width="2"/>
+  <path d="M42.0 30.4 q10 -4 20 0" fill="none" stroke="#e0f0ff" stroke-opacity=".6" stroke-width="2"/>
+</svg>

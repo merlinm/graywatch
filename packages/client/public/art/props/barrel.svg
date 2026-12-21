@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" width="60" height="60">
+  <!-- Graywatch's own barrel (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="t" cx="45%" cy="45%" r="60%"><stop offset="0" stop-color="#a8743f"/><stop offset="0.8" stop-color="#7a4e28"/><stop offset="1" stop-color="#4a2c14"/></radialGradient>
+  </defs>
+  <g transform="translate(4 5)" fill="#000" fill-opacity="0.32" stroke="none"><circle cx="30.0" cy="30.0" r="25.2"/></g>
+  <circle cx="30.0" cy="30.0" r="25.2" fill="url(#t)" stroke="#3a3a3e" stroke-width="4"/>
+  <circle cx="30.0" cy="30.0" r="18.0" fill="none" stroke="#4a2c14" stroke-opacity=".5" stroke-width="1.2"/>
+  <line x1="7.199999999999999" y1="18.0" x2="52.8" y2="18.0" stroke="#4a2c14" stroke-opacity=".45" stroke-width="1.2"/>
+  <line x1="7.199999999999999" y1="26.0" x2="52.8" y2="26.0" stroke="#4a2c14" stroke-opacity=".45" stroke-width="1.2"/>
+  <line x1="7.199999999999999" y1="34.0" x2="52.8" y2="34.0" stroke="#4a2c14" stroke-opacity=".45" stroke-width="1.2"/>
+  <line x1="7.199999999999999" y1="42.0" x2="52.8" y2="42.0" stroke="#4a2c14" stroke-opacity=".45" stroke-width="1.2"/>
+  <circle cx="36.0" cy="26.0" r="2.5" fill="#2e1a0b"/>
+</svg>

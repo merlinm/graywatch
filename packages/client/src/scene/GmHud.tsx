@@ -23,7 +23,9 @@ import {
 } from '@graywatch/engine';
 import { isDead } from './Board';
 import { api } from '../api';
-import { artUrl, pickImage, upload } from '../art';
+import { artUrl } from '../art';
+import { PicturePicker } from '../pictures/PicturePicker';
+import type { Placeable } from '../pictures/pictures';
 import { ask } from '../dialog';
 import { StatusBadges, statusLine } from '../status';
 import { LoreBlocks, parseLore } from '../lore/LoreText';
@@ -91,12 +93,15 @@ export interface GmHudProps {
   onPlace(kind: MapLabel['kind']): void;
   pickedLabel: string | null;
   setPickedLabel(id: string | null): void;
-  /** Pictures placed on the map (all of them, hidden ones too), the one picked, and the picture waiting to be placed (its art); onPlaceImage arms one (null: disarms). */
+  /**
+   * Pictures placed on the map (all of them, hidden ones too), the one picked, and the picture waiting to be placed
+   * (its art in the library it came from); onPlaceImage arms one (null: disarms).
+   */
   images: MapImage[];
   pickedImage: string | null;
   setPickedImage(id: string | null): void;
   placingImage: string | null;
-  onPlaceImage(art: string | null): void;
+  onPlaceImage(p: Placeable | null): void;
   /** Whether the Map tab is open: the GM arranges pictures on the map meanwhile. */
   onMapTab(open: boolean): void;
   onClose(): void;
@@ -174,57 +179,16 @@ function MapPanel(p: GmHudProps) {
 /** A placed picture's name in the list. */
 const imageName = (m: MapImage) => m.name ?? `Picture ${m.id.slice(2)}`;
 
-/** The map's pictures: add one (uploaded, or one used before), and find, name, layer, hide, order and remove those placed. */
+/** The map's pictures: add one (Graywatch's or from the GM's library), and find, name, layer, hide, order and remove those placed. */
 function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPlaceImage, submit, onCenterAt, campaignId }: GmHudProps) {
-  const [used, setUsed] = useState<string[]>([]);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const src = (art: string) => artUrl(art, campaignId);
-  useEffect(() => {
-    let live = true;
-    api<{ pictures: { art: string }[] }>('GET', `/campaigns/${campaignId}/assets?stamps`)
-      .then((r) => live && setUsed(r.pictures.map((x) => x.art)))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [campaignId, images.length]);
-  const add = async () => {
-    const f = await pickImage();
-    if (!f) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const { art } = await upload<{ art: string }>(`/campaigns/${campaignId}/assets/stamp`, f);
-      setUsed((u) => [art, ...u.filter((x) => x !== art)]);
-      onPlaceImage(art);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
   const picked = images.find((m) => m.id === pickedImage);
   const ordered = [...images].reverse();
   return (
     <Panel title="Pictures">
-      <div className="hud-h">Pictures ({images.length})</div>
-      <div className="hud-place">
-        <button disabled={busy} className={placingImage && !used.includes(placingImage) ? 'on' : ''} onClick={() => void add()}>
-          <span className="hud-place-icon">▣</span>
-          {busy ? 'Sending…' : 'Add a picture…'}
-        </button>
-      </div>
-      {err && <p className="error small">{err}</p>}
-      {used.length > 0 && (
-        <div className="hud-stamps" aria-label="Pictures used before">
-          {used.slice(0, 24).map((art) => (
-            <button key={art} className={placingImage === art ? 'on' : ''} title="Place this one again" onClick={() => onPlaceImage(art)}>
-              <img src={`${src(art)}?thumb`} alt="" draggable={false} />
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="hud-h">Add a picture</div>
+      <PicturePicker armed={placingImage} onPick={onPlaceImage} />
+      <div className="hud-h">On this map ({images.length})</div>
       {placingImage && <p className="hud-armed small">Click the map where the picture goes. Esc to stop.</p>}
       {picked && <PickedPicture key={picked.id} m={picked} submit={submit} />}
       <ul className="hud-labels">
@@ -280,23 +244,6 @@ function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPl
 /** The picked picture's name, size and turn, to set exactly; and to the front or back of its layer. */
 export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['submit'] }) {
   const [name, setName] = useState(m.name ?? '');
-  const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
-  const field = (key: 'w' | 'h' | 'rot', label: string) => (
-    <label className="hud-field">
-      {label}
-      <input
-        type="number"
-        step={key === 'rot' ? 15 : 1}
-        defaultValue={key === 'rot' ? (m.rot ?? 0) : m[key]}
-        key={`${key}-${key === 'rot' ? (m.rot ?? 0) : m[key]}`}
-        onBlur={(e) => {
-          const v = num(e.target.value);
-          const was = key === 'rot' ? (m.rot ?? 0) : m[key];
-          if (Number.isFinite(v) && v !== was) void submit({ type: 'image.set', id: m.id, [key]: v } as SceneIntent);
-        }}
-      />
-    </label>
-  );
   return (
     <div className="hud-picked-image">
       <label className="hud-field">
@@ -310,11 +257,6 @@ export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </label>
-      <div className="hud-row">
-        {field('w', 'Width ft')}
-        {field('h', 'Height ft')}
-        {field('rot', 'Turned °')}
-      </div>
       <div className="buttons">
         <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'front' })}>To the front</button>
         <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'back' })}>To the back</button>

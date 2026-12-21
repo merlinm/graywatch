@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80" width="200" height="80">
+  <!-- Graywatch's own long table (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8743f"/><stop offset="0.5" stop-color="#8a5a30"/><stop offset="1" stop-color="#5e3b1d"/></linearGradient>
+  </defs>
+  <g transform="translate(6 8)" fill="#000" fill-opacity="0.32" stroke="none"><rect x="8.0" y="9.6" width="180.0" height="57.599999999999994" rx="4"/></g>
+  <rect x="8.0" y="9.6" width="180.0" height="57.599999999999994" rx="4" fill="url(#top)" stroke="#3c2412" stroke-width="3"/>
+  <line x1="8.0" y1="24.0" x2="188.0" y2="24.0" stroke="#4a2c14" stroke-opacity="0.45" stroke-width="1.5"/>
+  <line x1="8.0" y1="38.4" x2="188.0" y2="38.4" stroke="#4a2c14" stroke-opacity="0.45" stroke-width="1.5"/>
+  <line x1="8.0" y1="52.8" x2="188.0" y2="52.8" stroke="#4a2c14" stroke-opacity="0.45" stroke-width="1.5"/>
+  <path d="M171.9 61.6 q10.0 -1.7 20.0 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M152.4 50.6 q21.1 -0.8 42.1 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M115.2 43.9 q19.5 -1.4 38.9 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M86.8 32.9 q22.0 2.0 44.0 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M170.8 40.7 q17.0 -0.9 34.0 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M22.8 13.9 q17.4 -0.7 34.7 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M78.6 58.7 q18.5 0.2 36.9 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M55.3 13.7 q14.9 -1.5 29.7 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M99.7 64.3 q21.1 -1.3 42.3 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M161.8 53.8 q22.2 1.6 44.4 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M140.6 53.4 q15.4 1.9 30.7 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <path d="M172.8 20.8 q22.6 0.9 45.1 0" fill="none" stroke="#3d2410" stroke-opacity="0.3" stroke-width="1"/>
+  <ellipse cx="35.0" cy="38.4" rx="8" ry="6" fill="#d9d2bd" stroke="#6b6250" stroke-width="1"/>
+  <ellipse cx="80.0" cy="38.4" rx="8" ry="6" fill="#d9d2bd" stroke="#6b6250" stroke-width="1"/>
+  <ellipse cx="125.0" cy="38.4" rx="8" ry="6" fill="#d9d2bd" stroke="#6b6250" stroke-width="1"/>
+  <ellipse cx="166.4" cy="38.4" rx="8" ry="6" fill="#d9d2bd" stroke="#6b6250" stroke-width="1"/>
+  <rect x="101.60000000000001" y="26.879999999999995" width="16" height="10" rx="2" fill="#6e4526" stroke="#2e1a0b" stroke-width="1"/>
+</svg>

@@ -100,6 +100,7 @@ import {
   MAX_OBJECTS,
   LABEL_LIMITS,
   IMAGE_LIMITS,
+  PROP_ART,
   type LabelSize,
   type MapLabel,
   type MapImage,
@@ -6911,7 +6912,8 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     const images = c.w.scene.images ?? [];
     if (images.length >= IMAGE_LIMITS.count) fail('invalid', `at most ${IMAGE_LIMITS.count} pictures on a map: take some away first`);
-    if (typeof i.art !== 'string' || !/^c\d{1,9}$/.test(i.art)) fail('invalid', "art is one of the campaign's pictures");
+    if (typeof i.art !== 'string' || !(/^c\d{1,9}$/.test(i.art) || PROP_ART.test(i.art)))
+      fail('invalid', "art is one of the campaign's pictures or Graywatch's own");
     const id = `im${(c.w.scene.imageSeq ?? 0) + 1}`;
     const { type: _t, art, ...ch } = i;
     const image = imageOf(c, { id, art, x: 0, y: 0, w: 5, h: 5 }, ch);

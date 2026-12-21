@@ -9,23 +9,39 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import sharp from 'sharp';
+import type { PictureCategory } from '@graywatch/engine';
+import { cleanSvg, isSvg, SvgError } from './svg';
 
 type Db = pg.Pool | pg.PoolClient;
 
 /**
  * How big an upload may be, and how big the picture kept may be (re-encoded
  * smaller until it fits), for map pictures (and lore) and for token pictures
- * (and portraits). Set from the environment (GRAYWATCH_MAP_UPLOAD_MB,
+ * (and portraits); for pictures placed on maps, how big one kept may be
+ * (an SVG, kept as it is, may be up to `svgStored`), and how many an
+ * account may keep. Set from the environment (GRAYWATCH_MAP_UPLOAD_MB,
  * GRAYWATCH_MAP_STORED_MB, GRAYWATCH_TOKEN_UPLOAD_MB,
- * GRAYWATCH_TOKEN_STORED_MB); these are the defaults.
+ * GRAYWATCH_TOKEN_STORED_MB, GRAYWATCH_PICTURE_STORED_KB,
+ * GRAYWATCH_PICTURES_PER_ACCOUNT); these are the defaults.
  */
 export interface PictureLimits {
   mapUpload: number;
   mapStored: number;
   tokenUpload: number;
   tokenStored: number;
+  pictureStored: number;
+  svgStored: number;
+  perAccount: number;
 }
-export const PICTURE_LIMITS: PictureLimits = { mapUpload: 10 << 20, mapStored: 1 << 20, tokenUpload: 2 << 20, tokenStored: 256 << 10 };
+export const PICTURE_LIMITS: PictureLimits = {
+  mapUpload: 10 << 20,
+  mapStored: 1 << 20,
+  tokenUpload: 2 << 20,
+  tokenStored: 256 << 10,
+  pictureStored: 256 << 10,
+  svgStored: 512 << 10,
+  perAccount: 500,
+};
 const MAP_SIDE = 4096;
 const SIZE = 256;
 const FORMATS = new Set(['png', 'jpeg', 'webp', 'gif', 'svg']);
@@ -125,10 +141,15 @@ export const FT_PX = 20;
  * last one smaller (a picture's bytes go roughly with its area), never under
  * `minSide` on its long side. The last try is kept even if over.
  */
-async function fitWebp(img: sharp.Sharp, max: number, qualities: number[], minSide: number): Promise<Buffer> {
+async function fitWebp(img: sharp.Sharp, max: number, qualities: number[], minSide: number, lossless = false): Promise<Buffer> {
   const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
   const raw = { width: info.width, height: info.height, channels: info.channels };
   let bytes: Buffer = Buffer.alloc(0);
+  /* Lossless first, where it is worth trying (drawn art, pixel art): kept if it fits. */
+  if (lossless && info.width * info.height <= LOSSLESS_PIXELS) {
+    bytes = await sharp(data, { raw }).webp({ lossless: true, effort: 4 }).toBuffer();
+    if (bytes.length <= max) return bytes;
+  }
   for (const quality of qualities) {
     bytes = await sharp(data, { raw }).webp({ quality }).toBuffer();
     if (bytes.length <= max) return bytes;
@@ -201,16 +222,37 @@ async function makeMapImage(upload: Buffer, crop: Crop | undefined, maxStored: n
 
 /** The longest side a picture placed on a map keeps (a 60 ft cart at 30 px a foot). */
 const STAMP_SIDE = 2048;
+/** Pictures up to this many pixels are tried lossless first (a 1024 px square). */
+const LOSSLESS_PIXELS = 1 << 20;
 
 /**
- * Turns an upload into a picture to place on a map: its own shape and its
- * transparency, shrunk to fit 2048 px and then `maxStored` bytes. Throws ImageError.
+ * Turns an upload into a picture to place on a map. An SVG is kept as SVG,
+ * cleaned (see svg.ts), if it is at most `svgStored` bytes. Any other keeps
+ * its own shape and its transparency as a WebP: shrunk to fit 2048 px, then
+ * to `maxStored` bytes, lossless if that fits, else less and less fine, and
+ * then smaller, though not under 512 px. Throws ImageError.
  */
-export async function stampImage(upload: Buffer, maxStored = PICTURE_LIMITS.mapStored): Promise<Image> {
+export async function stampImage(upload: Buffer, maxStored = PICTURE_LIMITS.pictureStored, svgStored = PICTURE_LIMITS.svgStored): Promise<Image> {
   let bytes: Buffer;
+  if (isSvg(upload)) {
+    try {
+      bytes = Buffer.from(cleanSvg(upload.toString('utf8')), 'utf8');
+    } catch (err) {
+      if (err instanceof SvgError) throw new ImageError(err.message);
+      throw err;
+    }
+    if (bytes.length > svgStored) throw new ImageError(`an SVG picture can be at most ${Math.round(svgStored / 1024)} KB`);
+    /* It must also draw: a picture the browser could not show is refused now, not on the map. */
+    try {
+      await sharp(bytes, { limitInputPixels: 100_000_000 }).metadata();
+    } catch {
+      throw new ImageError('that SVG picture cannot be drawn');
+    }
+    return { mime: 'image/svg+xml', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
   try {
     const img = await open(upload, 100_000_000, STAMP_SIDE);
-    bytes = await fitWebp(img.rotate().resize(STAMP_SIDE, STAMP_SIDE, { fit: 'inside', withoutEnlargement: true }), maxStored, [85, 70, 55], 256);
+    bytes = await fitWebp(img.rotate().resize(STAMP_SIDE, STAMP_SIDE, { fit: 'inside', withoutEnlargement: true }), maxStored, [85, 75, 65], 512, true);
   } catch (err) {
     if (err instanceof ImageError) throw err;
     throw new ImageError('that is not a picture this server can read');
@@ -218,10 +260,79 @@ export async function stampImage(upload: Buffer, maxStored = PICTURE_LIMITS.mapS
   return { mime: 'image/webp', bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
-/** Keeps a picture for the account's library maps (a<account>.<n>), or finds the same one kept. */
-export async function putAccountImage(db: Db, accountId: number, img: Image): Promise<number> {
-  const r = await db.query<{ image_id: number }>('SELECT image_id FROM gw.account_image_put($1, $2, $3, $4)', [accountId, img.mime, img.bytes, img.sha256]);
-  return r.rows[0]!.image_id;
+/** Raised when an account's library holds as many pictures as it may. */
+export class PictureLimitError extends Error {}
+
+/**
+ * Keeps one of an account's own pictures (a<account>.<n>), or finds the same one kept. With `listed`
+ * it is in the account's library (at most `max` there), under that name and category; without, it is
+ * kept only for a map that shows it. Throws PictureLimitError.
+ */
+export async function putAccountImage(
+  db: Db,
+  accountId: number,
+  img: Image,
+  listed?: { max: number | null; name: string; category: PictureCategory },
+): Promise<number> {
+  try {
+    const r = await db.query<{ image_id: number }>('SELECT image_id FROM gw.account_image_put($1, $2, $3, $4, $5, $6, $7, $8)', [
+      accountId,
+      img.mime,
+      img.bytes,
+      img.sha256,
+      !!listed,
+      listed?.max ?? null,
+      listed?.name ?? '',
+      listed?.category ?? 'other',
+    ]);
+    return r.rows[0]!.image_id;
+  } catch (err) {
+    if ((err as { code?: string }).code === '54000') throw new PictureLimitError((err as Error).message);
+    throw err;
+  }
+}
+
+/** One picture in an account's library. */
+export interface LibraryPicture {
+  art: string;
+  name: string;
+  category: PictureCategory;
+  svg: boolean;
+}
+
+/** An account's library of pictures, newest first. */
+export async function accountPictures(db: Db, accountId: number): Promise<LibraryPicture[]> {
+  const r = await db.query<{ image_id: number; name: string; category: PictureCategory; mime: string }>(
+    'SELECT image_id, name, category, mime FROM gw.account_image WHERE account_id = $1 AND listed ORDER BY created DESC, image_id DESC',
+    [accountId],
+  );
+  return r.rows.map((p) => ({ art: `a${accountId}.${p.image_id}`, name: p.name, category: p.category, svg: p.mime === 'image/svg+xml' }));
+}
+
+/** Renames or refiles one of an account's library pictures; false: no such picture there. */
+export async function setAccountPicture(db: Db, accountId: number, imageId: number, name: string, category: PictureCategory): Promise<boolean> {
+  const r = await db.query('UPDATE gw.account_image SET name = $3, category = $4 WHERE account_id = $1 AND image_id = $2 AND listed', [
+    accountId,
+    imageId,
+    name,
+    category,
+  ]);
+  return (r.rowCount ?? 0) > 0;
+}
+
+/**
+ * Takes a picture out of an account's library: deleted, or kept (unlisted) while one of the account's maps
+ * shows it; null: no such picture there.
+ */
+export async function removeAccountPicture(db: Db, accountId: number, imageId: number): Promise<'kept' | 'deleted' | null> {
+  const r = await db.query<{ outcome: 'kept' | 'deleted' }>('SELECT outcome FROM gw.account_image_remove($1, $2)', [accountId, imageId]);
+  return r.rows[0]?.outcome ?? null;
+}
+
+/** Puts a copy of one of an account's pictures in a campaign, to place on its maps: the campaign picture (c<n>); null: no such picture. */
+export async function accountPictureToCampaign(db: Db, campaignId: number, accountId: number, imageId: number): Promise<string | null> {
+  const r = await db.query<{ asset_id: number }>('SELECT asset_id FROM gw.account_images_to_campaign($1, $2, $3)', [campaignId, accountId, [imageId]]);
+  return r.rows[0] ? `c${r.rows[0].asset_id}` : null;
 }
 
 /** One of an account's map pictures: anyone signed in may see them, as anyone may see the library maps they are on. */
@@ -241,10 +352,10 @@ export async function putCampaignAsset(db: Db, campaignId: number, img: Image, k
   return r.rows[0]!.asset_id;
 }
 
-/** A campaign's token and map pictures (or, with `stamps`, those placed on maps), newest first: c<n>, what each is for, when it came. */
-export async function campaignAssets(db: Db, campaignId: number, stamps = false): Promise<{ art: string; kind: 'token' | 'map' | 'stamp'; created: string }[]> {
-  const r = await db.query<{ asset_id: number; kind: 'token' | 'map' | 'stamp'; created: Date }>(
-    `SELECT asset_id, kind, created FROM gw.campaign_asset WHERE campaign_id = $1 AND ${stamps ? "kind = 'stamp'" : "kind IN ('token', 'map')"} ORDER BY asset_id DESC`,
+/** A campaign's token and map pictures, newest first: c<n>, what each is for, when it came. */
+export async function campaignAssets(db: Db, campaignId: number): Promise<{ art: string; kind: 'token' | 'map'; created: string }[]> {
+  const r = await db.query<{ asset_id: number; kind: 'token' | 'map'; created: Date }>(
+    "SELECT asset_id, kind, created FROM gw.campaign_asset WHERE campaign_id = $1 AND kind IN ('token', 'map') ORDER BY asset_id DESC",
     [campaignId],
   );
   return r.rows.map((a) => ({ art: `c${a.asset_id}`, kind: a.kind, created: a.created.toISOString() }));

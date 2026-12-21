@@ -120,7 +120,8 @@ export async function withOwnImages(d: MapFileData): Promise<MapFileData> {
     }
     let own = sent.get(art.data);
     if (!own) {
-      own = (await upload<{ art: string }>('/images', fileOf({ mime: art.mime, data: art.data }))).art;
+      const name = typeof (m as { name?: unknown }).name === 'string' ? `?name=${encodeURIComponent((m as { name: string }).name)}` : '';
+      own = (await upload<{ art: string }>(`/images${name}`, fileOf({ mime: art.mime, data: art.data }))).art;
       sent.set(art.data, own);
     }
     images.push({ ...m, art: own });

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Graywatch's own scorch mark (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="s" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity="0.85"/><stop offset="0.55" stop-color="#1a1008" stop-opacity="0.6"/><stop offset="1" stop-color="#2a1a0a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path d="M161.6 63.6 Q164.2 80.0 163.1 97.0 Q161.9 113.9 148.1 124.1 Q134.3 134.3 119.9 138.0 Q105.6 141.7 92.8 142.9 Q80.0 144.1 67.6 142.1 Q55.1 140.0 46.5 131.1 Q37.8 122.2 19.9 117.3 Q1.9 112.3 13.1 96.2 Q24.2 80.0 11.2 63.1 Q-1.8 46.1 15.6 39.6 Q33.1 33.1 42.5 22.5 Q51.9 12.0 65.9 8.9 Q80.0 5.8 94.6 7.6 Q109.2 9.5 114.2 25.1 Q119.2 40.8 139.1 44.1 Q159.0 47.3 161.6 63.6 Z" fill="url(#s)"/>
+  <path d="M101.2 74.1 Q106.2 80.0 102.5 86.8 Q98.8 93.7 93.9 100.6 Q88.9 107.5 81.8 101.9 Q74.7 96.4 67.8 95.1 Q60.9 93.9 56.5 86.9 Q52.0 80.0 54.6 71.7 Q57.3 63.5 65.9 63.2 Q74.4 62.9 81.7 57.6 Q89.0 52.4 92.6 60.3 Q96.2 68.2 101.2 74.1 Z" fill="#3a2a1a" fill-opacity=".6"/>
+</svg>

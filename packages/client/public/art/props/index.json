@@ -1,0 +1,353 @@
+{
+ "props": [
+  {
+   "file": "table-round.svg",
+   "name": "Round table",
+   "category": "furniture",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "table-long.svg",
+   "name": "Long table",
+   "category": "furniture",
+   "w": 10,
+   "h": 4
+  },
+  {
+   "file": "chair.svg",
+   "name": "Chair",
+   "category": "furniture",
+   "w": 2.5,
+   "h": 2.5
+  },
+  {
+   "file": "bench.svg",
+   "name": "Bench",
+   "category": "furniture",
+   "w": 6,
+   "h": 2
+  },
+  {
+   "file": "bed.svg",
+   "name": "Bed",
+   "category": "furniture",
+   "w": 4,
+   "h": 7
+  },
+  {
+   "file": "bookshelf.svg",
+   "name": "Bookshelf",
+   "category": "furniture",
+   "w": 6,
+   "h": 2
+  },
+  {
+   "file": "rug-red.svg",
+   "name": "Red rug",
+   "category": "furniture",
+   "w": 10,
+   "h": 7
+  },
+  {
+   "file": "rug-round.svg",
+   "name": "Round rug",
+   "category": "furniture",
+   "w": 8,
+   "h": 8
+  },
+  {
+   "file": "throne.svg",
+   "name": "Throne",
+   "category": "furniture",
+   "w": 4,
+   "h": 4
+  },
+  {
+   "file": "barrel.svg",
+   "name": "Barrel",
+   "category": "containers",
+   "w": 3,
+   "h": 3
+  },
+  {
+   "file": "crate.svg",
+   "name": "Crate",
+   "category": "containers",
+   "w": 3,
+   "h": 3
+  },
+  {
+   "file": "crates-stack.svg",
+   "name": "Stacked crates",
+   "category": "containers",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "chest.svg",
+   "name": "Chest",
+   "category": "containers",
+   "w": 3.5,
+   "h": 2.5
+  },
+  {
+   "file": "sack.svg",
+   "name": "Sack",
+   "category": "containers",
+   "w": 2.5,
+   "h": 2.5
+  },
+  {
+   "file": "urn.svg",
+   "name": "Urn",
+   "category": "containers",
+   "w": 2.5,
+   "h": 2.5
+  },
+  {
+   "file": "tree-oak.svg",
+   "name": "Broad tree",
+   "category": "nature",
+   "w": 15,
+   "h": 15,
+   "layer": "over"
+  },
+  {
+   "file": "tree-pine.svg",
+   "name": "Pine tree",
+   "category": "nature",
+   "w": 12,
+   "h": 12,
+   "layer": "over"
+  },
+  {
+   "file": "bush.svg",
+   "name": "Bush",
+   "category": "nature",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "rock-large.svg",
+   "name": "Large rock",
+   "category": "nature",
+   "w": 6,
+   "h": 5
+  },
+  {
+   "file": "rocks-small.svg",
+   "name": "Small rocks",
+   "category": "nature",
+   "w": 5,
+   "h": 4
+  },
+  {
+   "file": "log.svg",
+   "name": "Fallen log",
+   "category": "nature",
+   "w": 10,
+   "h": 2.5
+  },
+  {
+   "file": "stump.svg",
+   "name": "Tree stump",
+   "category": "nature",
+   "w": 3,
+   "h": 3
+  },
+  {
+   "file": "flowers.svg",
+   "name": "Flower patch",
+   "category": "nature",
+   "w": 4,
+   "h": 4
+  },
+  {
+   "file": "puddle.svg",
+   "name": "Puddle",
+   "category": "nature",
+   "w": 6,
+   "h": 4
+  },
+  {
+   "file": "roof-thatch.svg",
+   "name": "Thatched roof",
+   "category": "structures",
+   "w": 20,
+   "h": 15,
+   "layer": "over"
+  },
+  {
+   "file": "roof-tiles.svg",
+   "name": "Tiled roof",
+   "category": "structures",
+   "w": 20,
+   "h": 15,
+   "layer": "over"
+  },
+  {
+   "file": "tent.svg",
+   "name": "Tent",
+   "category": "structures",
+   "w": 10,
+   "h": 10,
+   "layer": "over"
+  },
+  {
+   "file": "well.svg",
+   "name": "Well",
+   "category": "structures",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "pillar.svg",
+   "name": "Pillar",
+   "category": "structures",
+   "w": 3,
+   "h": 3
+  },
+  {
+   "file": "statue.svg",
+   "name": "Statue",
+   "category": "structures",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "stairs-down.svg",
+   "name": "Stairs down",
+   "category": "structures",
+   "w": 5,
+   "h": 10
+  },
+  {
+   "file": "fence.svg",
+   "name": "Fence",
+   "category": "structures",
+   "w": 10,
+   "h": 1.5
+  },
+  {
+   "file": "bridge.svg",
+   "name": "Plank bridge",
+   "category": "structures",
+   "w": 6,
+   "h": 20
+  },
+  {
+   "file": "cart.svg",
+   "name": "Handcart",
+   "category": "vehicles",
+   "w": 5,
+   "h": 8
+  },
+  {
+   "file": "wagon.svg",
+   "name": "Covered wagon",
+   "category": "vehicles",
+   "w": 7,
+   "h": 12,
+   "layer": "over"
+  },
+  {
+   "file": "rowboat.svg",
+   "name": "Rowboat",
+   "category": "vehicles",
+   "w": 4,
+   "h": 10
+  },
+  {
+   "file": "altar.svg",
+   "name": "Altar",
+   "category": "dungeon",
+   "w": 6,
+   "h": 3
+  },
+  {
+   "file": "sarcophagus.svg",
+   "name": "Sarcophagus",
+   "category": "dungeon",
+   "w": 4,
+   "h": 8
+  },
+  {
+   "file": "trapdoor.svg",
+   "name": "Trapdoor",
+   "category": "dungeon",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "cage.svg",
+   "name": "Cage",
+   "category": "dungeon",
+   "w": 6,
+   "h": 6
+  },
+  {
+   "file": "brazier.svg",
+   "name": "Brazier",
+   "category": "dungeon",
+   "w": 3,
+   "h": 3
+  },
+  {
+   "file": "bones.svg",
+   "name": "Scattered bones",
+   "category": "dungeon",
+   "w": 4,
+   "h": 3
+  },
+  {
+   "file": "spike-trap.svg",
+   "name": "Spike trap",
+   "category": "dungeon",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "blood.svg",
+   "name": "Blood stain",
+   "category": "effects",
+   "w": 5,
+   "h": 5
+  },
+  {
+   "file": "scorch.svg",
+   "name": "Scorch mark",
+   "category": "effects",
+   "w": 8,
+   "h": 8
+  },
+  {
+   "file": "campfire.svg",
+   "name": "Campfire",
+   "category": "effects",
+   "w": 4,
+   "h": 4
+  },
+  {
+   "file": "magic-circle.svg",
+   "name": "Magic circle",
+   "category": "effects",
+   "w": 10,
+   "h": 10
+  },
+  {
+   "file": "web.svg",
+   "name": "Spider web",
+   "category": "effects",
+   "w": 10,
+   "h": 10
+  },
+  {
+   "file": "rubble.svg",
+   "name": "Rubble",
+   "category": "effects",
+   "w": 6,
+   "h": 6
+  }
+ ]
+}

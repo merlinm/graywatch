@@ -310,11 +310,12 @@ JSON.
       <h2>Pictures</h2>
       <p>
         A downloaded map may also carry <code>images</code>: pictures laid on the map (a rug, a cart, a roof), each with <code>art</code> (the picture inside
-        the file, as <code>{ "mime": "image/webp", "data": "…" }</code> in base64), <code>x</code> and <code>y</code> (its centre, in feet from the top left),
-        <code>w</code> and <code>h</code> (its size in feet, from 0.5 to 400), and if wanted <code>rot</code> (degrees turned clockwise),
+        the file, as <code>{ "mime": "image/webp", "data": "…" }</code> in base64, WebP, PNG, JPEG or SVG; or one of Graywatch's own as
+        <code>"builtin/props/&lt;name&gt;.svg"</code>, as listed on the <b>Pictures</b> page), <code>x</code> and <code>y</code> (its centre, in feet from the
+        top left), <code>w</code> and <code>h</code> (its size in feet, from 0.5 to 400), and if wanted <code>rot</code> (degrees turned clockwise),
         <code>layer</code> (<code>"floor"</code>, under the creatures, or <code>"over"</code>, over them, such as a roof that turns see-through above a
-        creature), <code>name</code> and <code>hidden</code> (<code>true</code>: only the GM sees it). Reading the file puts each picture in your own library of
-        pictures. One whose centre lies off the map is left out.
+        creature), <code>name</code> and <code>hidden</code> (<code>true</code>: only the GM sees it). Reading the file puts each picture inside it in your own
+        library of pictures (the <b>Pictures</b> page), under its name. One whose centre lies off the map is left out.
       </p>
 
       <h2>The full form</h2>

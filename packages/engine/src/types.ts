@@ -1773,6 +1773,11 @@ export interface MapImage {
 export type ImageLayer = 'floor' | 'over';
 /** At most this many pictures on one map; the smallest and largest side in feet; a name's longest. */
 export const IMAGE_LIMITS = { count: 200, minFt: 0.5, maxFt: 400, name: 40 } as const;
+/** One of the pictures that come with Graywatch (public/art/props), placed on any map as it is. */
+export const PROP_ART = /^builtin\/props\/[a-z0-9][a-z0-9-]{0,60}\.svg$/;
+/** What a picture in a library is filed under. */
+export const PICTURE_CATEGORIES = ['furniture', 'containers', 'nature', 'structures', 'vehicles', 'dungeon', 'effects', 'other'] as const;
+export type PictureCategory = (typeof PICTURE_CATEGORIES)[number];
 /** At most this many objects on one map. */
 export const MAX_OBJECTS = 500;
 /** Lights the GM can place, by what they are. */

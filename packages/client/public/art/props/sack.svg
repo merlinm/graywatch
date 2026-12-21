@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="50" height="50">
+  <!-- Graywatch's own sack (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="s" cx="42%" cy="40%" r="62%"><stop offset="0" stop-color="#d8c494"/><stop offset="0.7" stop-color="#ae9864"/><stop offset="1" stop-color="#7a6438"/></radialGradient>
+  </defs>
+  <g transform="translate(3 4)" fill="#000" fill-opacity="0.32" stroke="none"><ellipse cx="25.0" cy="27.0" rx="19.0" ry="18.0"/></g>
+  <path d="M7.0 29.0 C4.0 10.0 46.0 8.0 43.0 29.0 C40.0 45.0 10.0 45.0 7.0 29.0 Z" fill="url(#s)" stroke="#5a4a28" stroke-width="2"/>
+  <path d="M19.0 14.0 q6 6 12 0" fill="none" stroke="#5a4a28" stroke-width="2"/>
+  <circle cx="25.0" cy="12.0" r="4" fill="#9a8454" stroke="#5a4a28" stroke-width="1.5"/>
+</svg>

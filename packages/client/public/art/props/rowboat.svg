@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 200" width="80" height="200">
+  <!-- Graywatch's own rowboat (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <linearGradient id="h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a8743f"/><stop offset="0.5" stop-color="#8a5a30"/><stop offset="1" stop-color="#5e3b1d"/></linearGradient>
+  </defs>
+  <g transform="translate(6 8)" fill="#000" fill-opacity="0.32" stroke="none"><path d="M40.0 6.0 C78.4 50.0 73.60000000000001 160.0 57.599999999999994 192.0 H22.400000000000002 C6.4 160.0 1.6 50.0 40.0 6.0 Z"/></g>
+  <path d="M40.0 6.0 C78.4 50.0 73.60000000000001 160.0 57.599999999999994 192.0 H22.400000000000002 C6.4 160.0 1.6 50.0 40.0 6.0 Z" fill="#5e3b1d" stroke="#24150a" stroke-width="2.5"/>
+  <path d="M40.0 20.0 C68.8 56.00000000000001 64.0 156.0 52.800000000000004 180.0 H27.200000000000003 C16.0 156.0 11.200000000000001 56.00000000000001 40.0 20.0 Z" fill="url(#h)"/>
+  <rect x="12.8" y="70.0" width="54.400000000000006" height="9" fill="#6e4526" stroke="#2e1a0b" stroke-width="1"/>
+  <rect x="12.8" y="124.0" width="54.400000000000006" height="9" fill="#6e4526" stroke="#2e1a0b" stroke-width="1"/>
+  <path d="M8.0 90.0 L72.0 104.0" stroke="#c4a070" stroke-width="3" stroke-linecap="round"/>
+</svg>

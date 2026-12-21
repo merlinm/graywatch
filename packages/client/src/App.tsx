@@ -1,4 +1,4 @@
-/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/story (opened at Name & story), #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]], #/about (signed out too). */
+/* Sign-in and the pages; routes live in the URL hash: #/, #/admin, #/character/N, #/character/N/story (opened at Name & story), #/character/N/sheet, #/campaign/N, #/campaign/N/tokens, #/invite/CODE, #/scene/C/S, #/maps, #/map/A/M, #/pictures, #/spells, #/classes[/X], #/races[/X], #/feats, #/items, #/monsters, #/campaigns, #/help[/G[/S]], #/about (signed out too). */
 
 import { TokenLibraryPage } from './tokens/TokenLibraryPage';
 import { SpellLibrary } from './scene/SpellLibrary';
@@ -19,6 +19,7 @@ import { CharacterSheetPage } from './character/CharacterSheetPage';
 import { TopNav, crumbsFor } from './nav';
 import { MapEditorPage } from './maps/MapEditorPage';
 import { MapsPage } from './maps/MapsPage';
+import { PicturesPage } from './pictures/PicturesPage';
 import { CampaignLibraryPage } from './CampaignLibraryPage';
 import { AccountPage, unchosenName } from './AccountPage';
 import { CrestBadge } from './Crest';
@@ -158,6 +159,8 @@ export function App() {
           <CampaignLibraryPage me={me} />
         ) : hash === '#/maps' ? (
           <MapsPage />
+        ) : hash === '#/pictures' ? (
+          <PicturesPage />
         ) : hash === '#/items' ? (
           <ItemLibraryPage />
         ) : hash === '#/feats' ? (

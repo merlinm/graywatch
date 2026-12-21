@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- Graywatch's own bush (CC0), seen from above, for placing on maps. -->
+  <defs>
+    <radialGradient id="b" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#86b05a"/><stop offset="0.7" stop-color="#4e7e30"/><stop offset="1" stop-color="#2e5018"/></radialGradient>
+  </defs>
+  <g transform="translate(5 6)" fill="#000" fill-opacity="0.32" stroke="none"><path d="M83.7 40.0 Q90.0 50.0 84.8 60.8 Q79.6 71.5 71.3 80.7 Q63.0 89.9 50.9 87.2 Q38.8 84.5 28.4 78.9 Q18.0 73.3 10.6 61.6 Q3.2 50.0 12.8 40.0 Q22.5 30.0 30.5 22.2 Q38.5 14.5 50.8 12.0 Q63.1 9.5 70.3 19.8 Q77.5 30.0 83.7 40.0 Z"/></g>
+  <path d="M83.7 40.0 Q90.0 50.0 84.8 60.8 Q79.6 71.5 71.3 80.7 Q63.0 89.9 50.9 87.2 Q38.8 84.5 28.4 78.9 Q18.0 73.3 10.6 61.6 Q3.2 50.0 12.8 40.0 Q22.5 30.0 30.5 22.2 Q38.5 14.5 50.8 12.0 Q63.1 9.5 70.3 19.8 Q77.5 30.0 83.7 40.0 Z" fill="url(#b)" stroke="#203a12" stroke-width="2"/>
+  <path d="M56.3 37.9 Q58.3 44.0 56.5 50.4 Q54.7 56.7 48.4 58.3 Q42.0 59.8 34.9 59.0 Q27.8 58.2 26.8 51.1 Q25.7 44.0 27.4 37.5 Q29.0 31.0 35.5 27.1 Q42.0 23.2 48.1 27.5 Q54.3 31.7 56.3 37.9 Z" fill="#7aa84e" fill-opacity=".7"/>
+  <circle cx="62.0" cy="58.0" r="2.5" fill="#c03030"/>
+  <circle cx="36.0" cy="60.0" r="2.5" fill="#c03030"/>
+  <circle cx="54.0" cy="34.0" r="2.5" fill="#c03030"/>
+  <circle cx="68.0" cy="44.0" r="2.5" fill="#c03030"/>
+</svg>
