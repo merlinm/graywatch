@@ -86,6 +86,7 @@ import {
 } from '@graywatch/engine';
 import { GmRollSwitches, PlayerRollPick } from '../rolls';
 import { ConcentrationBar, StatusStrip } from '../status';
+import { CentreRow } from './CentreRow';
 
 /** The scene's light, as the GM's top bar draws it: a sun, a half moon, a crescent. */
 const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
@@ -3016,191 +3017,205 @@ export function ScenePage({
           3D
         </button>
         {gm ? (
-          <span className="scene-controls" role="toolbar" aria-label="Scene controls">
-            <button
-              className="icon"
-              data-help="undo"
-              aria-label="Undo"
-              title={scene.undo.length ? `Undo: ${scene.undo.at(-1)!.label}` : 'Nothing to undo'}
-              disabled={!scene.undo.length}
-              onClick={() => void submit({ type: 'action.undo' })}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
-              </svg>
-            </button>
-            <button
-              className="icon"
-              data-help="lock"
-              aria-label={scene.locked ? 'Unlock movement' : 'Lock movement'}
-              aria-pressed={scene.locked}
-              title={scene.locked ? 'Movement is locked: players cannot move. Click to unlock.' : 'Lock movement: players cannot move'}
-              onClick={() => void submit({ type: 'scene.lock', locked: !scene.locked, ...(scene.locked ? {} : { stops: walkingPlayers() }) })}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={scene.locked ? 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4' : 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2'} />
-              </svg>
-            </button>
-            <button
-              className={engineOff ? 'icon engine-off' : 'icon'}
-              data-help="engine"
-              aria-label={engineOff ? 'Turn the rules engine on' : 'Turn the rules engine off'}
-              aria-pressed={engineOff}
-              title={
-                engineOff
-                  ? "The rules engine is off: nobody's dice are rolled for them, and nothing is resolved. Moves are free; attacks are dice by hand; spells spend a slot and are drawn; the clock stands still. Click to turn it on."
-                  : 'Turn the rules engine off: the server rolls nothing for anyone and resolves nothing. Moves go anywhere, any time; attacks and damage are rolled by hand; spells only spend their slot; you rule on the rest.'
-              }
-              onClick={() => void submit({ type: 'scene.engine', on: engineOff })}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6V10L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z" />
-                {engineOff && <path d="M4 4l16 16" />}
-              </svg>
-            </button>
-            <button
-              className="icon"
-              data-help="pathfinding"
-              aria-label={freeMoves ? 'Turn pathfinding on' : 'Turn pathfinding off'}
-              aria-pressed={freeMoves}
-              title={
-                freeMoves
-                  ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
-                  : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
-              }
-              onClick={() => void submit({ type: 'scene.pathfinding', on: freeMoves })}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 19c3-1 4-4 6-7s4-6 8-7" strokeDasharray={freeMoves ? undefined : '2 2.5'} />
-                <path d="M4 17.5a1.5 1.5 0 1 0 0.01 0M20 3.5a1.5 1.5 0 1 0 0.01 0" />
-                {freeMoves && <path d="M4 4l16 16" />}
-              </svg>
-            </button>
-            <button
-              className={freeHand ? 'icon free-hand' : 'icon'}
-              data-help="free-hand"
-              aria-label={freeHand ? 'Follow the rules when moving tokens' : 'Move tokens with a free hand'}
-              aria-pressed={freeHand}
-              title={
-                freeHand
-                  ? 'Free hand: you move any token anywhere, any time, outside the rules (turns, speed, walls). Only your moves; players still follow the rules. Click to follow the rules again.'
-                  : 'Your moves follow the rules: turns, speed and pathfinding. Click for a free hand: move any token anywhere, any time.'
-              }
-              onClick={toggleFreeHand}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.8-2.4L4.3 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5" />
-              </svg>
-            </button>
-            <button
-              className={fogOn ? 'icon fog-on' : 'icon fog-off'}
-              data-help="fog"
-              aria-label={fogOn ? 'Lift the fog of war' : 'Cover the map with fog of war'}
-              aria-pressed={fogOn}
-              title={
-                fogOn
-                  ? 'Fog of war is on: players see only what their party has seen. Click to lift it.'
-                  : 'Fog of war is off: players see the whole map. Click to cover it.'
-              }
-              onClick={() => void submit({ type: 'fog.set', on: !fogOn })}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6-1.2A4.5 4.5 0 0 0 7 18z" />
-                {!fogOn && <path d="M4 4l16 16" />}
-              </svg>
-            </button>
-            <span className="time-menu">
+          /* The GM's controls, the rules engine in the middle of the bar. */
+          <CentreRow
+            className="scene-controls"
+            label="Scene controls"
+            left={
+              <>
+                <button
+                  className="icon"
+                  data-help="undo"
+                  aria-label="Undo"
+                  title={scene.undo.length ? `Undo: ${scene.undo.at(-1)!.label}` : 'Nothing to undo'}
+                  disabled={!scene.undo.length}
+                  onClick={() => void submit({ type: 'action.undo' })}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+                  </svg>
+                </button>
+                <button
+                  className="icon"
+                  data-help="lock"
+                  aria-label={scene.locked ? 'Unlock movement' : 'Lock movement'}
+                  aria-pressed={scene.locked}
+                  title={scene.locked ? 'Movement is locked: players cannot move. Click to unlock.' : 'Lock movement: players cannot move'}
+                  onClick={() => void submit({ type: 'scene.lock', locked: !scene.locked, ...(scene.locked ? {} : { stops: walkingPlayers() }) })}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d={scene.locked ? 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4' : 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2'} />
+                  </svg>
+                </button>
+                <button
+                  className="icon"
+                  data-help="pathfinding"
+                  aria-label={freeMoves ? 'Turn pathfinding on' : 'Turn pathfinding off'}
+                  aria-pressed={freeMoves}
+                  title={
+                    freeMoves
+                      ? 'Pathfinding is off: every token goes straight where it is put, through walls. Click to turn it on.'
+                      : "Turn pathfinding off: every token, players' too, goes straight where it is put, through walls and creatures"
+                  }
+                  onClick={() => void submit({ type: 'scene.pathfinding', on: freeMoves })}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 19c3-1 4-4 6-7s4-6 8-7" strokeDasharray={freeMoves ? undefined : '2 2.5'} />
+                    <path d="M4 17.5a1.5 1.5 0 1 0 0.01 0M20 3.5a1.5 1.5 0 1 0 0.01 0" />
+                    {freeMoves && <path d="M4 4l16 16" />}
+                  </svg>
+                </button>
+                <button
+                  className={freeHand ? 'icon free-hand' : 'icon'}
+                  data-help="free-hand"
+                  aria-label={freeHand ? 'Follow the rules when moving tokens' : 'Move tokens with a free hand'}
+                  aria-pressed={freeHand}
+                  title={
+                    freeHand
+                      ? 'Free hand: you move any token anywhere, any time, outside the rules (turns, speed, walls). Only your moves; players still follow the rules. Click to follow the rules again.'
+                      : 'Your moves follow the rules: turns, speed and pathfinding. Click for a free hand: move any token anywhere, any time.'
+                  }
+                  onClick={toggleFreeHand}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.8-2.4L4.3 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5" />
+                  </svg>
+                </button>
+              </>
+            }
+            centre={
               <button
-                className="icon"
-                data-help="light"
-                aria-label={`Light: ${light}`}
-                aria-haspopup="menu"
-                aria-expanded={lightMenu}
-                title={`The scene's light: ${light === 'bright' ? 'lit' : light}`}
-                onClick={() => setLightMenu(!lightMenu)}
+                className={engineOff ? 'icon engine engine-off' : 'icon engine'}
+                data-help="engine"
+                aria-label={engineOff ? 'Turn the rules engine on' : 'Turn the rules engine off'}
+                aria-pressed={engineOff}
+                title={
+                  engineOff
+                    ? "The rules engine is off: nobody's dice are rolled for them, and nothing is resolved. Moves are free; attacks are dice by hand; spells spend a slot and are drawn; the clock stands still. Click to turn it on."
+                    : 'Turn the rules engine off: the server rolls nothing for anyone and resolves nothing. Moves go anywhere, any time; attacks and damage are rolled by hand; spells only spend their slot; you rule on the rest.'
+                }
+                onClick={() => void submit({ type: 'scene.engine', on: engineOff })}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={LIGHT_ICON[light]} />
+                  <path d="M9 3.5h6M12 3.5v3M6 10l2-3.5h8V10h2V8.5h3v8.5h-3v-1.5h-2V19H9l-2-2H6v-2.5H3.5V17h-1V9h1v2.5H6z" />
+                  <path d="M12.6 9.8l-2.1 3.1h3l-2.1 3.1" />
+                  {engineOff && <path d="M4 4l16 16" />}
                 </svg>
               </button>
-              {lightMenu && (
-                <>
-                  <span className="menu-backdrop" onClick={() => setLightMenu(false)} />
-                  <span className="menu" role="menu">
-                    {(
-                      [
-                        ['bright', 'Lit', 'Everything in sight is seen'],
-                        ['dim', 'Dim', 'Seen to 60 ft (darkvision, if farther); lit places from afar'],
-                        ['dark', 'Dark', 'Only darkvision sees; lit places show from afar'],
-                      ] as const
-                    ).map(([level, label, hint]) => (
-                      <button
-                        key={level}
-                        role="menuitemradio"
-                        aria-checked={light === level}
-                        title={hint}
-                        onClick={() => {
-                          setLightMenu(false);
-                          if (light !== level) void submit({ type: 'scene.light', level });
-                        }}
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="menu-icon">
-                          <path d={LIGHT_ICON[level]} />
-                        </svg>
-                        {label}
-                        {light === level ? ' ✓' : ''}
-                      </button>
-                    ))}
-                  </span>
-                </>
-              )}
-            </span>
-            {/* Engine off, no dice to switch: shown while help is open all the same, so that it can be told of. */}
-            {(!engineOff || mapHelp) && <GmRollSwitches settings={scene.settings} submit={submit} />}
-            <span className="time-menu">
-              <button
-                className="clock"
-                data-help="time"
-                aria-haspopup="menu"
-                aria-expanded={timeMenu}
-                title={engineOff ? 'The clock stands still while the rules engine is off' : combat ? 'Time passes by rounds in combat' : 'Pass time'}
-                disabled={engineOff}
-                onClick={() => setTimeMenu(!timeMenu)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" />
-                </svg>
-                {Math.floor(scene.clock / 60)} min ▾
-              </button>
-              {timeMenu && (
-                <>
-                  <span className="menu-backdrop" onClick={() => setTimeMenu(false)} />
-                  <span className="menu" role="menu">
-                    {(
-                      [
-                        [60, '+1 minute'],
-                        [600, '+10 minutes'],
-                        [3600, '+1 hour'],
-                      ] as const
-                    ).map(([seconds, label]) => (
-                      <button
-                        key={seconds}
-                        role="menuitem"
-                        disabled={!!combat}
-                        onClick={() => {
-                          setTimeMenu(false);
-                          void submit({ type: 'time.advance', seconds });
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                    {combat && <span className="muted small">Time passes by rounds in combat.</span>}
-                  </span>
-                </>
-              )}
-            </span>
-          </span>
+            }
+            right={
+              <>
+                <button
+                  className={fogOn ? 'icon fog-on' : 'icon fog-off'}
+                  data-help="fog"
+                  aria-label={fogOn ? 'Lift the fog of war' : 'Cover the map with fog of war'}
+                  aria-pressed={fogOn}
+                  title={
+                    fogOn
+                      ? 'Fog of war is on: players see only what their party has seen. Click to lift it.'
+                      : 'Fog of war is off: players see the whole map. Click to cover it.'
+                  }
+                  onClick={() => void submit({ type: 'fog.set', on: !fogOn })}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6-1.2A4.5 4.5 0 0 0 7 18z" />
+                    {!fogOn && <path d="M4 4l16 16" />}
+                  </svg>
+                </button>
+                <span className="time-menu">
+                  <button
+                    className="icon"
+                    data-help="light"
+                    aria-label={`Light: ${light}`}
+                    aria-haspopup="menu"
+                    aria-expanded={lightMenu}
+                    title={`The scene's light: ${light === 'bright' ? 'lit' : light}`}
+                    onClick={() => setLightMenu(!lightMenu)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={LIGHT_ICON[light]} />
+                    </svg>
+                  </button>
+                  {lightMenu && (
+                    <>
+                      <span className="menu-backdrop" onClick={() => setLightMenu(false)} />
+                      <span className="menu" role="menu">
+                        {(
+                          [
+                            ['bright', 'Lit', 'Everything in sight is seen'],
+                            ['dim', 'Dim', 'Seen to 60 ft (darkvision, if farther); lit places from afar'],
+                            ['dark', 'Dark', 'Only darkvision sees; lit places show from afar'],
+                          ] as const
+                        ).map(([level, label, hint]) => (
+                          <button
+                            key={level}
+                            role="menuitemradio"
+                            aria-checked={light === level}
+                            title={hint}
+                            onClick={() => {
+                              setLightMenu(false);
+                              if (light !== level) void submit({ type: 'scene.light', level });
+                            }}
+                          >
+                            <svg viewBox="0 0 24 24" aria-hidden="true" className="menu-icon">
+                              <path d={LIGHT_ICON[level]} />
+                            </svg>
+                            {label}
+                            {light === level ? ' ✓' : ''}
+                          </button>
+                        ))}
+                      </span>
+                    </>
+                  )}
+                </span>
+                {/* Engine off, no dice to switch: shown while help is open all the same, so that it can be told of. */}
+                {(!engineOff || mapHelp) && <GmRollSwitches settings={scene.settings} submit={submit} />}
+                <span className="time-menu">
+                  <button
+                    className="clock"
+                    data-help="time"
+                    aria-haspopup="menu"
+                    aria-expanded={timeMenu}
+                    title={engineOff ? 'The clock stands still while the rules engine is off' : combat ? 'Time passes by rounds in combat' : 'Pass time'}
+                    disabled={engineOff}
+                    onClick={() => setTimeMenu(!timeMenu)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" />
+                    </svg>
+                    {Math.floor(scene.clock / 60)} min ▾
+                  </button>
+                  {timeMenu && (
+                    <>
+                      <span className="menu-backdrop" onClick={() => setTimeMenu(false)} />
+                      <span className="menu" role="menu">
+                        {(
+                          [
+                            [60, '+1 minute'],
+                            [600, '+10 minutes'],
+                            [3600, '+1 hour'],
+                          ] as const
+                        ).map(([seconds, label]) => (
+                          <button
+                            key={seconds}
+                            role="menuitem"
+                            disabled={!!combat}
+                            onClick={() => {
+                              setTimeMenu(false);
+                              void submit({ type: 'time.advance', seconds });
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                        {combat && <span className="muted small">Time passes by rounds in combat.</span>}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </>
+            }
+          />
         ) : (
           <>
             {/* Help open: the dice, and each of the GM's notes, shown whether or not in play, so that each has its card. */}

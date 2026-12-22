@@ -169,8 +169,8 @@ export function initials(name: string): string {
 }
 
 /**
- * Who is signed in (a token of their initials), and everything but where
- * you are in one menu behind three dots: your account, the Library, Help and (where this browser has unlocked
+ * Who is signed in (a token of their initials), which opens the one menu
+ * for everything but where you are: your account, the Library, Help and (where this browser has unlocked
  * it) Admin, these three opening to the side, then About, and signing out
  * last, under a rule. `gm`: the map adds a GM mark; `newTab`: its pages open
  * beside this one (from the map, so the table stays where it is); `admin`: the
@@ -217,18 +217,16 @@ export function NameMenu({
   );
   return (
     <div className="who-box">
-      {/* Who is signed in: a token of their initials, only to be seen (the full name in its tip). */}
-      <span className="who-token" title={`Signed in as ${me.displayName}${gm ? ', the GM here' : ''}`} aria-label={`Signed in as ${me.displayName}`}>
-        {initials(me.displayName)}
-      </span>
-      {gm && (
-        <span className="who-gm" title="You are the GM of this map">
-          GM
-        </span>
-      )}
+      {/* Who is signed in: a token of their initials (the full name in its tip), which opens the menu. */}
       <details ref={box} className="nav-menu main-menu" onToggle={(e) => !e.currentTarget.open && setSub(null)}>
-        <summary className="who-dots" title="Menu: your account, the Library, Help" aria-label="Menu">
-          ⋯
+        <summary
+          className="who-menu"
+          title={`Signed in as ${me.displayName}${gm ? ', the GM here' : ''}. Menu: your account, the Library, Help`}
+          aria-label={`Menu (signed in as ${me.displayName})`}
+        >
+          <span className="who-token" aria-hidden="true">
+            {initials(me.displayName)}
+          </span>
         </summary>
         <div className="nav-menu-list" role="menu" onPointerLeave={(e) => e.pointerType === 'mouse' && setSub(null)}>
           <a role="menuitem" href="#/account" onClick={close} title="Your account: the name other players see" {...target}>
@@ -254,6 +252,11 @@ export function NameMenu({
           </button>
         </div>
       </details>
+      {gm && (
+        <span className="who-gm" title="You are the GM of this map">
+          GM
+        </span>
+      )}
     </div>
   );
 }

@@ -158,6 +158,32 @@ button.link {
   width: 32px;
   height: 32px;
 }
+/* The GM's controls: the rules engine larger, in the middle of the bar while there is room (CentreRow). */
+.centre-row,
+.centre-side {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.centre-row {
+  gap: 10px;
+}
+.centre-row.centred {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.topbar {
+  position: relative;
+}
+.scene-controls button.icon.engine {
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  border: 1px solid rgba(201, 162, 74, 0.55);
+  border-radius: 8px;
+  background: rgba(201, 162, 74, 0.12);
+}
 .scene-controls button.icon:disabled {
   opacity: 0.35;
 }
@@ -9715,7 +9741,7 @@ button.primary.ignite:not(:disabled) {
   color: var(--ink);
   text-decoration: none;
 }
-/* Who is signed in, then the one menu behind three dots: the Library, Help and Admin open to its left, one at a time. */
+/* Who is signed in, a token that opens the one menu: the Library, Help and Admin open to its left, one at a time. */
 .topnav .who-box {
   margin-left: auto;
 }
@@ -9753,14 +9779,15 @@ button.primary.ignite:not(:disabled) {
   cursor: default;
   user-select: none;
 }
-.nav-menu summary.who-dots {
-  font-size: 20px;
-  line-height: 1;
-  padding: 2px 8px 6px;
+.nav-menu summary.who-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
   letter-spacing: 0;
 }
-.nav-menu summary.who-dots::after {
-  content: none;
+.nav-menu summary.who-menu .who-token {
+  cursor: pointer;
 }
 /* Signed in as a player by the admin: the token red. */
 html.acting .who-token {
