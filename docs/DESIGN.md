@@ -220,6 +220,8 @@ pieces without one when the GM opens the scene (`pieces.shape`); without one,
 the whole box counts. The GM's right click with a piece picked carries it as
 a token's move goes: the client plans (`planCarry`) and the server checks
 (`checkCarry`) with the same sweep, `piece.carry {id, path}` (outside combat).
+The way shows only while Shift is held, as a token's does; a right click
+with no way there leaves a red cross for a second.
 The piece goes straight between waypoints, the top of its picture to the fore
 (so it never backs up), and turns where it stands at each, checked at every
 sixteenth of a turn and halfway between. A cell is under it if its middle is

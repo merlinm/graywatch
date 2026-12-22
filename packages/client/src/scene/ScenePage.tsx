@@ -1549,7 +1549,7 @@ export function ScenePage({
    */
   const carryWay = useCallback(
     (pieceId: string, p: { x: number; y: number }) => {
-      if (!board) return null;
+      if (!fullBoard) return null;
       const to = { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 };
       const piece = sceneImages?.find((m) => m.id === pieceId);
       if (!piece) return null;
@@ -1557,29 +1557,55 @@ export function ScenePage({
       const at = { x: piece.x + Math.round(to.x - piece.x), y: piece.y + Math.round(to.y - piece.y) };
       /* With pathfinding off, or the rules, straight there. */
       if (freeMoves || engineOff) return { path: [at], ft: Math.round(Math.hypot(at.x - piece.x, at.y - piece.y)) };
-      return planCarry(board, sceneImages ?? [], pieceId, at);
+      /* The GM's eye: the whole map, as the server checks it, not what the party has seen. */
+      return planCarry(fullBoard, sceneImages ?? [], pieceId, at);
     },
-    [board, sceneImages, freeMoves, engineOff],
+    [fullBoard, sceneImages, freeMoves, engineOff],
   );
+  /* A right click with no way there: a red cross where it was asked, for a second. */
+  const [carryMiss, setCarryMiss] = useState<{ pieceId: string; to: Cell; path: null; at: number } | null>(null);
+  useEffect(() => {
+    if (!carryMiss) return;
+    const t = setTimeout(() => setCarryMiss((m) => (m === carryMiss ? null : m)), 1000);
+    return () => clearTimeout(t);
+  }, [carryMiss]);
   const carryTo = (pieceId: string, p: { x: number; y: number }) => {
     const way = carryWay(pieceId, p);
-    if (!way) return void setError('The piece has no way there.');
+    if (!way) {
+      setCarryMiss({ pieceId, to: { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 }, path: null, at: Date.now() });
+      return void setError('The piece has no way there.');
+    }
     return submit({ type: 'piece.carry', id: pieceId, path: way.path });
   };
-  /* The picked piece's way to where the pointer is, for the GM's eye (none: a cross). */
+  /* The picked piece's way to where the pointer is, for the GM's eye (none: a cross), while Shift is held, as a token's is. */
   const carryId = (() => {
     if (!gm || action || (combat && !engineOff)) return null;
     const ps = group.filter((id) => sceneImages?.some((m) => m.id === id && carrier(m)));
     return ps.length === 1 ? ps[0]! : null;
   })();
+  const [shiftDown, setShiftDown] = useState(false);
+  useEffect(() => {
+    if (!carryId) return;
+    const key = (e: KeyboardEvent) => e.key === 'Shift' && setShiftDown(e.type === 'keydown');
+    const off = () => setShiftDown(false);
+    addEventListener('keydown', key);
+    addEventListener('keyup', key);
+    addEventListener('blur', off);
+    return () => {
+      removeEventListener('keydown', key);
+      removeEventListener('keyup', key);
+      removeEventListener('blur', off);
+      setShiftDown(false);
+    };
+  }, [carryId]);
   /* Worked out once the pointer rests (a search for a long piece can take a moment): the map never waits on it. */
   const [carryPreview, setCarryPreview] = useState<{ pieceId: string; to: Cell; path: Cell[] | null } | null>(null);
   useEffect(() => {
-    if (!carryId || !hover) return void setCarryPreview(null);
-    const to = { x: hover.x + 0.5, y: hover.y + 0.5 };
+    if (!carryId || !hover || !shiftDown) return void setCarryPreview(null);
+    const to = { x: Math.floor(hover.x) + 0.5, y: Math.floor(hover.y) + 0.5 };
     const t = setTimeout(() => setCarryPreview({ pieceId: carryId, to, path: carryWay(carryId, to)?.path ?? null }), 40);
     return () => clearTimeout(t);
-  }, [carryId, hover, carryWay]);
+  }, [carryId, hover, shiftDown, carryWay]);
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
   const rangeShade =
@@ -3404,7 +3430,7 @@ export function ScenePage({
               return submit({ type: 'move', creatureId: id, path, ...(gm ? { instant: true } : {}) }).finally(() => ownDrag.current.delete(id));
             }}
             onCarry={gm && !action ? carryTo : undefined}
-            carryPreview={carryPreview}
+            carryPreview={carryPreview ?? carryMiss}
             carries={carries}
             onMark={(p) => feed.current?.mark(p)}
             onMenu={(p, tokenId, at) => {
