@@ -6,7 +6,7 @@
  */
 
 import { carries, inShape, rideTo, tokenAt, tokenSide, turnBy, type GridMap, type MapImage, type Pose } from '@graywatch/engine';
-import { AreaClip, areaOutline, CloudPatch, isCloud, isSleety, Sleet } from './GroundArt';
+import { AreaClip, areaOutline, CloudPatch, DriftingCloud, drifts, isCloud, isSleety, Sleet } from './GroundArt';
 
 /** Board pixels a foot (Board's PX). */
 const PX = 10;
@@ -434,19 +434,27 @@ export function ImageLayer({
   picked?: string | null;
 }) {
   if (!images.length) return null;
-  return (
-    <svg className={className} width={w} height={h} aria-hidden="true">
-      {images.map((m) => (
-        <Picture
-          key={m.id}
-          m={m}
-          map={map}
-          growing={spreading?.(m.id)}
-          src={src(m.art)}
-          opacity={faded?.has(m.id) ? 0.3 : m.hidden ? 0.6 : 1}
-          named={m.id === picked || !!outlined?.includes(m.id)}
-        />
-      ))}
+  const opacityOf = (m: MapImage) => (faded?.has(m.id) ? 0.3 : m.hidden ? 0.6 : 1);
+  /* In their order: drifting clouds on sheets of their own, the runs of pictures between them on one sheet each. */
+  const runs: { key: string; cloud?: MapImage; pictures: MapImage[] }[] = [{ key: 'sheet', pictures: [] }];
+  for (const m of images)
+    if (drifts(m) && !spreading?.(m.id)) runs.push({ key: m.id, cloud: m, pictures: [] });
+    else if (runs[runs.length - 1]!.cloud) runs.push({ key: `after-${runs[runs.length - 1]!.key}`, pictures: [m] });
+    else runs[runs.length - 1]!.pictures.push(m);
+  const sheet = (pictures: MapImage[]) =>
+    pictures.map((m) => (
+      <Picture
+        key={m.id}
+        m={m}
+        map={map}
+        growing={spreading?.(m.id)}
+        src={src(m.art)}
+        opacity={opacityOf(m)}
+        named={m.id === picked || !!outlined?.includes(m.id)}
+      />
+    ));
+  const rings = (
+    <>
       {outlined?.length
         ? images
             .filter((m) => outlined.includes(m.id))
@@ -482,7 +490,25 @@ export function ImageLayer({
               ),
             )
         : null}
-    </svg>
+    </>
+  );
+  return (
+    <>
+      {runs.map((r) =>
+        r.cloud ? (
+          <DriftingCloud key={r.key} m={r.cloud} map={map} opacity={opacityOf(r.cloud)} />
+        ) : r.pictures.length ? (
+          <svg key={r.key} className={className} width={w} height={h} aria-hidden="true">
+            {sheet(r.pictures)}
+          </svg>
+        ) : null,
+      )}
+      {!!outlined?.length && (
+        <svg className={className} width={w} height={h} aria-hidden="true">
+          {rings}
+        </svg>
+      )}
+    </>
   );
 }
 

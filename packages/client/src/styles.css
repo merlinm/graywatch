@@ -10372,20 +10372,22 @@ button.lore-card-head {
 .orb-ball {
   filter: drop-shadow(0 0 4px #ffb347);
 }
-.cloud-haze {
-  fill: rgba(130, 128, 40, 0.12);
+/* A cloud adrift (DriftingCloud): two sheets sliding past each other, moved by the graphics card alone. */
+.zoomer .cloud-sheet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-.cloud-puff {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cloud-puff ease-in-out infinite alternate;
+.zoomer svg.cloud-drift {
+  pointer-events: none;
+  animation: cloud-drift 7s ease-in-out infinite alternate;
 }
-@keyframes cloud-puff {
+@keyframes cloud-drift {
   from {
-    transform: translate(0, 0) scale(0.92);
+    transform: translate(calc(var(--slide) * -1), calc(var(--slide) * -0.5)) scale(0.98);
   }
   to {
-    transform: translate(var(--dx), var(--dy)) scale(1.1);
+    transform: translate(var(--slide), calc(var(--slide) * 0.5)) scale(1.03);
   }
 }
 .cloud-billow {
@@ -10413,7 +10415,7 @@ button.lore-card-head {
   .zone-beam-rim,
   .shaft-flare-core,
   .zone-aura-spin,
-  .cloud-puff,
+  .zoomer svg.cloud-drift,
   .cloud-billow,
   .orb-glow,
   .orb-flames,

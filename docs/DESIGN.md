@@ -465,7 +465,7 @@ and a list of steps built from a few primitives:
   foot clicked; either way it is placed once and picked (no longer armed). Graywatch's own repeating
   pictures are floors and roofs in the `ground` category (migration 049)
   and terrain effects in `effects` (burning ground, ice, mud, webs; smoke,
-  fog, poison gas (a cloud: see below) and magical darkness overhead), most of them see-through
+  fog and poison gas (clouds: see below) and magical darkness overhead), most of them see-through
   so the floor shows under them; all 5 ft. The
   library index gives each `tile`, and an upload's Repeats sets it in
   `place`. The 1-ft
@@ -501,9 +501,11 @@ and a list of steps built from a few primitives:
   - The tile is the ground; the spell adds only what moves, while it lasts
     (`GroundArt.tsx`). Sleet falls on Sleet Storm's ice until the spell ends;
     the growth spells only spread out and shoot up as they are cast. Kept, it
-    is the plain tile. Gas is not ground: poison gas is a drifting
-    cloud in any shape, whoever laid it, and shows no tiles (over 3,600 sq ft
-    it lies still, for the map's speed). All of it lies under
+    is the plain tile. Gas, smoke and fog are not ground: each is a
+    drifting cloud in any shape, whoever laid it, and shows no tiles. It
+    drifts as two sheets of its own that the graphics card slides, because
+    puffs moving in the map's drawing repaint it every frame (over 3,600
+    sq ft, and on raised ground in 3D, it lies still). All of it lies under
     the fog.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the

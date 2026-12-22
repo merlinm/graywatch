@@ -343,8 +343,8 @@ export interface BoardProps {
    */
   drawArea?: {
     tile: number;
-    /** It is gas: drawn as a cloud. */
-    gas?: boolean;
+    /** The art of gas, smoke or fog: drawn as a cloud. */
+    cloud?: string;
     src: string;
     shape: AreaDraw;
     spreads?: boolean;
@@ -5588,8 +5588,8 @@ export function Board(props: BoardProps) {
               ))}
             {areaRect && props.drawArea && (
               <g pointerEvents="none" data-testid="area-preview">
-                {props.drawArea.gas ? (
-                  <CloudPatch m={{ id: 'area-preview', ...areaRect, spreads: props.drawArea.spreads }} map={map} growing={false} />
+                {props.drawArea.cloud ? (
+                  <CloudPatch m={{ id: 'area-preview', ...areaRect, art: props.drawArea.cloud, spreads: props.drawArea.spreads }} map={map} growing={false} />
                 ) : (
                   <TileFill
                     m={{ id: 'area-preview', ...areaRect, tile: props.drawArea.tile, spreads: props.drawArea.spreads }}

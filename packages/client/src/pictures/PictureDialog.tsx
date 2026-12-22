@@ -10,7 +10,7 @@ import { presetEffect, readShape, TILE_FT, TOKEN_SIDES, tokenSide, IMAGE_LIMITS,
 import { useEffect, useMemo, useState } from 'react';
 import { startSize } from '../scene/MapImages';
 import { shapeOfArt } from '../scene/pieceShape';
-import { isGas } from '../scene/GroundArt';
+import { isCloudArt } from '../scene/GroundArt';
 import { EffectFields, effectDraft, effectOf } from './AreaFields';
 import {
   CATEGORY_NAMES,
@@ -101,8 +101,8 @@ export function PictureDialog({ open, submit, onClose }: Props) {
 
   const token = look === 'token';
   const tiled = !token && tile > 0;
-  /* Gas is a cloud over its area, never tiles. */
-  const gas = tiled && !!piece && isGas(piece.art);
+  /* Gas, smoke or fog is a cloud over its area, never tiles. */
+  const cloud = tiled && !!piece && isCloudArt(piece.art);
   const [wf, hf] = [Number(w), Number(h)];
   const sizeOk = token || (wf >= IMAGE_LIMITS.minFt && hf >= IMAGE_LIMITS.minFt && wf <= IMAGE_LIMITS.maxFt && hf <= IMAGE_LIMITS.maxFt);
   const side = tokenSide(Math.max(wf || 5, hf || 5));
@@ -202,7 +202,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
           <div className="picture-dialog-side">
             <div className="picture-preview" style={{ width: box, height: box }}>
               <div className={`picture-preview-box ${token ? 'token' : ''}`} style={{ width: pw, height: ph }}>
-                {tiled && !gas ? (
+                {tiled && !cloud ? (
                   <div
                     className="picture-preview-tiles"
                     data-testid="tile-preview"
@@ -227,7 +227,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
             <p className="muted small">
               {token
                 ? 'A token stands on the squares like a creature.'
-                : gas
+                : cloud
                   ? 'A cloud drifting over its area, in any shape. A very large one lies still.'
                   : tiled
                     ? `It repeats every ${tile} ft to cover its area, never stretched: drag out an area to place it, and pull any side for more or less.`
@@ -279,7 +279,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                 disabled={tiled ? ['token'] : []}
               />
             </div>
-            {!token && !gas && (
+            {!token && !cloud && (
               <label className="effect-field">
                 Repeats
                 <select
@@ -362,7 +362,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                 <label className="hud-check" title="It covers only the ground it can spread to from its middle (a cone, from its point), as Sleet Storm does">
                   <input type="checkbox" checked={spreads} onChange={(e) => setSpreads(e.currentTarget.checked)} /> Stops at walls
                 </label>
-                {!gas && (
+                {!cloud && (
                   <label className="hud-check">
                     <input type="checkbox" checked={ragged} onChange={(e) => setRagged(e.currentTarget.checked)} /> Uneven edge
                   </label>

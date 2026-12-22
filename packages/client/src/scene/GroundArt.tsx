@@ -1,7 +1,7 @@
 /*
  * Ground drawn on the map: a repeating picture's own shape and uneven edge,
  * stopping at walls as it does in play; what moves on ground a spell laid
- * (sleet) and round patches of gas; and the ice, growth and gas of spell
+ * (sleet), and gas, smoke and fog; and the ice, growth and gas of spell
  * zones cast before spells laid pictures.
  */
 
@@ -66,12 +66,17 @@ export function GroundClip({ map, at, radiusFt, children }: { map: GridMap; at: 
 
 /** Draws its children only where an area that stops at walls lies (areaMask). */
 export function AreaClip({ map, m, children }: { map: GridMap; m: AreaPlace; children: React.ReactNode }) {
-  const d = useMemo(() => {
+  return <Clipped d={useAreaPath(map, m)}>{children}</Clipped>;
+}
+
+/** The ground an area covers, as an SVG path on the board. */
+function useAreaPath(map: GridMap | undefined, m: AreaPlace): string {
+  return useMemo(() => {
+    if (!map || !m.spreads) return '';
     /* A foot more all round than it covers, on open ground, so its own edge shows whole. */
     const k = areaMask(map, { ...m, w: m.w + 2, h: m.h + 2 });
     return cellsPath(k.x0, k.y0, k.w, k.h, (x, y) => masked(k, { x, y }));
   }, [map, m.x, m.y, m.w, m.h, m.rot, m.area, m.spreads]);
-  return <Clipped d={d}>{children}</Clipped>;
 }
 
 /**
@@ -121,11 +126,25 @@ export function areaOutline(m: Pick<MapImage, 'w' | 'h' | 'area' | 'ragged'>, se
 /** What a mark needs of the spell zone, or the round patch, it draws. */
 export type PatchZone = Pick<SpellZone, 'id' | 'name' | 'radiusFt' | 'everyFt'>;
 
-/** Gas hangs in the air: it is drawn as a drifting cloud filling its shape and never as tiles, whoever laid it. */
-export const isGas = (art: string) => art === 'builtin/props/tile-poison-gas.svg';
-export const isCloud = (m: Pick<MapImage, 'tile' | 'look' | 'art'>) => !!m.tile && m.look !== 'token' && isGas(m.art);
+/** Gas, smoke and fog hang in the air: each is drawn as a drifting cloud filling its shape and never as tiles, whoever laid it. */
+interface CloudColour {
+  /** Lowest value and how far above it a puff's may be. */
+  hue: [number, number];
+  sat: number;
+  light: [number, number];
+  alpha: number;
+  haze: string;
+}
+const GAS: CloudColour = { hue: [48, 26], sat: 55, light: [38, 22], alpha: 0.26, haze: 'rgba(130, 128, 40, 0.12)' };
+const CLOUDS: Record<string, CloudColour> = {
+  'builtin/props/tile-poison-gas.svg': GAS,
+  'builtin/props/tile-smoke.svg': { hue: [20, 20], sat: 5, light: [20, 24], alpha: 0.22, haze: 'rgba(50, 48, 46, 0.12)' },
+  'builtin/props/tile-fog.svg': { hue: [195, 20], sat: 18, light: [82, 14], alpha: 0.18, haze: 'rgba(226, 234, 238, 0.12)' },
+};
+export const isCloudArt = (art: string) => art in CLOUDS;
+export const isCloud = (m: Pick<MapImage, 'tile' | 'look' | 'art'>) => !!m.tile && m.look !== 'token' && isCloudArt(m.art);
 
-type CloudShape = Pick<MapImage, 'id' | 'x' | 'y' | 'w' | 'h' | 'rot' | 'area' | 'spreads' | 'name' | 'effect'>;
+type CloudShape = Pick<MapImage, 'id' | 'art' | 'x' | 'y' | 'w' | 'h' | 'rot' | 'area' | 'spreads' | 'name' | 'effect'>;
 
 /** How far a point about the middle, unturned, lies inside the shape's nearest edge, in board pixels; negative outside. */
 function depthIn(area: MapImage['area'], hw: number, hh: number, x: number, y: number): number {
@@ -142,7 +161,8 @@ function depthIn(area: MapImage['area'], hw: number, hh: number, x: number, y: n
 const DRIFT_FT2 = 3600;
 
 /** Puffs filling a shape that is not round, each kept about within its edge. */
-function ShapedCloud({ m }: { m: CloudShape }) {
+function ShapedCloud({ m, half }: { m: CloudShape; half?: number }) {
+  const colour = CLOUDS[m.art] ?? GAS;
   const puffs = useMemo(() => {
     const [hw, hh] = [(m.w * PX) / 2, (m.h * PX) / 2];
     const rand = seeded(seedOf(m.id));
@@ -157,32 +177,33 @@ function ShapedCloud({ m }: { m: CloudShape }) {
         x,
         y,
         s: Math.min(most * (0.7 + rand() * 0.4), deep * 1.25 + 3),
-        hue: Math.round(48 + rand() * 26),
-        light: Math.round(38 + rand() * 22),
-        dur: Math.round(5000 + rand() * 5000),
-        lag: -Math.round(rand() * 9000),
-        dx: Math.round((rand() - 0.5) * most * 0.5),
-        dy: Math.round((rand() - 0.5) * most * 0.5),
+        hue: rand(),
+        light: rand(),
       });
     }
     return out;
   }, [m.id, m.w, m.h, m.area]);
   return (
     <g className="zone zone-cloud" pointerEvents="none" transform={`translate(${m.x * PX} ${m.y * PX}) rotate(${m.rot ?? 0})`}>
-      <path d={areaOutline({ w: m.w, h: m.h, area: m.area, ragged: true }, m.id)} className="cloud-haze" />
-      <Puffs puffs={puffs} blur={Math.min(m.w, m.h) * PX * 0.02} still={m.w * m.h > DRIFT_FT2} />
+      <path d={areaOutline({ w: m.w, h: m.h, area: m.area, ragged: true }, m.id)} fill={half ? 'none' : colour.haze} />
+      <Puffs puffs={puffs} blur={Math.min(m.w, m.h) * PX * 0.02} half={half} colour={colour} />
     </g>
   );
 }
 
-/** The drifting cloud (isCloud). `growing`: just cast, it billows out from its middle. */
-export function CloudPatch({ m, map, growing }: { m: CloudShape; map?: GridMap; growing: boolean }) {
+/** The cloud (isCloud), lying still: DriftingCloud moves it. `growing`: just cast, it billows out from its middle. */
+export function CloudPatch({ m, map, growing, half }: { m: CloudShape; map?: GridMap; growing: boolean; half?: number }) {
   /* Marks are drawn about the middle of a cell. */
   const mark =
     m.area === 'circle' && m.w === m.h ? (
-      <CloudMark zone={{ id: m.id, name: m.name ?? m.effect?.name ?? '', radiusFt: m.w / 2 }} at={{ x: m.x - 0.5, y: m.y - 0.5 }} billowing={growing} />
+      <CloudMark
+        zone={{ id: m.id, name: m.name ?? m.effect?.name ?? '', radiusFt: m.w / 2 }}
+        at={{ x: m.x - 0.5, y: m.y - 0.5 }}
+        billowing={growing}
+        art={m.art}
+      />
     ) : (
-      <ShapedCloud m={m} />
+      <ShapedCloud m={m} half={half} />
     );
   return m.spreads && map ? (
     <AreaClip map={map} m={m}>
@@ -193,33 +214,72 @@ export function CloudPatch({ m, map, growing }: { m: CloudShape; map?: GridMap; 
   );
 }
 
+/** Whether it drifts: a very large one lies still, for the map's speed. */
+export const drifts = (m: MapImage) => isCloud(m) && m.w * m.h <= DRIFT_FT2;
+
+/**
+ * A cloud adrift: its puffs in two halves, each a sheet of its own sliding
+ * past the other. The graphics card moves the sheets, so nothing on the map
+ * is drawn again; puffs moving inside the map's own drawing would repaint
+ * it every frame.
+ */
+export function DriftingCloud({ m, map, opacity }: { m: MapImage; map?: GridMap; opacity: number }) {
+  const clip = useAreaPath(map, m);
+  const [hw, hh] = [(m.w * PX) / 2, (m.h * PX) / 2];
+  const slide = Math.min(12, Math.min(hw, hh) * 0.12);
+  const t = ((m.rot ?? 0) * Math.PI) / 180;
+  const [c, s] = [Math.abs(Math.cos(t)), Math.abs(Math.sin(t))];
+  /* Room for the puffs that reach over the edge. */
+  const over = Math.min(hw, hh) * 0.3 + 12;
+  const [bw, bh] = [Math.ceil(hw * c + hh * s + over), Math.ceil(hw * s + hh * c + over)];
+  const [x0, y0] = [Math.floor(m.x * PX - bw), Math.floor(m.y * PX - bh)];
+  const lag = seedOf(m.id) % 9000;
+  return (
+    <div
+      className={`cloud-sheet ${m.hidden ? 'map-image hidden' : ''}`}
+      style={{ opacity, ...(clip ? { clipPath: `path('${clip}')` } : {}) }}
+      aria-hidden="true"
+    >
+      {[0, 1].map((half) => (
+        <svg
+          key={half}
+          className="cloud-drift"
+          width={2 * bw}
+          height={2 * bh}
+          viewBox={`${x0} ${y0} ${2 * bw} ${2 * bh}`}
+          style={{ left: x0, top: y0, '--slide': `${(half ? slide : -slide).toFixed(1)}px`, animationDelay: `${-lag - half * 2500}ms` } as React.CSSProperties}
+        >
+          <CloudPatch m={{ ...m, spreads: undefined }} growing={false} half={half} />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
 interface Puff {
   x: number;
   y: number;
   s: number;
+  /** How far up its cloud's range of colour, 0 to 1. */
   hue: number;
   light: number;
-  dur: number;
-  lag: number;
-  dx: number;
-  dy: number;
 }
 
-/** A cloud's puffs, drifting and swelling. */
-function Puffs({ puffs, blur, still }: { puffs: Puff[]; blur: number; still?: boolean }) {
+/** A cloud's puffs, or every other one (`half`). */
+function Puffs({ puffs, blur, half, colour: c }: { puffs: Puff[]; blur: number; half?: number; colour: CloudColour }) {
   return (
     <g className="cloud-puffs" style={{ filter: `blur(${Math.max(2.5, blur).toFixed(1)}px)` }}>
-      {puffs.map((p, i) => (
-        <circle
-          key={i}
-          cx={p.x.toFixed(1)}
-          cy={p.y.toFixed(1)}
-          r={p.s.toFixed(1)}
-          fill={`hsla(${p.hue}, 55%, ${p.light}%, 0.26)`}
-          className={still ? undefined : 'cloud-puff'}
-          style={{ '--dx': `${p.dx}px`, '--dy': `${p.dy}px`, animationDuration: `${p.dur}ms`, animationDelay: `${p.lag}ms` } as React.CSSProperties}
-        />
-      ))}
+      {puffs.map((p, i) =>
+        half !== undefined && i % 2 !== half ? null : (
+          <circle
+            key={i}
+            cx={p.x.toFixed(1)}
+            cy={p.y.toFixed(1)}
+            r={p.s.toFixed(1)}
+            fill={`hsla(${Math.round(c.hue[0] + p.hue * c.hue[1])}, ${c.sat}%, ${Math.round(c.light[0] + p.light * c.light[1])}%, ${c.alpha})`}
+          />
+        ),
+      )}
     </g>
   );
 }
@@ -371,7 +431,8 @@ export function GrownMark({ zone, at, growing }: { zone: PatchZone; at: Cell; gr
  * puffs, blurred together, each slowly swelling and drifting, over a sickly
  * haze. `billowing`: just cast, it swells out from the point.
  */
-export function CloudMark({ zone, at, billowing }: { zone: PatchZone; at: Cell; billowing: boolean }) {
+export function CloudMark({ zone, at, billowing, art, half }: { zone: PatchZone; at: Cell; billowing: boolean; art?: string; half?: number }) {
+  const colour = CLOUDS[art ?? ''] ?? GAS;
   const [x, y] = [cpx(at.x), cpx(at.y)];
   const r = zone.radiusFt * PX;
   const puffs = useMemo(() => {
@@ -386,12 +447,8 @@ export function CloudMark({ zone, at, billowing }: { zone: PatchZone; at: Cell; 
         x: Math.cos(a) * d,
         y: Math.sin(a) * d,
         s: r * (rim ? 0.16 + rand() * 0.1 : 0.2 + rand() * 0.16),
-        hue: Math.round(48 + rand() * 26),
-        light: Math.round(38 + rand() * 22),
-        dur: Math.round(5000 + rand() * 5000),
-        lag: -Math.round(rand() * 9000),
-        dx: Math.round((rand() - 0.5) * r * 0.16),
-        dy: Math.round((rand() - 0.5) * r * 0.16),
+        hue: rand(),
+        light: rand(),
       };
     });
   }, [zone.id, r]);
@@ -399,8 +456,8 @@ export function CloudMark({ zone, at, billowing }: { zone: PatchZone; at: Cell; 
     <g className="zone zone-cloud" pointerEvents="none" transform={`translate(${x} ${y})`}>
       <title>{zone.name}</title>
       <g className={billowing ? 'cloud-billow' : undefined}>
-        <circle r={r} className="cloud-haze" />
-        <Puffs puffs={puffs} blur={r * 0.03} still={4 * zone.radiusFt ** 2 > DRIFT_FT2} />
+        <circle r={r} fill={half ? 'none' : colour.haze} />
+        <Puffs puffs={puffs} blur={r * 0.03} half={half} colour={colour} />
       </g>
     </g>
   );
