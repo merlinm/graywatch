@@ -19086,6 +19086,16 @@ button.link.danger {
   max-height: none;
   overflow: visible;
 }
+/* The picker's kind, search and upload, and a list's heading, stay put while the rest scrolls under them. */
+.hud-mapbody .picture-filter,
+.hud-mapbody .hud-maphead {
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  margin: -8px -10px 0;
+  padding: 8px 10px 6px;
+  background: rgb(251, 244, 226);
+}
 .hud-maphead {
   display: flex;
   align-items: center;

@@ -3097,7 +3097,14 @@ export function Board(props: BoardProps) {
     for (const id of group) {
       const cr = board.creatures[id];
       const m = cr ? null : props.images?.find((x) => x.id === id);
-      const [cx, cy, hw, hh] = cr ? [cr.pos.x + 0.5, cr.pos.y + 0.5, cr.sizeFt / 2, cr.sizeFt / 2] : m ? [m.x, m.y, m.w / 2, m.h / 2] : [NaN, 0, 0, 0];
+      /* A turned picture counts as it lies: the box round its turned corners. */
+      const turned = m?.rot ? (m.rot * Math.PI) / 180 : 0;
+      const [cos, sin] = [Math.abs(Math.cos(turned)), Math.abs(Math.sin(turned))];
+      const [cx, cy, hw, hh] = cr
+        ? [cr.pos.x + 0.5, cr.pos.y + 0.5, cr.sizeFt / 2, cr.sizeFt / 2]
+        : m
+          ? [m.x, m.y, (m.w * cos + m.h * sin) / 2, (m.w * sin + m.h * cos) / 2]
+          : [NaN, 0, 0, 0];
       if (Number.isNaN(cx)) continue;
       [x0, y0, x1, y1] = [Math.min(x0, cx - hw), Math.min(y0, cy - hh), Math.max(x1, cx + hw), Math.max(y1, cy + hh)];
     }
@@ -5889,7 +5896,8 @@ export function Board(props: BoardProps) {
               (() => {
                 const b = groupBounds();
                 if (!b) return null;
-                const [kx, ky] = [b.cx * PX, b.y0 * PX - 22 / zoom];
+                /* Just above the group, but never off the top of the view: there, just inside it. */
+                const [kx, ky] = [b.cx * PX, Math.max(b.y0 * PX - 22 / zoom, -offset.y / zoom + 16 / zoom)];
                 return (
                   <g className="group-turn" transform={groupTurn ? `rotate(${groupTurn.deg} ${b.cx * PX} ${b.cy * PX})` : undefined}>
                     <line x1={kx} y1={b.y0 * PX} x2={kx} y2={ky} stroke="#7fd3ff" strokeWidth={1.5 / zoom} pointerEvents="none" />
