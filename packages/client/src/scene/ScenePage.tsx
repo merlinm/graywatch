@@ -61,6 +61,8 @@ import {
   zoneCells,
   groundCells,
   onGround,
+  samples,
+  terrainAt,
   type Actor,
   type Board as RulesBoard,
   type Cell,
@@ -71,6 +73,7 @@ import {
   type ResourceKey,
   type Wield,
   type ReactionKind,
+  type RollMode,
   type StandingOrder,
   type SceneIntent,
   type SpellDef,
@@ -1442,6 +1445,18 @@ export function ScenePage({
               ? 'ledge'
               : 'obstructed';
         found = toward(c, to);
+        /*
+         * Open ground right beside a foe, a rock or a wall, where only the token's base does not fit: it stands as near as it can,
+         * over the very point asked for. That is the move meant, so no warning.
+         */
+        const end = found?.path[found.path.length - 1];
+        if (
+          aim === 'obstructed' &&
+          end &&
+          Math.hypot(end.x - to.x, end.y - to.y) <= c.sizeFt / 2 &&
+          [to, ...samples(end, to)].every((p) => terrainAt(board!.map, p.x, p.y)?.walkable)
+        )
+          aim = undefined;
       }
       if (!found) return null;
       if (freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
@@ -1712,7 +1727,7 @@ export function ScenePage({
     const button = area.querySelector<HTMLElement>('.float-chat-button');
     const beside = button ? W - 10 - button.offsetWidth - GAP : W;
     /* Its box counts whether or not it is shown now (gone for want of room, it must not come straight back). */
-    const chat = !!button && !button.classList.contains('off') && !button.classList.contains('top');
+    const chat = !!button && !button.classList.contains('off');
     const chatLeft = chat ? W - 64 - 340 - GAP : beside;
     const l = W / 2 - E / 2;
     const r = W / 2 + E / 2;
@@ -1823,9 +1838,18 @@ export function ScenePage({
         const plan = strikeAt(actor.id, id, { x: actor.pos.x + 0.5, y: actor.pos.y + 0.5 });
         if (!plan) return setError(`${actor.name} cannot reach ${t.name} this turn`);
         setAction(null);
-        return strike(actor.id, id, plan);
+        return strike(actor.id, id, plan, false, action.mode);
       }
       const follow = followThroughNow(actor);
+      /* Within reach, with a gap between them: it closes in first, as a right click on the foe does. */
+      if (!twin && !follow && t && picked?.kind === 'melee') {
+        const plan = strikeAt(actor.id, id, { x: actor.pos.x + 0.5, y: actor.pos.y + 0.5 });
+        if (plan?.canAttack && plan.path.length && !plan.draw && plan.attackId === picked.id) {
+          /* More attacks to come: the attack stays picked. */
+          if (actor.attacksPerAction <= 1 && !actor.traits?.kengo?.followThrough) setAction(null);
+          return strike(actor.id, id, plan, false, action.mode);
+        }
+      }
       const before = world;
       const ok = await submit({
         type: 'attack',
@@ -2157,7 +2181,8 @@ export function ScenePage({
      * square. Base to base for an ordinary reach; at the edge of a longer reach.
      * Where that spot cannot be had (a wall, another creature, too far this
      * turn), the nearest angle either side that can. Already within reach and
-     * coming in from about where it stands: it stays.
+     * coming in from about where it stands: it closes in till the bases touch,
+     * or stays where that can't be done; with a longer reach it stays.
      */
     /* The approach is the exact point on the board (not a whole foot); a token's middle is half a foot into its position. */
     const want = Math.atan2(approach.y - (t.pos.y + 0.5), approach.x - (t.pos.x + 0.5));
@@ -2167,7 +2192,8 @@ export function ScenePage({
     const spots: Cell[] = [];
     const seen = new Set<string>();
     const turn = (x: number) => Math.abs(Math.atan2(Math.sin(x), Math.cos(x)));
-    if (withinFt(a, t, reach) && turn(Math.atan2(a.pos.y - t.pos.y, a.pos.x - t.pos.x) - want) <= Math.PI / 9) spots.push(a.pos);
+    const own = Math.atan2(a.pos.y - t.pos.y, a.pos.x - t.pos.x);
+    const stays = withinFt(a, t, reach) && turn(own - want) <= Math.PI / 9;
     for (let k = 0; k <= 72; k++) {
       const ang = want + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 36);
       /* Whole feet: the nearest point on the line that neither overlaps the foe nor falls out of reach. */
@@ -2183,6 +2209,26 @@ export function ScenePage({
     }
     /* Within reach already, and no way round to that side: from where it stands. */
     if (withinFt(a, t, reach) && !spots.includes(a.pos)) spots.push(a.pos);
+    if (stays) {
+      const gapAt = (p: Cell) => Math.hypot(p.x - t.pos.x, p.y - t.pos.y) - touch;
+      /*
+       * Straight in, the nearest first: no way round something, no step that lets another foe strike, and none while it may not move.
+       * A gap of a foot or so is as near as whole feet get at some angles: no shuffling for that between one attack and the next.
+       */
+      const near =
+        reach > 5 || gapAt(a.pos) <= 1.1 || lockedWalking(a.id)
+          ? []
+          : spots
+              .filter((p) => p !== a.pos && gapAt(p) < gapAt(a.pos) && turn(Math.atan2(p.y - t.pos.y, p.x - t.pos.x) - own) <= Math.PI / 9)
+              .sort((p, q) => gapAt(p) - gapAt(q))
+              .filter((p) => {
+                const plan = planPath(a.id, p);
+                const end = plan?.path[plan.path.length - 1];
+                const straight = Math.ceil(Math.hypot(p.x - a.pos.x, p.y - a.pos.y));
+                return !!plan && !plan.warn && end?.x === p.x && end.y === p.y && (plan.costFt ?? 0) <= 2 * straight + 1;
+              });
+      spots.splice(0, spots.length, ...near, a.pos, ...spots.filter((p) => p !== a.pos && !near.includes(p)));
+    }
     for (const p of spots) {
       let path: Cell[] = [];
       let costFt = 0;
@@ -2246,7 +2292,7 @@ export function ScenePage({
     if (['wrong_mode', 'not_your_turn', 'engine_off', 'forbidden', 'incapacitated'].includes(code)) return null;
     return { ...base, canAttack: false, reason: tried.ok ? null : tried.error.message, refused: true };
   };
-  const strike = async (attackerId: string, targetId: string, plan: StrikePlan, dragged = false) => {
+  const strike = async (attackerId: string, targetId: string, plan: StrikePlan, dragged = false, mode?: RollMode) => {
     /* Drawing is free: the wield changes first, then the move and the attack. */
     if (plan.draw) {
       const r = await session.submit(me.accountId, { characterId: Number(attackerId) }, { type: 'character.inventory', op: 'wield', hand: plan.draw });
@@ -2258,7 +2304,7 @@ export function ScenePage({
     if (!moved) return;
     if (!plan.canAttack) return;
     strikeNext.current = {
-      intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId, ...(plan.effect ? { effect: plan.effect } : {}) },
+      intent: { type: 'attack', attackerId, targetId, attackId: plan.attackId, ...(mode ? { mode } : {}), ...(plan.effect ? { effect: plan.effect } : {}) },
       until: Date.now() + 60_000,
     };
     if (plan.effect) setAction({ kind: 'attack', attackId: plan.attackId });

@@ -124,8 +124,8 @@ const PLAYER_GUIDE: HelpGuide = {
         <>
           <ul>
             <li>
-              <b>Right-click a foe</b> with your token picked: it walks in and strikes with what is in its hand, or shoots from where it stands with a ranged
-              weapon. The pointer shows which (blades, an arrow), or a struck-through mark when it can't.
+              <b>Right-click a foe</b> with your token picked: it walks right up (with a reach weapon, only as near as it needs) and strikes with what is in its
+              hand, or shoots from where it stands with a ranged weapon. The pointer shows which (blades, an arrow), or a struck-through mark when it can't.
             </li>
             <li>
               <b>Or drag your token onto the foe</b>, or choose an attack in the Quick action menu or on your sheet and then click the foe.
@@ -249,8 +249,8 @@ const PLAYER_GUIDE: HelpGuide = {
             the welcome window.
           </li>
           <li>
-            <b>The chat button</b> at the map's foot shows the log over the map, small, medium or large at its foot or up top under the turn order (each click
-            the next, then off), while the right panel is folded away.
+            <b>The chat button</b> at the map's foot shows the log over the map, small, medium, large or the full height of the map (each click the next, then
+            off), while the right panel is folded away.
           </li>
           <li>
             <b>Help</b> in the top bar has these guides, the welcome window and a demo battle to practise in.

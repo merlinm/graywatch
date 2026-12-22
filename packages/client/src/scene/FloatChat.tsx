@@ -2,21 +2,22 @@
  * The log and chat floating over the map, with the right panel folded away:
  * its lines fade out upward. Its button, at the map's foot opposite the start
  * menu, steps through small, medium, large (a quarter, half, three quarters of
- * the map's height), up top (at the map's top right, under the turn order,
- * clear of the foot) and off; off to begin with.
+ * the map's height), full (up to the top of the map, just under the turn
+ * order) and off; off to begin with.
  */
 
 import { useEffect, useState, type ComponentProps } from 'react';
 import { LogTab } from './RightPanel';
 
-const SIZES = ['small', 'medium', 'large', 'top', 'off'] as const;
+const SIZES = ['small', 'medium', 'large', 'full', 'off'] as const;
 type Size = (typeof SIZES)[number];
-const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%', top: '35%', off: '0' };
+const HEIGHT: Record<Size, string> = { small: '25%', medium: '50%', large: '75%', full: 'calc(100% - 86px)', off: '0' };
 
 /** `dumped`: no room for it at the map's foot (the window too narrow): only its button stays. */
 export function FloatChat({ dumped = false, onSize, ...props }: ComponentProps<typeof LogTab> & { dumped?: boolean; onSize?: () => void }) {
   const [size, setSize] = useState<Size>(() => {
-    const s = localStorage.getItem('gw.floatChat') as Size | null;
+    /* "top" was once a short box high on the map, in full's place. */
+    const s = localStorage.getItem('gw.floatChat')?.replace('top', 'full') as Size | undefined;
     return s && SIZES.includes(s) ? s : 'off';
   });
   /* Its size changes the room left at the map's foot. */
@@ -49,9 +50,9 @@ export function FloatChat({ dumped = false, onSize, ...props }: ComponentProps<t
             <rect
               className="lvl"
               x="7"
-              y={size === 'small' ? 11 : size === 'medium' ? 9 : 7}
+              y={size === 'small' ? 11 : size === 'medium' ? 9 : size === 'large' ? 7 : 6}
               width="10"
-              height={size === 'small' ? 2 : size === 'medium' ? 4 : size === 'top' ? 2 : 6}
+              height={size === 'small' ? 2 : size === 'medium' ? 4 : size === 'large' ? 6 : 9}
             />
           )}
         </svg>
