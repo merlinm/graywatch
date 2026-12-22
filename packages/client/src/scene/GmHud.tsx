@@ -231,7 +231,7 @@ function PicturesPanel({ placingImage, placingTiled, onPlaceImage }: GmHudProps)
       {placingImage && (
         <p className="hud-armed small">
           {placingTiled
-            ? 'Drag on the map to cover an area with it; a click lays one tile (Shift: by the foot). Esc to stop.'
+            ? 'Drag on the map to cover an area with it; a click lays one tile (it snaps to whole feet). Esc to stop.'
             : 'Click the map where the picture goes. Esc to stop.'}
         </p>
       )}

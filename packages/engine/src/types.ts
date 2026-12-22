@@ -3083,7 +3083,7 @@ export type SceneEvent =
   | { type: 'combat.ended' }
   | { type: 'turn.started'; creatureId: string; round: number; turnIndex: number }
   | { type: 'surprise.ended'; creatureId: string }
-  /** gm: the GM moved a player's token out of combat (shown as a jump, not a walk). */
+  /** gm: the GM moved a player's token (it ends nothing that lasts while the creature keeps still). instant: shown put there, not walked. */
   | { type: 'moved'; creatureId: string; from: Cell; path: Cell[]; costFt: number; gm?: true; instant?: true }
   /** Forced movement (Thunderwave): no cost, no opportunity attacks. `ft` is how far it went; `stoppedBy` what cut it short. */
   | { type: 'pushed'; creatureId: string; from: Cell; to: Cell; ft: number; stoppedBy: string | null; pulled?: boolean }

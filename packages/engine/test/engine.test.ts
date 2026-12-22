@@ -66,7 +66,7 @@ describe('the scene: everything on the map just is', () => {
 });
 
 describe('free movement (outside combat)', () => {
-  it("marks the GM's moves of a player's token, so they show as a jump", () => {
+  it("marks the GM's moves of a player's token", () => {
     const t = new Table();
     t.hero('ana', 1, 1);
     t.monster(goblin('g'), 6, 1);

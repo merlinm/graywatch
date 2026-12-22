@@ -452,14 +452,20 @@ and a list of steps built from a few primitives:
   never a token) is drawn as one SVG pattern of its art, each tile `tile` ft
   a side, lined up with the map's top left corner, so neighbouring areas
   join; it covers all its box (no `shape`). Its sides and corners change the
-  area, not the art: the moving edge snaps to the map's 5-ft squares (1-ft
-  for tiles under 5 ft; Shift: by the foot, or a tenth). Armed in the
-  picker, it is placed by dragging out an area (every square the drag went
-  over), or a click lays one tile on the square clicked; it stays armed for
-  the next area. Graywatch's own repeating pictures are the `ground`
-  category, at 5 ft, with 1-ft "fine" companions for paths and walls (named
-  "…, fine"); the library index gives each `tile`, and an upload's Repeats
-  sets it in `place` (migration 049 adds the category).
+  area, not the art: whatever its tile size, the moving edge snaps to whole
+  feet (Shift: a tenth), so 1-ft walls and odd-sized rooms need no finer
+  tiles. Armed in the picker, it is placed by dragging out an area (every
+  foot the drag went over), or a click lays one tile with its corner on the
+  foot clicked; it stays armed for the next area. Graywatch's own repeating
+  pictures are floors and roofs in the `ground` category (migration 049)
+  and terrain effects in `effects` (burning ground, ice, mud, webs; smoke,
+  fog, poison gas and magical darkness overhead), most of them see-through
+  so the floor shows under them; all 5 ft. They are pictures only: no rule
+  reads them (difficult ground and the like are for area effects). The
+  library index gives each `tile`, and an upload's Repeats sets it in
+  `place`. The 1-ft
+  "…, fine" tiles of the first build are out of the index; their files stay
+  so that any already placed still draw.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it

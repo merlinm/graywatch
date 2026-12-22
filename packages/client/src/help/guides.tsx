@@ -745,11 +745,12 @@ const GM_GUIDE: HelpGuide = {
             </li>
             <li>
               <b>Floors and paths:</b> a picture that <b>repeats</b> is laid in tiles to cover an area, never stretched: flagstones, planks, grass, water, a
-              thatched roof. Graywatch's own are under <b>Ground and floors</b>, most repeating every 5 ft, with a <b>fine</b> one (1 ft) beside several for
-              narrow paths and walls (Cobblestone and Cobblestone, fine). Click one in the picker, then <b>drag on the map</b> to cover an area: it snaps to the
-              5-ft squares (a fine one to the foot; Shift: by the foot), and stays in hand for the next area until you press Esc. A click lays a single tile.
-              The tiles line up with the map, so two areas side by side join without a seam. Pull any side or corner of a placed one to cover more or less. Your
-              own pictures repeat too: set <b>Repeats</b> in the Upload dialog or a placed one's properties.
+              thatched roof. Graywatch's own are under <b>Ground and floors</b>, each repeating every 5 ft. Click one in the picker, then <b>drag on the map</b>{' '}
+              to cover an area: it snaps to whole feet (Shift: tenths), so a 1-ft wall or a 3-ft path is as easy as a room, and it stays in hand for the next
+              area until you press Esc. A click lays a single tile. Terrain effects that repeat (burning ground, ice, mud, bog, webs, smoke, fog, poison gas,
+              magical darkness) are under <b>Marks and effects</b>; most let the floor show through, so lay them over it. They are only pictures: the rules do
+              not know they are there. The tiles line up with the map, so two areas side by side join without a seam. Pull any side or corner of a placed one to
+              cover more or less. Your own pictures repeat too: set <b>Repeats</b> in the Upload dialog or a placed one's properties.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

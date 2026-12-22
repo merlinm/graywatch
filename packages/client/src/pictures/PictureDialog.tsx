@@ -256,7 +256,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                     /* A floor or a path is scenery, until set by hand. */
                     if (t && !sceneryTouched) setScenery(true);
                   }}
-                  title="Laid in tiles to cover an area, the art never stretched; 5 ft for most, 1 ft for fine paths and walls"
+                  title="Laid in tiles to cover an area, the art never stretched; how big one tile of the art is on the map (5 ft for most)"
                 >
                   <option value={0}>No: drawn once</option>
                   {Array.from({ length: TILE_FT.max - TILE_FT.min + 1 }, (_, i) => TILE_FT.min + i).map((ft) => (

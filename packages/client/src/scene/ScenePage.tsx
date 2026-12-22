@@ -552,8 +552,6 @@ export function ScenePage({
     /* The GM's drag is put there for everyone; the viewer's own drag is where they dropped it already. */
     if (e.payload.instant || ownDrag.current.has(e.payload.creatureId)) return null;
     const cr = (staged()?.creatures[e.payload.creatureId] ?? fullRef.current?.creatures[e.payload.creatureId])!;
-    /* The GM putting a player's token somewhere out of combat: it is just there. */
-    if (e.payload.gm && !cr.inCombat) return null;
     const cells = [e.payload.from, ...e.payload.path];
     /* Its cost, or (the engine off, a free move: costed 0) its length, so every walk goes at the same pace. */
     const ft = Number(e.payload.costFt) || cells.slice(1).reduce((n, c, i) => n + Math.hypot(c.x - cells[i]!.x, c.y - cells[i]!.y), 0);
@@ -2722,7 +2720,7 @@ export function ScenePage({
   }
 
   const hint = (() => {
-    if (placingImage?.tile) return 'Drag on the map to cover an area with it; a click lays one tile (Shift: by the foot; Esc: stop).';
+    if (placingImage?.tile) return 'Drag on the map to cover an area with it; a click lays one tile (it snaps to whole feet; Esc: stop).';
     if (placingImage) return 'Click where the picture goes (Esc: stop).';
     if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
     if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
@@ -3382,12 +3380,7 @@ export function ScenePage({
             range={rangeShade}
             dice={rolling}
             walks={walks}
-            walksFor={(id) => {
-              /* The GM's move of a player's token out of combat is a jump: it lands at once. */
-              const cr = board.creatures[id];
-              const jump = gm && !!cr && !cr.inCombat && cr.controller !== null && cr.controller !== String(me.accountId);
-              return !freeHand && !jump && walks_(id);
-            }}
+            walksFor={(id) => !freeHand && walks_(id)}
             walkSeen={
               sight && fogView
                 ? (cr) => partyMember(cr) || inSight(sight, board.map, { ...cr, pos: { x: Math.round(cr.pos.x), y: Math.round(cr.pos.y) } })

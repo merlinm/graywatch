@@ -13,21 +13,16 @@ const PX = 10;
 export type ImageHandle = 'move' | 'rot' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
 export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look' | 'tile'>;
 
-/**
- * The step a repeating picture snaps to: a 5-ft square for tiles of 5 ft or more, a foot for finer ones; with `free`
- * (Shift), a foot, or a tenth for finer ones.
- */
-export const tileStep = (tile: number, free: boolean) => (free ? (tile >= 5 ? 1 : 0.1) : tile >= 5 ? 5 : 1);
+/** The step a repeating picture snaps to as it is drawn, sized or moved: a whole foot, whatever its tiles; with `free` (Shift), a tenth. */
+export const tileStep = (free: boolean) => (free ? 0.1 : 1);
 
 /**
  * Where a picture clicked onto the map goes: its left and top edges on whole feet, about the spot clicked; a
- * repeating one, one tile's worth on the square (or foot) clicked.
+ * repeating one, one tile's worth with its top left corner on the foot clicked.
  */
 export function clickedBox(w: number, h: number, tile: number | undefined, p: { x: number; y: number }) {
   if (tile) {
-    const st = tileStep(tile, false);
-    const side = Math.max(st, tile);
-    return { x: Math.floor(p.x / st) * st + side / 2, y: Math.floor(p.y / st) * st + side / 2, w: side, h: side };
+    return { x: Math.floor(p.x) + tile / 2, y: Math.floor(p.y) + tile / 2, w: tile, h: tile };
   }
   return { x: Math.round(p.x + 0.5 - w / 2) + w / 2, y: Math.round(p.y + 0.5 - h / 2) + h / 2, w, h };
 }
@@ -159,7 +154,7 @@ const tenth = (v: number) => Math.round(v * 10) / 10;
  * is sized, and it turns in steps of 5 degrees. A picture is never
  * stretched: it keeps its shape as it is sized. A repeating one is sized
  * by any side or corner, its art not stretched but laid in more tiles or
- * fewer, its edges snapping to the map's squares (tileStep).
+ * fewer, its edges snapping to whole feet (tileStep).
  */
 export function dragImage(
   m: ImageShape,
@@ -183,7 +178,7 @@ export function dragImage(
     let x = m.x + to.x - from.x;
     let y = m.y + to.y - from.y;
     /* Its left and top edges (as if unturned) on whole feet, or a repeating one's on its step. */
-    const st = m.tile ? tileStep(m.tile, opt.free) : opt.free ? 0 : 1;
+    const st = m.tile ? tileStep(opt.free) : opt.free ? 0 : 1;
     if (st) {
       x = Math.round((x - m.w / 2) / st) * st + m.w / 2;
       y = Math.round((y - m.h / 2) / st) * st + m.h / 2;
@@ -207,7 +202,7 @@ export function dragImage(
   let h = m.h;
   if (m.tile) {
     /* A repeating one: each side pulled on its own, the moving edge on the map's squares (as if unturned, its length on them). */
-    const st = tileStep(m.tile, opt.free);
+    const st = tileStep(opt.free);
     const snap = (v: number) => Math.round(v / st) * st;
     const len = (anchor: number, at: number, pull: number, centre: number) =>
       Math.min(400, Math.max(st, tenth(rot ? snap((at - anchor) * pull) : (snap(centre + at) - (centre + anchor)) * pull)));

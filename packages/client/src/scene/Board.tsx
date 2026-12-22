@@ -334,7 +334,7 @@ export interface BoardProps {
   } | null;
   /**
    * A repeating picture the GM has armed: a drag on the map covers an area with it, its edges on the map's squares (its
-   * tileStep; Shift: by the foot); a click still places it (onPoint). Null: none armed.
+   * whole feet; Shift: tenths); a click still places it (onPoint). Null: none armed.
    */
   drawArea?: { tile: number; src: string; onArea(r: { x: number; y: number; w: number; h: number }): unknown } | null;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
@@ -5521,10 +5521,10 @@ export function Board(props: BoardProps) {
     const [ay, by] = [from.y, to.y].sort((a, b) => a - b) as [number, number];
     return { from: { x: at(ax, map.width, false), y: at(ay, map.height, false) }, to: { x: at(bx, map.width, true), y: at(by, map.height, true) } };
   };
-  /* The area the armed repeating picture covers, corner to corner: every square (or foot) the drag went over, on the map. */
+  /* The area the armed repeating picture covers, corner to corner: every foot the drag went over, on the map. */
   const areaBox = (a: { from: { x: number; y: number }; to: { x: number; y: number }; free: boolean }) => {
     if (!props.drawArea) return null;
-    const st = tileStep(props.drawArea.tile, a.free);
+    const st = tileStep(a.free);
     const span = (u: number, v: number, n: number) => {
       const lo = Math.max(0, Math.floor(Math.min(u, v) / st) * st);
       const hi = Math.min(n, Math.max(lo + st, Math.ceil(Math.max(u, v) / st) * st));

@@ -372,28 +372,12 @@
    "tile": 5
   },
   {
-   "file": "tile-cobblestone-fine.svg",
-   "name": "Cobblestone, fine",
-   "category": "ground",
-   "w": 1,
-   "h": 1,
-   "tile": 1
-  },
-  {
    "file": "tile-flagstone.svg",
    "name": "Flagstone",
    "category": "ground",
    "w": 5,
    "h": 5,
    "tile": 5
-  },
-  {
-   "file": "tile-flagstone-fine.svg",
-   "name": "Flagstone, fine",
-   "category": "ground",
-   "w": 1,
-   "h": 1,
-   "tile": 1
   },
   {
    "file": "tile-brick.svg",
@@ -404,14 +388,6 @@
    "tile": 5
   },
   {
-   "file": "tile-brick-fine.svg",
-   "name": "Brick, fine",
-   "category": "ground",
-   "w": 1,
-   "h": 1,
-   "tile": 1
-  },
-  {
    "file": "tile-planks.svg",
    "name": "Wooden planks",
    "category": "ground",
@@ -420,28 +396,12 @@
    "tile": 5
   },
   {
-   "file": "tile-planks-fine.svg",
-   "name": "Wooden planks, fine",
-   "category": "ground",
-   "w": 1,
-   "h": 1,
-   "tile": 1
-  },
-  {
    "file": "tile-dirt.svg",
    "name": "Packed dirt",
    "category": "ground",
    "w": 5,
    "h": 5,
    "tile": 5
-  },
-  {
-   "file": "tile-dirt-fine.svg",
-   "name": "Packed dirt, fine",
-   "category": "ground",
-   "w": 1,
-   "h": 1,
-   "tile": 1
   },
   {
    "file": "tile-rough-stone.svg",
@@ -496,6 +456,122 @@
    "file": "tile-shingles.svg",
    "name": "Shingles",
    "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5,
+   "layer": "over"
+  },
+  {
+   "file": "tile-fire.svg",
+   "name": "Burning ground",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-lava.svg",
+   "name": "Lava",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-ice.svg",
+   "name": "Ice",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-snow.svg",
+   "name": "Snow",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-mud.svg",
+   "name": "Mud",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-bog.svg",
+   "name": "Bog",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-acid.svg",
+   "name": "Acid pool",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-rubble.svg",
+   "name": "Rubble field",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-brambles.svg",
+   "name": "Brambles",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-webs.svg",
+   "name": "Thick webs",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-smoke.svg",
+   "name": "Smoke",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5,
+   "layer": "over"
+  },
+  {
+   "file": "tile-fog.svg",
+   "name": "Fog",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5,
+   "layer": "over"
+  },
+  {
+   "file": "tile-poison-gas.svg",
+   "name": "Poison gas",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5,
+   "layer": "over"
+  },
+  {
+   "file": "tile-darkness.svg",
+   "name": "Magical darkness",
+   "category": "effects",
    "w": 5,
    "h": 5,
    "tile": 5,

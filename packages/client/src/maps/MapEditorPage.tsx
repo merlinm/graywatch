@@ -622,7 +622,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 {placingImage && (
                   <p className="hud-armed small">
                     {placingImage.tile
-                      ? 'Drag on the map to cover an area with it; a click lays one tile (Shift: by the foot). Esc to stop.'
+                      ? 'Drag on the map to cover an area with it; a click lays one tile (it snaps to whole feet). Esc to stop.'
                       : 'Click the map where it goes. Esc to stop.'}
                   </p>
                 )}

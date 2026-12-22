@@ -7465,7 +7465,7 @@ const HANDLERS: Handlers = {
     if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
     if (!pathfinding(c) || who.ethereal) return freeMove(c, who, i.path, false);
     const check = checkPath(board(c), who, i.path);
-    /* The GM moving a player's token: marked, so the table sees it put there, not walk. */
+    /* The GM moving a player's token: marked, so it ends nothing that holds while the creature keeps still. */
     const gm = c.actor.role === 'gm' && who.controller !== null && who.controller !== c.actor.userId;
     scene(c, {
       type: 'moved',
