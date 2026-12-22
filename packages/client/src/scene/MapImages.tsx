@@ -5,7 +5,7 @@
  * them: moving, sizing from a corner or a side, and turning.
  */
 
-import { tokenAt, tokenSide, type MapImage } from '@graywatch/engine';
+import { carries, rideTo, tokenAt, tokenSide, turnBy, type MapImage, type Pose } from '@graywatch/engine';
 
 /** Board pixels a foot (Board's PX). */
 const PX = 10;
@@ -31,64 +31,60 @@ export const turnedCell = (p: { x: number; y: number }, cx: number, cy: number, 
 };
 
 /** A piece that can carry what stands on it: one the GM moves about (not scenery), and not itself a token. */
-export const carrier = (m: MapImage) => !m.scenery && !isToken(m);
+export const carrier = (m: MapImage) => carries(m);
 
-/** Whether a point (feet) is on a picture, as it is turned. */
-export const onPicture = (m: ImageShape, p: { x: number; y: number }) => {
-  const q = localOf(m, p);
-  return Math.abs(q.x) <= m.w / 2 && Math.abs(q.y) <= m.h / 2;
-};
-
-/** What rides a piece: the creatures whose middle is on it, and the token pieces likewise. */
-export function ridersOf(piece: MapImage, creatures: { id: string; pos: { x: number; y: number } }[], images: MapImage[]): string[] {
-  if (!carrier(piece)) return [];
-  return [
-    ...creatures.filter((cr) => onPicture(piece, { x: cr.pos.x + 0.5, y: cr.pos.y + 0.5 })).map((cr) => cr.id),
-    ...images.filter((m) => m.id !== piece.id && isToken(m) && !m.scenery && onPicture(piece, m)).map((m) => m.id),
-  ];
-}
-
-/** A piece carried, as the table watches it: it turns where it stands, then glides there, its riders with it. */
+/**
+ * A piece carried, as the table watches it: at each waypoint it turns where
+ * it stands to face the next, then goes on to it, its riders with it.
+ */
 export interface Carry {
   id: number;
   pieceId: string;
-  from: { x: number; y: number; rot: number };
-  to: { x: number; y: number; rot: number };
+  from: Pose;
+  path: Pose[];
   creatures: { id: string; from: { x: number; y: number } }[];
   pieces: { id: string; from: { x: number; y: number } }[];
   start: number;
-  turnMs: number;
-  glideMs: number;
+  /** Each leg's turn and run (ms). */
+  legs: { turnMs: number; runMs: number }[];
 }
 
-/** The shortest way round from one turn to another, in degrees (-180 to 180). */
-export const turnBy = (from: number, to: number) => ((((to - from) % 360) + 540) % 360) - 180;
+/** How each leg of a carry takes its time: a quarter turn in 0.4 s; the run at the pace given (ms a foot, at least 0.2 s). */
+export const carryLegs = (from: Pose, path: Pose[], msPerFt: number) =>
+  path.map((p, i) => {
+    const was = i ? path[i - 1]! : from;
+    return { turnMs: Math.round((Math.abs(turnBy(was.rot, p.rot)) / 90) * 400), runMs: Math.max(200, Math.hypot(p.x - was.x, p.y - was.y) * msPerFt) };
+  });
 
-/** How a turn and a glide of so many feet take their time: a quarter turn in 0.4 s; the glide at the pace given (ms a foot, at least 0.4 s). */
-export const carryTimes = (deg: number, ft: number, msPerFt: number) => ({
-  turnMs: Math.round((Math.abs(deg) / 90) * 400),
-  glideMs: ft ? Math.max(400, ft * msPerFt) : 0,
-});
+/** How long a carry takes, all told (ms). */
+export const carryMs = (k: Pick<Carry, 'legs'>) => k.legs.reduce((t, l) => t + l.turnMs + l.runMs, 0);
 
 /**
  * Where a carried piece is at a time, and where a point that rides it is:
- * the piece turns round its middle first, then goes straight to its end,
- * easing in and out. Null once it is over.
+ * leg by leg, a turn round its middle, then straight on, easing in and out.
+ * Null once it is over.
  */
 export function carryAt(k: Carry, now: number): { x: number; y: number; rot: number; ride: (p: { x: number; y: number }) => { x: number; y: number } } | null {
-  const t = now - k.start;
-  if (t >= k.turnMs + k.glideMs) return null;
+  let t = now - k.start;
+  if (t >= carryMs(k)) return null;
   const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-  const deg = turnBy(k.from.rot, k.to.rot);
-  const turned = deg * ease(k.turnMs ? t / k.turnMs : 1);
-  const g = ease(k.glideMs ? (t - k.turnMs) / k.glideMs : 1);
-  const [x, y] = [k.from.x + (k.to.x - k.from.x) * g, k.from.y + (k.to.y - k.from.y) * g];
-  const a = (turned * Math.PI) / 180;
-  const ride = (p: { x: number; y: number }) => {
-    const [ox, oy] = [p.x - k.from.x, p.y - k.from.y];
-    return { x: x + ox * Math.cos(a) - oy * Math.sin(a), y: y + ox * Math.sin(a) + oy * Math.cos(a) };
-  };
-  return { x, y, rot: k.from.rot + turned, ride };
+  let was = k.from;
+  let pose = k.from;
+  for (let i = 0; i < k.path.length; i++) {
+    const to = k.path[i]!;
+    const { turnMs, runMs } = k.legs[i]!;
+    if (t < turnMs + runMs) {
+      const rot = was.rot + turnBy(was.rot, to.rot) * ease(turnMs ? t / turnMs : 1);
+      const g = ease((t - turnMs) / runMs);
+      pose = { x: was.x + (to.x - was.x) * g, y: was.y + (to.y - was.y) * g, rot };
+      break;
+    }
+    t -= turnMs + runMs;
+    was = to;
+    pose = to;
+  }
+  const now_ = pose;
+  return { ...now_, ride: (p) => rideTo(p, k.from, now_) };
 }
 
 /** A point (feet) in the picture's own frame: from its middle, before it is turned. */

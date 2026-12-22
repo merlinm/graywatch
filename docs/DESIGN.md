@@ -210,15 +210,32 @@ the answer then leaves it, or glides it (a quarter second) to where the rules
 put it, cut short or refused. A GM's drag is `move {instant}`: the same rules,
 but its `moved` events carry `instant` and no one watches it walk; the GM's
 right click still walks. A loose piece picked brings its riders into the group
-(creatures and token pieces whose middle is on it, `ridersOf`). The GM's right
-click with it picked is one `moves {place, carry, images: turn+shift}`: the
-piece turns so the top of its picture faces the way it goes (the front of
-anything that travels is drawn at the top: the library's cart and wagon are),
-then shifts, the riders set down turned and shifted with it (as `gm.set`,
-reason `carried`, not logged). `piece.carried` (drawing only, sent first) says
-how they all stood, so every client draws the turn (a quarter turn in 0.4 s)
-and the glide (at walking pace) with the riders on board; a hidden piece's is
-not sent to players.
+(creatures and token pieces whose middle is on it, `ridersOf`, carry.ts).
+
+**Carried pieces.** A piece has a shape: the cells of its art that are drawn,
+with what they wall in (a flood fill from the edge through empty cells), at
+most 32 a side, kept on it (`MapImage.shape`) and stretched with it. The GM's
+client works it out from the art when the piece is put down, and for loose
+pieces without one when the GM opens the scene (`pieces.shape`); without one,
+the whole box counts. The GM's right click with a piece picked carries it as
+a token's move goes: the client plans (`planCarry`) and the server checks
+(`checkCarry`) with the same sweep, `piece.carry {id, path}` (outside combat).
+The piece goes straight between waypoints, the top of its picture to the fore
+(so it never backs up), and turns where it stands at each, checked at every
+sixteenth of a turn and halfway between. A cell is under it if its middle is
+on the shape. Walls, closed doors, the map's edge and ledges stop it, and so
+do creatures not of its riders' side (one side among them, if they share
+one); it may pass its riders' friends but not end on them. Put down where it
+doesn't fit, it gets out freely within its reach. The plan searches where its
+middle is (whole feet from where it starts) and which of sixteen ways it
+faces (the eight neighbours and the knight's steps), A* leaning 1.5 toward the
+goal, guided by its middle's own walking distance, then tries a straight last
+run from near the goal and straightens the way. `piece.carried` (drawing only,
+sent first; a hidden piece's not to players) gives its pose at each waypoint;
+every client plays each leg as a turn (a quarter in 0.4 s) and a run (at
+walking pace), riders aboard. The riders are then set down turned and shifted
+with it (`gm.set`, reason `carried`, not logged); with the rules off it goes
+straight, through anything.
 
 **Summons and hirelings.** The GM hands a monster token to a player from its
 sheet ("Played by"): `gm.set {controller}` with the player's user id, or `null`

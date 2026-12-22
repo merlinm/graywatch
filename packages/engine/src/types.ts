@@ -1793,6 +1793,11 @@ export interface MapImage {
    * clicked. Players see it while one of them can see it.
    */
   sign?: PieceSign;
+  /**
+   * Where its art is drawn, for a piece carried about: cells of the picture
+   * (with what they wall in), as carry.ts keeps them. Missing: all its box.
+   */
+  shape?: string;
 }
 export interface PieceLight {
   /** Bright light out to this, dim for `dimFt` beyond: whole feet, 0 to 120 each. */
@@ -2320,6 +2325,8 @@ export type SceneIntent =
       look?: ImageLook;
       light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
       sign?: PieceSign | null;
+      /** Its shape (MapImage.shape); null: all its box. */
+      shape?: string | null;
     }
   /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
   | {
@@ -2338,6 +2345,8 @@ export type SceneIntent =
       /** Null: it gives no more light, or is no longer a sign. */
       light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
       sign?: PieceSign | null;
+      /** Its shape (MapImage.shape); null: all its box. */
+      shape?: string | null;
       to?: 'front' | 'back';
     }
   /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */
@@ -2540,13 +2549,15 @@ export type SceneIntent =
       instant?: boolean;
       /** The pictures go along: shifted, or turned round (cx, cy) and then (dx, dy) shifted. */
       images?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number; dx?: number; dy?: number };
-      /**
-       * A piece carrying what stands on it (GM): the table sees it turn and
-       * glide there, its riders (the creatures moved, the other pictures)
-       * going with it. It is one of `images`; the moves are `place`.
-       */
-      carry?: string;
     }
+  /**
+   * A loose piece carried along a way, what stands on it with it (GM, outside
+   * combat): `path` is where its middle goes, in whole feet from where it is,
+   * waypoint by waypoint; it turns to face each run (checkCarry).
+   */
+  | { type: 'piece.carry'; id: string; path: { x: number; y: number }[] }
+  /** Pieces' shapes, worked out from their art by the GM's client (GM). */
+  | { type: 'pieces.shape'; shapes: Record<string, string> }
   | { type: 'stand'; creatureId: string }
   /** `bonus`: as a bonus action (a Dash, for a creature with CreatureTraits.bonusDash); for one with Cunning Action, a free Dash or Disengage. */
   /** `ki`: with `bonus`, for 1 ki (a monk's Patient Defense, Dodge; Step of the Wind, Dash or Disengage). */
@@ -3012,14 +3023,16 @@ export type SceneEvent =
   | { type: 'screen.fx'; kind: ScreenFx }
   /**
    * Drawing only: a piece is carried from one place and turn to another,
-   * with its riders as they stood (the image.set and the GM's moves after it
-   * put them there). `hidden`: the piece is hidden from the players.
+   * along `path` (its pose at each waypoint: it turns there, then goes
+   * straight on to the next), with its riders as they stood (the image.set
+   * and the GM's moves after it put them there). `hidden`: the piece is
+   * hidden from the players.
    */
   | {
       type: 'piece.carried';
       id: string;
       from: { x: number; y: number; rot: number };
-      to: { x: number; y: number; rot: number };
+      path: { x: number; y: number; rot: number }[];
       creatures: { id: string; from: Cell }[];
       pieces: { id: string; from: { x: number; y: number } }[];
       hidden?: true;

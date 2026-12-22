@@ -6,7 +6,20 @@
  */
 
 import { Gloom } from './Gloom';
-import { carrier, carryAt, dragImage, imageAt, ImageHandles, ImageLayer, isToken, turnedCell, underCover, type Carry, type ImageHandle } from './MapImages';
+import {
+  carrier,
+  carryAt,
+  carryMs,
+  dragImage,
+  imageAt,
+  ImageHandles,
+  ImageLayer,
+  isToken,
+  turnedCell,
+  underCover,
+  type Carry,
+  type ImageHandle,
+} from './MapImages';
 import {
   statusOf,
   pieceLights,
@@ -36,6 +49,7 @@ import {
   type MapObject,
   isHostile,
   isAlive,
+  facing,
   LIGHTS,
   type LightLevel,
   type Sigil,
@@ -237,6 +251,8 @@ export interface BoardProps {
   onStrike?(attackerId: string, targetId: string, plan: StrikePlan, dragged: boolean): unknown;
   /** The GM's right click with a piece picked: it goes there, carrying the rest of the group. */
   onCarry?(pieceId: string, to: { x: number; y: number }): unknown;
+  /** The GM's picked piece's way to where the pointer is (feet: where its middle goes), drawn with the piece as it would end; no path: a cross. */
+  carryPreview?: { pieceId: string; to: { x: number; y: number }; path: { x: number; y: number }[] | null } | null;
   /** Pieces carried now, with their riders: drawn on their way. */
   carries?: Carry[];
   /**
@@ -2983,7 +2999,7 @@ export function Board(props: BoardProps) {
     const end = Math.max(
       ...shoves.map((f) => f.start + f.delay + f.duration),
       ...walks.map((w) => w.start + w.duration),
-      ...carries.map((k) => k.start + k.turnMs + k.glideMs),
+      ...carries.map((k) => k.start + carryMs(k)),
       ...glides.map((g) => g.start + GLIDE_MS),
     );
     let raf = 0;
@@ -5312,6 +5328,7 @@ export function Board(props: BoardProps) {
         <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
       ))}
       {pathMarks()}
+      {carryMarks()}
       {doorMarks()}
       {swords && <Swords x={swords.x} y={swords.y} />}
       {ruler && <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />}
@@ -5392,6 +5409,42 @@ export function Board(props: BoardProps) {
             />
           </g>
         )}
+      </g>
+    );
+  };
+  /* A carried piece's way (yellow), and the piece faint where it would end, facing the last run; or a red cross: no way there. */
+  const carryMarks = () => {
+    const cp = props.carryPreview;
+    const piece = cp && props.images?.find((m) => m.id === cp.pieceId);
+    if (!cp || !piece || props.carries?.some((k) => k.pieceId === piece.id)) return null;
+    if (!cp.path?.length)
+      return (
+        <g pointerEvents="none" data-testid="carry-no">
+          <circle cx={cp.to.x * PX} cy={cp.to.y * PX} r={10} fill="#fffdf8" stroke="#e03131" strokeWidth={2} />
+          <path d={`M${cp.to.x * PX - 4.5} ${cp.to.y * PX - 4.5}l9 9m0 -9l-9 9`} stroke="#e03131" strokeWidth={2.6} strokeLinecap="round" />
+        </g>
+      );
+    const pts = [piece, ...cp.path];
+    const last = pts[pts.length - 1]!;
+    const prev = pts[pts.length - 2]!;
+    const rot = facing(last.x - prev.x, last.y - prev.y);
+    const points = pts.map((p) => `${p.x * PX},${p.y * PX}`).join(' ');
+    return (
+      <g pointerEvents="none" data-testid="carry-way">
+        {props.imageSrc && (
+          <image
+            href={props.imageSrc(piece.art)}
+            x={(last.x - piece.w / 2) * PX}
+            y={(last.y - piece.h / 2) * PX}
+            width={piece.w * PX}
+            height={piece.h * PX}
+            preserveAspectRatio="none"
+            transform={`rotate(${rot} ${last.x * PX} ${last.y * PX})`}
+            opacity={0.4}
+          />
+        )}
+        <polyline points={points} fill="none" stroke="#111" strokeWidth={5} strokeLinecap="round" opacity={0.45} />
+        <polyline points={points} fill="none" stroke="#ffc61a" strokeWidth={3} strokeDasharray="6 4" />
       </g>
     );
   };
@@ -5677,6 +5730,7 @@ export function Board(props: BoardProps) {
               <rect key={`${r.x},${r.y}`} x={r.x * PX} y={r.y * PX} width={PX} height={PX} fill="rgba(230,120,20,0.35)" />
             ))}
             {pathMarks()}
+            {carryMarks()}
             {drag &&
               board.creatures[drag.id] &&
               (reachShade ? (

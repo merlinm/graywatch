@@ -185,6 +185,7 @@ import {
 } from './types';
 import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
 import { adoptedPieces, tokenAt, tokenSide } from './pieces';
+import { checkCarry, isShape, rideTo, ridersOf } from './carry';
 import { lightCells, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
 
@@ -596,7 +597,8 @@ function labelOf(c: Ctx, was: MapLabel, ch: { pos?: Cell; text?: string; more?: 
 const tenth = (v: number) => Math.round(v * 10) / 10;
 
 /** A picture as `ch` leaves it: its middle on the map, its size, how far it is turned, its layer, name and whether players may see it. */
-type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign'>> & {
+type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign' | 'shape'>> & {
+  shape?: string | null;
   light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
   sign?: MapImage['sign'] | null;
 };
@@ -664,6 +666,11 @@ function imageOf(c: Ctx, was: MapImage, ch: ImageChange): MapImage {
       if (more.length > LABEL_LIMITS.more) fail('invalid', `at most ${LABEL_LIMITS.more} letters when clicked`);
       out.sign = more ? { more } : {};
     }
+  }
+  if (ch.shape !== undefined) {
+    if (ch.shape === null) delete out.shape;
+    else if (isShape(ch.shape)) out.shape = ch.shape;
+    else fail('invalid', "a shape is a piece's cells as carry.ts keeps them");
   }
   if (out.sign && !out.name) fail('invalid', 'a sign needs some words on it: its name');
   if (out.look === 'token') {
@@ -7449,30 +7456,7 @@ const HANDLERS: Handlers = {
     const pics = i.images;
     if (!Array.isArray(i.moves) || (!i.moves.length && !pics) || i.moves.length > MAX_GROUP) fail('invalid', `a group is 1 to ${MAX_GROUP} moves`);
     if (new Set(i.moves.map((m) => m?.creatureId)).size !== i.moves.length) fail('invalid', 'each creature moves once');
-    if (i.place || i.carry !== undefined) gmOnly(c);
-    /* A piece carried: how it and its riders stood, for the table to see it go (sent before what puts them there). */
-    if (i.carry !== undefined) {
-      if (!i.place && i.moves.length) fail('invalid', 'riders are put down by the GM (place)');
-      const piece = (c.w.scene.images ?? []).find((m) => m.id === i.carry) ?? fail('invalid', 'no such picture');
-      if (!pics || typeof pics !== 'object' || !Array.isArray(pics.ids) || !pics.ids.includes(piece.id))
-        fail('invalid', 'the piece carried goes with the pictures');
-      const after = structuredClone(c.w);
-      const quiet: Ctx = { ...c, w: after, emit: (r) => applyRouted(after, r) };
-      moveImages(quiet, pics!);
-      const to = (after.scene.images ?? []).find((m) => m.id === piece.id)!;
-      scene(c, {
-        type: 'piece.carried',
-        id: piece.id,
-        from: { x: piece.x, y: piece.y, rot: piece.rot ?? 0 },
-        to: { x: to.x, y: to.y, rot: to.rot ?? 0 },
-        creatures: i.moves.flatMap((m) => {
-          const cr = board(c).creatures[m?.creatureId];
-          return cr ? [{ id: cr.id, from: { ...cr.pos } }] : [];
-        }),
-        pieces: (c.w.scene.images ?? []).filter((m) => m.id !== piece.id && pics!.ids.includes(m.id)).map((m) => ({ id: m.id, from: { x: m.x, y: m.y } })),
-        ...(piece.hidden ? { hidden: true as const } : {}),
-      });
-    }
+    if (i.place) gmOnly(c);
     /* The pictures first: they go all together, or the whole move is refused. */
     if (pics) {
       if (typeof pics !== 'object') fail('invalid', 'images lists the pictures that go along');
@@ -7500,7 +7484,7 @@ const HANDLERS: Handlers = {
             type: 'gm.set',
             targetId: m?.creatureId,
             set: { pos: to ? { x: to.x, y: to.y } : undefined },
-            reason: i.carry !== undefined ? 'carried' : 'moved by the GM',
+            reason: 'moved by the GM',
           });
         } else HANDLERS.move(one, { type: 'move', creatureId: m?.creatureId, path: m?.path, ...(i.instant ? { instant: true } : {}) });
       } catch (err) {
@@ -7512,6 +7496,73 @@ const HANDLERS: Handlers = {
       moved++;
     }
     if (!moved) throw refused!;
+  },
+
+  'piece.carry'(c, i) {
+    gmOnly(c);
+    if (c.w.scene.mode === 'combat' && engineOn(c)) fail('wrong_mode', 'a piece is carried only outside combat');
+    const images = c.w.scene.images ?? [];
+    const piece = images.find((m) => m.id === i.id) ?? fail('invalid', 'no such picture');
+    const b = board(c);
+    /* With the rules off, it goes where it is sent, through anything. */
+    const check = engineOn(c)
+      ? checkCarry(b, images, piece.id, i.path)
+      : (() => {
+          const k = checkCarry({ ...b, map: { ...b.map, terrain: '.'.repeat(b.map.terrain.length) }, heights: null, creatures: {} }, images, piece.id, i.path);
+          return { ...k, riders: ridersOf(piece, Object.values(b.creatures), images) };
+        })();
+    const from = check.poses[0]!;
+    const to = check.poses[check.poses.length - 1]!;
+    const riders = check.riders.creatures.map((id) => b.creatures[id]!);
+    const pieces = images.filter((m) => check.riders.pieces.includes(m.id));
+    scene(c, {
+      type: 'piece.carried',
+      id: piece.id,
+      from,
+      path: check.poses.slice(1),
+      creatures: riders.map((cr) => ({ id: cr.id, from: { ...cr.pos } })),
+      pieces: pieces.map((m) => ({ id: m.id, from: { x: m.x, y: m.y } })),
+      ...(piece.hidden ? { hidden: true as const } : {}),
+    });
+    const put = (m: MapImage, ch: ImageChange) => {
+      const image = imageOf(c, m, ch);
+      if (JSON.stringify(image) !== JSON.stringify(m)) scene(c, { type: 'image.set', id: m.id, image });
+    };
+    put(piece, { x: to.x, y: to.y, rot: to.rot });
+    for (const m of pieces) put(m, rideTo(m, from, to));
+    for (const cr of riders) {
+      const p = rideTo({ x: cr.pos.x + 0.5, y: cr.pos.y + 0.5 }, from, to);
+      const at = { x: Math.round(p.x - 0.5), y: Math.round(p.y - 0.5) };
+      if (at.x === cr.pos.x && at.y === cr.pos.y) continue;
+      /* Each on a copy: one that can't be put there stays. */
+      const w = structuredClone(c.w);
+      const events: Routed[] = [];
+      const one: Ctx = { ...c, w, emit: (r) => (events.push(r), applyRouted(w, r)) };
+      try {
+        HANDLERS['gm.set'](one, { type: 'gm.set', targetId: cr.id, set: { pos: at }, reason: 'carried' });
+      } catch (err) {
+        if (!(err instanceof RuleError)) throw err;
+        continue;
+      }
+      for (const r of events) c.emit(r);
+    }
+  },
+
+  'pieces.shape'(c, i) {
+    gmOnly(c);
+    const images = c.w.scene.images ?? [];
+    if (!i.shapes || typeof i.shapes !== 'object') fail('invalid', 'shapes are pictures and their shapes');
+    const entries = Object.entries(i.shapes);
+    if (!entries.length || entries.length > IMAGE_LIMITS.count) fail('invalid', 'shapes are pictures and their shapes');
+    let changed = 0;
+    for (const [id, shape] of entries) {
+      const was = images.find((m) => m.id === id) ?? fail('invalid', 'no such picture');
+      if (!isShape(shape)) fail('invalid', "a shape is a piece's cells as carry.ts keeps them");
+      if (was.shape === shape) continue;
+      scene(c, { type: 'image.set', id: was.id, image: { ...was, shape } });
+      changed++;
+    }
+    if (!changed) fail('invalid', 'nothing to change');
   },
 
   stand(c, i) {

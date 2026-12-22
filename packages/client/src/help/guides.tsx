@@ -727,11 +727,13 @@ const GM_GUIDE: HelpGuide = {
               one. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the tokens, so
               they move together; a click on one picks it out alone, and Shift-click adds or drops one. The knob above a group of two or more turns it all:
               pictures turn with it, and tokens go round as near their places as they fit. A loose picture you pick brings along what stands on it (tokens and
-              token pieces whose middle is on it): drag it and they come too. <b>Right-click</b> the ground with it picked and it turns to face that way, then
-              glides there with them aboard, a boat or a cart on its way, for everyone to watch; draw the front of anything that travels at the top of its
-              picture. Scenery stays put except from the Map tab. Set the picked one's <b>Look</b> to <b>Token</b> to draw it as a round token (a crate, a
-              statue): it stands on the squares like a creature, never turned. Drag one of its four grips to size it, from a quarter square (2.5 ft) up to six
-              squares; a small one shows its name only while picked.
+              token pieces whose middle is on it): drag it and they come too. <b>Right-click</b> the ground with it picked and it goes there as a token would,
+              round walls, closed doors, ledges and anyone not on its riders' side (the way shows in yellow as you point, the piece faint where it would end; a
+              red cross: no way there), its front always the way it goes, turning where it has room, with them aboard, for everyone to watch. Only what is drawn
+              counts: a rowboat's empty corners pass by a wall. It never backs up, so a long one needs room to turn round. Draw the front of anything that
+              travels at the top of its picture. Scenery stays put except from the Map tab. Set the picked one's <b>Look</b> to <b>Token</b> to draw it as a
+              round token (a crate, a statue): it stands on the squares like a creature, never turned. Drag one of its four grips to size it, from a quarter
+              square (2.5 ft) up to six squares; a small one shows its name only while picked.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

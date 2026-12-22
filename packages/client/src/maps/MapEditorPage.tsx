@@ -355,9 +355,10 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setDraft((d) => {
       if (!d) return d;
       if (i.type === 'image.add') {
-        const { type: _t, light, sign, ...m } = i;
+        const { type: _t, light, sign, shape, ...m } = i;
         const made: Omit<MapImage, 'id'> = {
           ...m,
+          ...(shape ? { shape } : {}),
           ...(light ? { light: { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? true } } : {}),
           ...(sign ? { sign } : {}),
         };
@@ -371,8 +372,10 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         return was.light ? { ...d, images: d.images.map((m, k) => (k === at ? { ...m, light: { ...was.light!, lit: i.lit } } : m)) } : d;
       if (i.type !== 'image.set') return d;
       const { type: _t, id: _id, to, ...ch } = i;
-      const { light, sign, ...plain } = ch;
+      const { light, sign, shape, ...plain } = ch;
       let now: Omit<MapImage, 'id'> = { ...was, ...plain };
+      if (shape === null) delete now.shape;
+      else if (shape) now.shape = shape;
       if (light === null) delete now.light;
       else if (light) now.light = { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? was.light?.lit ?? true };
       if (sign === null) delete now.sign;

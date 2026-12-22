@@ -24,3 +24,4 @@ export * as mapEdit from './mapedit';
 export * from './logText';
 export * from './classfile';
 export * from './guide';
+export * from './carry';

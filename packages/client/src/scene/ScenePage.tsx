@@ -76,6 +76,8 @@ import {
   type SpellDef,
   type World,
   deepEqual,
+  planCarry,
+  ridersOf,
   ownDice,
   SHOT_NAME,
   SIGIL_NAME,
@@ -136,7 +138,8 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
-import { carrier, carryTimes, ridersOf, turnBy, turnedCell, type Carry } from './MapImages';
+import { carrier, carryLegs, carryMs, turnedCell, type Carry } from './MapImages';
+import { shapeOfArt } from './pieceShape';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
 import { LoreViewer, type LoreRef } from '../lore/LoreViewer';
@@ -688,13 +691,12 @@ export function ScenePage({
           s.busy = Math.max(now, ...walksRef.current.map((x) => x.start + x.duration));
         }
         if (e.type === 'piece.carried') {
-          const k = e.payload as Omit<Carry, 'id' | 'pieceId' | 'start' | 'turnMs' | 'glideMs'> & { id: string };
+          const k = e.payload as Omit<Carry, 'id' | 'pieceId' | 'start' | 'legs'> & { id: string };
           const fighting = k.creatures.some((r) => staged()?.creatures[r.id]?.inCombat);
           const pace = PACE[(fighting ? motion.current.combat : motion.current.explore).speed] * WALK_MS_PER_FT;
-          const times = carryTimes(turnBy(k.from.rot, k.to.rot), Math.hypot(k.to.x - k.from.x, k.to.y - k.from.y), pace);
-          const made: Carry = { ...k, id: e.gpos, pieceId: k.id, start: Date.now(), ...times };
+          const made: Carry = { ...k, id: e.gpos, pieceId: k.id, start: Date.now(), legs: carryLegs(k.from, k.path, pace) };
           setCarries((cs) => [...cs.filter((x) => x.pieceId !== made.pieceId), made]);
-          setTimeout(() => setCarries((cs) => cs.filter((x) => x !== made)), times.turnMs + times.glideMs + 50);
+          setTimeout(() => setCarries((cs) => cs.filter((x) => x !== made)), carryMs(made) + 50);
         }
         const w = walkOf(e);
         if (!w) {
@@ -1452,7 +1454,10 @@ export function ScenePage({
     /* A piece picked brings what rides it: the creatures and token pieces standing on it go where it goes. */
     const riders = (sceneImages ?? [])
       .filter((m) => ids.includes(m.id) && carrier(m))
-      .flatMap((m) => ridersOf(m, Object.values(board.creatures), sceneImages ?? []));
+      .flatMap((m) => {
+        const r = ridersOf(m, Object.values(board.creatures), sceneImages ?? []);
+        return [...r.creatures, ...r.pieces];
+      });
     return [...new Set([...ids, ...riders])];
   }, [groupIds, combat, engineOff, board, sceneImages]);
   const groupable = useCallback((id: string) => !!board?.creatures[id] && (gm || mine(id)), [board, gm, mine]);
@@ -1466,10 +1471,9 @@ export function ScenePage({
     wants: { id: string; to: Cell }[],
     first: (a: { path: Cell[] }, b: { path: Cell[] }) => number,
     pics?: { ids: string[]; dx: number; dy: number } | { ids: string[]; cx: number; cy: number; deg: number; dx?: number; dy?: number },
-    carry?: string,
   ) => {
     /* Riders (a group gathered on a piece), and the GM's free hand, are set down where they go; other moves are made by the rules. */
-    const put = freeHand || carry !== undefined || (gm && !!pics?.ids.some((id) => images.some((m) => m.id === id && carrier(m))));
+    const put = freeHand || (gm && !!pics?.ids.some((id) => images.some((m) => m.id === id && carrier(m))));
     if (!board || (!wants.length && !pics)) return;
     const members = new Set(wants.map((w) => w.id));
     const taken: { pos: Cell; sizeFt: number }[] = [];
@@ -1506,7 +1510,6 @@ export function ScenePage({
       moves,
       ...(put ? { place: true } : gm ? { instant: true } : {}),
       ...(pics ? { images: pics } : {}),
-      ...(carry !== undefined ? { carry } : {}),
     }).finally(() => {
       for (const id of ids) ownDrag.current.delete(id);
     });
@@ -1539,31 +1542,44 @@ export function ScenePage({
     return placeGroup(wants, (a, b) => far(b) - far(a), pics.length ? { ids: pics, cx, cy, deg } : undefined);
   };
   /*
-   * The GM's right click with a piece picked: it turns to face the way it goes
-   * (the top of its picture is its front), then glides there, carrying the
-   * rest of the group (what stands on it, and whatever else is picked).
+   * The GM's right click with a piece picked: it goes there the way the
+   * preview shows, as a token's move does (round what is in the way, its
+   * front, the top of its picture, the way it goes), carrying what stands
+   * on it. No way there: nothing.
    */
+  const carryWay = useCallback(
+    (pieceId: string, p: { x: number; y: number }) => {
+      if (!board) return null;
+      const to = { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 };
+      const piece = sceneImages?.find((m) => m.id === pieceId);
+      if (!piece) return null;
+      /* Its middle goes in whole feet from where it is: to the nearest such point to the one asked. */
+      const at = { x: piece.x + Math.round(to.x - piece.x), y: piece.y + Math.round(to.y - piece.y) };
+      /* With pathfinding off, or the rules, straight there. */
+      if (freeMoves || engineOff) return { path: [at], ft: Math.round(Math.hypot(at.x - piece.x, at.y - piece.y)) };
+      return planCarry(board, sceneImages ?? [], pieceId, at);
+    },
+    [board, sceneImages, freeMoves, engineOff],
+  );
   const carryTo = (pieceId: string, p: { x: number; y: number }) => {
-    const piece = images.find((m) => m.id === pieceId);
-    if (!board || !piece) return;
-    const [dx, dy] = [Math.round(p.x - piece.x), Math.round(p.y - piece.y)];
-    if (!dx && !dy) return;
-    const face = (Math.atan2(dx, -dy) * 180) / Math.PI;
-    const deg = Math.round(turnBy(piece.rot ?? 0, face) * 10) / 10;
-    const pics = group.filter((id) => images.some((m) => m.id === id));
-    const wants = group
-      .filter((id) => board.creatures[id])
-      .map((id) => {
-        const t = turnedCell(board.creatures[id]!.pos, piece.x, piece.y, deg);
-        return { id, to: { x: t.x + dx, y: t.y + dy } };
-      });
-    return placeGroup(
-      wants,
-      (a, b) => along(b, dx, dy) - along(a, dx, dy),
-      { ids: [...new Set([pieceId, ...pics])], cx: piece.x, cy: piece.y, deg, dx, dy },
-      pieceId,
-    );
+    const way = carryWay(pieceId, p);
+    if (!way) return void setError('The piece has no way there.');
+    return submit({ type: 'piece.carry', id: pieceId, path: way.path });
   };
+  /* The picked piece's way to where the pointer is, for the GM's eye (none: a cross). */
+  const carryId = (() => {
+    if (!gm || action || (combat && !engineOff)) return null;
+    const ps = group.filter((id) => sceneImages?.some((m) => m.id === id && carrier(m)));
+    return ps.length === 1 ? ps[0]! : null;
+  })();
+  /* Worked out once the pointer rests (a search for a long piece can take a moment): the map never waits on it. */
+  const [carryPreview, setCarryPreview] = useState<{ pieceId: string; to: Cell; path: Cell[] | null } | null>(null);
+  useEffect(() => {
+    if (!carryId || !hover) return void setCarryPreview(null);
+    const to = { x: hover.x + 0.5, y: hover.y + 0.5 };
+    const t = setTimeout(() => setCarryPreview({ pieceId: carryId, to, path: carryWay(carryId, to)?.path ?? null }), 40);
+    return () => clearTimeout(t);
+  }, [carryId, hover, carryWay]);
   const castSpell = action?.kind === 'cast' ? spell(action.spellId) : undefined;
   /* While a spell is aimed, the map beyond its reach (from the caster's edge) is greyed out. */
   const rangeShade =
@@ -1668,6 +1684,20 @@ export function ScenePage({
     fitFoot();
     return () => ro.disconnect();
   }, [fitFoot, activeId, leftOpen, rightOpen, actor?.id, !!(view && board && scene)]);
+
+  /* Loose pictures without a shape (put down before pieces had them, or scenery made loose): the GM's view works theirs out from their art, once. */
+  const shaping = useRef(new Set<string>());
+  useEffect(() => {
+    if (!gm || !scene?.images) return;
+    const key = (m: { id: string; art: string }) => `${campaignId}/${sceneId}/${m.id}/${m.art}`;
+    const want = scene.images.filter((m) => carrier(m) && !m.shape && !shaping.current.has(key(m)));
+    if (!want.length) return;
+    for (const m of want) shaping.current.add(key(m));
+    void Promise.all(want.map(async (m) => [m.id, await shapeOfArt(artUrl(m.art, campaignId), m.w, m.h)] as const)).then((got) => {
+      const shapes = Object.fromEntries(got.filter((x): x is readonly [string, string] => !!x[1]));
+      if (Object.keys(shapes).length) void submit({ type: 'pieces.shape', shapes });
+    });
+  }, [gm, scene?.images, campaignId, sceneId, submit]);
 
   /* Signs and lights of old on this scene: the GM's view makes them pieces, once (the engine keeps every word, whether hidden or lit). */
   const oldPieces = gm && !!scene && ((scene.objects ?? []).length > 0 || (scene.labels ?? []).some((l) => l.kind === 'sign'));
@@ -1862,7 +1892,22 @@ export function ScenePage({
     const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
     const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
     const id = `im${(scene?.imageSeq ?? 0) + 1}`;
-    if (await submit({ type: 'image.add', art, x, y, w, h, ...(layer ? { layer } : {}), ...(name ? { name } : {}), ...(scenery ? { scenery } : {}) }))
+    /* A loose one gets its shape, for carrying it about. */
+    const shape = scenery ? null : await shapeOfArt(artUrl(art, campaignId), w, h);
+    if (
+      await submit({
+        type: 'image.add',
+        art,
+        x,
+        y,
+        w,
+        h,
+        ...(layer ? { layer } : {}),
+        ...(name ? { name } : {}),
+        ...(scenery ? { scenery } : {}),
+        ...(shape ? { shape } : {}),
+      })
+    )
       setPickedImage(id);
   };
   const dropPicture = async (at: Cell) => {
@@ -3359,6 +3404,7 @@ export function ScenePage({
               return submit({ type: 'move', creatureId: id, path, ...(gm ? { instant: true } : {}) }).finally(() => ownDrag.current.delete(id));
             }}
             onCarry={gm && !action ? carryTo : undefined}
+            carryPreview={carryPreview}
             carries={carries}
             onMark={(p) => feed.current?.mark(p)}
             onMenu={(p, tokenId, at) => {

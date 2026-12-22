@@ -1061,6 +1061,12 @@ function buildGround(board: Board, sizeFt: number): Ground {
   return { stand, steps, slow, ladder, part };
 }
 
+/** The ground under a 1 ft base: where it may stand, and which neighbours heights let a step reach (bit d: STEPS[d]; 4 east, 6 south). Kept per map and heights. */
+export function stepsGround(board: Board): { walk: Uint8Array; steps: Uint8Array } {
+  const g = groundFor(board, 1);
+  return { walk: g.stand, steps: g.steps };
+}
+
 /** What a walk costs a creature: the ground for its size, where hostiles bar the way, the slow ground (overgrowth too), and a crawl's extra foot. */
 function walking(board: Board, c: Creature, ground = climbs(board, c)) {
   const { width, height } = board.map;
