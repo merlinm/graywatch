@@ -28,6 +28,7 @@ import { api } from '../api';
 import { artUrl } from '../art';
 import { PicturePicker } from '../pictures/PicturePicker';
 import { AreaChoice, drawHint } from '../pictures/AreaFields';
+import { isGas } from './GroundArt';
 import type { AreaDraw } from './MapImages';
 import type { Placeable } from '../pictures/pictures';
 import { ask } from '../dialog';
@@ -232,7 +233,11 @@ function PicturesPanel({ placingImage, placingArea, onPlacingArea, onPlaceImage 
     <Panel title="Pictures" className="hud-mapbody">
       <PicturePicker armed={placingImage} onPick={onPlaceImage} />
       {placingImage && placingArea && <AreaChoice {...placingArea} onChange={onPlacingArea} />}
-      {placingImage && <p className="hud-armed small">{placingArea ? drawHint(placingArea.draw) : 'Click the map where the picture goes. Esc to stop.'}</p>}
+      {placingImage && (
+        <p className="hud-armed small">
+          {placingArea ? drawHint(placingArea.draw, !!placingImage && isGas(placingImage)) : 'Click the map where the picture goes. Esc to stop.'}
+        </p>
+      )}
     </Panel>
   );
 }

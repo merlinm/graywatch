@@ -147,6 +147,7 @@ import { LabelModal, type LabelOpen } from './LabelModal';
 import { carrier, carryLegs, carryMs, clickedBox, imageAt, turnedCell, type Carry } from './MapImages';
 import { PictureDialog } from '../pictures/PictureDialog';
 import { drawHint } from '../pictures/AreaFields';
+import { isGas } from './GroundArt';
 import { shapeOfArt } from './pieceShape';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
@@ -2809,7 +2810,7 @@ export function ScenePage({
   }
 
   const hint = (() => {
-    if (placingImage?.tile) return drawHint(placingImage.draw ?? 'rect');
+    if (placingImage?.tile) return drawHint(placingImage.draw ?? 'rect', isGas(placingImage.art));
     if (placingImage) return 'Click where the picture goes (Esc: stop).';
     if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
     if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
@@ -3460,6 +3461,7 @@ export function ScenePage({
                     src: artUrl(placingImage.art, campaignId),
                     shape: placingImage.draw ?? 'rect',
                     spreads: placingImage.spreads,
+                    gas: isGas(placingImage.art),
                     onArea: (r) => (setPlacingImage(null), addPicture(placingImage, { x: 0, y: 0 }, r)),
                   }
                 : null

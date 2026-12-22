@@ -6,7 +6,7 @@
  */
 
 import { Gloom } from './Gloom';
-import { CloudMark, GrownMark, GroundClip, IceMark, seeded, seedOf } from './GroundArt';
+import { CloudMark, CloudPatch, GrownMark, GroundClip, IceMark, seeded, seedOf } from './GroundArt';
 import {
   carrier,
   carryAt,
@@ -343,6 +343,8 @@ export interface BoardProps {
    */
   drawArea?: {
     tile: number;
+    /** It is gas: drawn as a cloud. */
+    gas?: boolean;
     src: string;
     shape: AreaDraw;
     spreads?: boolean;
@@ -5586,12 +5588,16 @@ export function Board(props: BoardProps) {
               ))}
             {areaRect && props.drawArea && (
               <g pointerEvents="none" data-testid="area-preview">
-                <TileFill
-                  m={{ id: 'area-preview', ...areaRect, tile: props.drawArea.tile, spreads: props.drawArea.spreads }}
-                  map={map}
-                  src={props.drawArea.src}
-                  opacity={0.8}
-                />
+                {props.drawArea.gas ? (
+                  <CloudPatch m={{ id: 'area-preview', ...areaRect, spreads: props.drawArea.spreads }} map={map} growing={false} />
+                ) : (
+                  <TileFill
+                    m={{ id: 'area-preview', ...areaRect, tile: props.drawArea.tile, spreads: props.drawArea.spreads }}
+                    map={map}
+                    src={props.drawArea.src}
+                    opacity={0.8}
+                  />
+                )}
                 <rect
                   x={(areaRect.x - areaRect.w / 2) * PX}
                   y={(areaRect.y - areaRect.h / 2) * PX}

@@ -52,8 +52,8 @@ export function AreaChoice({ draw, spreads, onChange }: { draw: AreaDraw; spread
 }
 
 /** What each way of drawing says to do. */
-export const drawHint = (draw: AreaDraw) =>
-  `${{ rect: 'Drag on the map to cover an area with it', circle: 'Drag out from the middle', cone: 'Drag from its point to its far end', line: 'Drag from one end to the other' }[draw]}, or click to lay one tile (it snaps to whole feet). Esc to stop.`;
+export const drawHint = (draw: AreaDraw, gas = false) =>
+  `${{ rect: 'Drag on the map to cover an area with it', circle: 'Drag out from the middle', cone: 'Drag from its point to its far end', line: 'Drag from one end to the other' }[draw]}, or click for ${gas ? 'a small cloud' : 'one tile'} (it snaps to whole feet). Esc to stop.`;
 
 /** An effect as its fields hold it while it is changed. */
 export interface EffectDraft {

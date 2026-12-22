@@ -605,7 +605,7 @@ function gripCursor(hd: Exclude<ImageHandle, 'move' | 'rot'>, rot: number) {
 /** Overhead pictures a creature stands under: the creature is seen through them. */
 export function underCover(images: MapImage[], spots: { x: number; y: number }[]): Set<string> {
   const out = new Set<string>();
-  for (const m of images) if (m.layer === 'over' && !isToken(m) && spots.some((p) => onImage(m, p))) out.add(m.id);
+  for (const m of images) if (m.layer === 'over' && !isToken(m) && !isCloud(m) && spots.some((p) => onImage(m, p))) out.add(m.id);
   return out;
 }
 

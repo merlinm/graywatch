@@ -35,6 +35,7 @@ import { api } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { PictureDialog } from '../pictures/PictureDialog';
 import { AreaChoice, drawHint } from '../pictures/AreaFields';
+import { isGas } from '../scene/GroundArt';
 import { asToken, clickedBox } from '../scene/MapImages';
 import { PicturePicker } from '../pictures/PicturePicker';
 import { droppedPicture, laidAs, type Placeable } from '../pictures/pictures';
@@ -648,7 +649,9 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                   />
                 )}
                 {placingImage && (
-                  <p className="hud-armed small">{placingImage.tile ? drawHint(placingImage.draw ?? 'rect') : 'Click the map where it goes. Esc to stop.'}</p>
+                  <p className="hud-armed small">
+                    {placingImage.tile ? drawHint(placingImage.draw ?? 'rect', isGas(placingImage.art)) : 'Click the map where it goes. Esc to stop.'}
+                  </p>
                 )}
                 {pickedImage && draft.images[Number(pickedImage.slice(2)) - 1] && (
                   <>
@@ -783,6 +786,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                     src: artUrl(placingImage.art, null),
                     shape: placingImage.draw ?? 'rect',
                     spreads: placingImage.spreads,
+                    gas: isGas(placingImage.art),
                     onArea: (r) => (setPlacingImage(null), addPicture(placingImage, { x: 0, y: 0 }, r)),
                   }
                 : null

@@ -4,6 +4,7 @@
  * Upload… adds one to the library, with how it is placed.
  */
 
+import { isGas } from '../scene/GroundArt';
 import { useEffect, useMemo, useState } from 'react';
 import { PictureDialog } from './PictureDialog';
 import {
@@ -97,7 +98,7 @@ export function PicturePicker({ armed, onPick }: { armed: string | null; onPick(
               p.tile
                 ? armed === p.art
                   ? `${p.name}: drag on the map to cover an area with it (click here to stop)`
-                  : `${p.name}, repeating every ${p.tile} ft: click it, then drag on the map to cover an area`
+                  : `${p.name}, ${isGas(p.art) ? 'a drifting cloud' : `repeating every ${p.tile} ft`}: click it, then drag on the map to cover an area`
                 : armed === p.art
                   ? `${p.name}: click the map to place it (click here to stop)`
                   : `${p.name}: drag it onto the map, or click it, then the map`
@@ -107,7 +108,7 @@ export function PicturePicker({ armed, onPick }: { armed: string | null; onPick(
             onClick={() => (armed === p.art ? onPick(null) : void p.get().then(onPick))}
           >
             {p.mine && <span className="picture-mine">Mine</span>}
-            {p.tile ? <span className="picture-tile">{p.tile} ft</span> : null}
+            {p.tile && !isGas(p.art) ? <span className="picture-tile">{p.tile} ft</span> : null}
             <img src={pictureSrc(p.art, true)} alt="" draggable={false} loading="lazy" />
             <span>{p.name}</span>
           </button>
