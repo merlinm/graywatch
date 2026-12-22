@@ -1973,6 +1973,8 @@ export interface SceneState {
    * began, which comes back when it ends, if it was bright. Missing: calm.
    */
   gloom?: { was: LightLevel };
+  /** The GM's speed effect: every creature's speed here times this many hundredths (PACE_STEPS). Missing: 100, as ever. */
+  pace?: number;
   /** Lingering spell areas held by concentration (Moonbeam, Spirit Guardians, Call Lightning). Missing: none. */
   zones?: SpellZone[];
   mode: 'free' | 'combat';
@@ -2707,6 +2709,8 @@ export type SceneIntent =
   | { type: 'screen.dark'; on: boolean }
   /** The GM brings on dark and windy weather (on) or ends it (off). */
   | { type: 'screen.gloom'; on: boolean }
+  /** The GM sets every speed in the scene to pct percent (one of PACE_STEPS; 100: as ever). */
+  | { type: 'scene.pace'; pct: number }
   | { type: 'action.undo' }
   | {
       type: 'roll';
@@ -3040,6 +3044,8 @@ export type SceneEvent =
   | { type: 'screen.dark'; on: boolean }
   /** Dark and windy begins (with the light before it, `was`) or ends. */
   | { type: 'screen.gloom'; on: boolean; was?: LightLevel }
+  /** Every speed in the scene is now pct percent (was: before). */
+  | { type: 'scene.paced'; pct: number; was: number }
   | { type: 'token.placed'; token: Token; monster: Monster | null }
   | { type: 'token.removed'; tokenId: string; combat: { order: string[]; turnIndex: number } | null }
   | { type: 'combat.started'; rolls: InitiativeRoll[]; order: string[]; surprised: string[]; encounterId?: string | null }

@@ -17608,13 +17608,18 @@ button.link.danger {
     animation: none;
   }
 }
-/* The timer over the map, under the initiative strip. */
-.timer-banner {
+/* The timer and the speed effect over the map, under the initiative strip. */
+.map-banners {
   position: absolute;
   top: 98px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.timer-banner {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -17643,6 +17648,15 @@ button.link.danger {
 .timer-banner .countdown.soon,
 .timer-banner .countdown.up {
   color: #ff8a6a;
+}
+.hud-pace {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--gilt-dark);
+}
+.hud-pace-value {
+  min-width: 48px;
+  text-align: right;
 }
 .timer-banner button.link {
   color: var(--gilt-light);
@@ -18191,6 +18205,10 @@ button.link.danger {
 .hud-fx.dark.on h5,
 .hud-fx.dark.on p {
   color: #e8dcc0;
+}
+.hud-fx.pace.on {
+  border-left-color: #2f6f3a;
+  background: linear-gradient(180deg, #f4fbef, #dcecd0);
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-layout.shaking {

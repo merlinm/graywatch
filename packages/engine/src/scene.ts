@@ -226,6 +226,10 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (e.on) s.gloom = { was: e.was ?? 'bright' };
       else delete s.gloom;
       break;
+    case 'scene.paced':
+      if (e.pct === 100) delete s.pace;
+      else s.pace = e.pct;
+      break;
     case 'gm.massed':
       break;
     case 'monster.scaled': {

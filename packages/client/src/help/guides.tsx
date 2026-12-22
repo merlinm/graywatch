@@ -674,6 +674,11 @@ const GM_GUIDE: HelpGuide = {
               the table dimmed, to keep working).
             </li>
             <li>
+              <b>Speed:</b> every creature's speed here, from 1% to 1000% (slide it and let go): walking, flying, swimming and climbing, after Haste and the
+              like, never below 1 ft; a Dash doubles it. Teleports, pushes and your own moves are as ever, and movement already spent stays spent. It matters in
+              combat, where a turn's movement is counted. Everyone sees <b>Speed 20%</b> over the map while it lasts; your × (or <b>Normal</b>) ends it.
+            </li>
+            <li>
               <b>The campaign guide:</b> places (lit up on their map), events and puzzles, a scroll each, stacked; click an entry to open it beside the HUD (for
               a puzzle, its hints and answer). An event can come after others: its seal is red when it can happen now, grey while an event it comes after is not
               done (the scroll says which), and green once done; opened, it lists what it comes after and what it leads to, and you mark it done there. Write

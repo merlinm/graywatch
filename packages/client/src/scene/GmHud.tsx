@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  PACE_STEPS,
   TOKEN_SIDES,
   LABEL_LIMITS,
   statusOf,
@@ -670,6 +671,7 @@ function GameEffects({ scene, submit }: GmHudProps) {
       <FxCard mark="✸" title="Flash" blurb="A blinding white flash that fades out, for a blast or a burst of holy light.">
         <button onClick={() => void submit({ type: 'screen.fx', kind: 'flash' })}>Flash</button>
       </FxCard>
+      <PaceCard pace={scene.pace ?? 100} submit={submit} />
       <FxCard
         mark="❦"
         title="Dark and windy"
@@ -716,6 +718,57 @@ export function Countdown({ timer }: { timer: SceneTimer }) {
 }
 
 /** The timer over the map, for whoever may see it; the GM stops it. */
+/* Every creature's speed here, from 1% to 1000% in 1-2-5 steps: the slider is chosen as it is let go. */
+function PaceCard({ pace, submit }: { pace: number; submit(intent: SceneIntent): Promise<unknown> }) {
+  const at = Math.max(0, PACE_STEPS.indexOf(pace as (typeof PACE_STEPS)[number]));
+  const [held, setHeld] = useState<number | null>(null);
+  const shown = PACE_STEPS[held ?? at]!;
+  const choose = () => {
+    if (held === null) return;
+    setHeld(null);
+    if (PACE_STEPS[held] !== pace) void submit({ type: 'scene.pace', pct: PACE_STEPS[held]! });
+  };
+  return (
+    <FxCard
+      mark="»"
+      title="Speed"
+      blurb="Every creature's speed here, from a crawl to a blur: walking, flying, swimming and climbing, after Haste and Slow; a Dash doubles it. Never below 1 ft. Teleports, pushes and your own moves are as ever; movement already spent stays spent."
+      tone={pace !== 100 ? 'pace on' : 'pace'}
+    >
+      <input
+        type="range"
+        className="hud-pace"
+        aria-label="Speed, percent"
+        min={0}
+        max={PACE_STEPS.length - 1}
+        step={1}
+        value={held ?? at}
+        onChange={(e) => setHeld(Number(e.currentTarget.value))}
+        onPointerUp={choose}
+        onKeyUp={choose}
+        onBlur={choose}
+      />
+      <b className="hud-pace-value">{shown}%</b>
+      {pace !== 100 && <button onClick={() => void submit({ type: 'scene.pace', pct: 100 })}>Normal</button>}
+    </FxCard>
+  );
+}
+
+/* The speed effect over the map, for everyone while it is on; the GM's has the × that ends it. */
+export function PaceBanner({ pace, onStop }: { pace: number; onStop?: () => void }) {
+  return (
+    <div className="timer-banner pace-banner" role="status" aria-label={`Speed ${pace}%`} title="The GM has changed every creature's speed here">
+      <span aria-hidden="true">{pace < 100 ? '🐌' : '»'}</span>
+      <span className="timer-name">Speed {pace}%</span>
+      {onStop && (
+        <button className="link" aria-label="Speeds back to normal" title="Speeds back to normal" onClick={onStop}>
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function TimerBanner({ timer, onStop }: { timer: SceneTimer; onStop?: () => void }) {
   return (
     <div className="timer-banner" role="timer" aria-label={`Timer: ${timer.name}`}>

@@ -39,6 +39,7 @@ import {
   charmedBy,
   isIncapacitated,
   movementBudget,
+  PACE_STEPS,
   occupantsAt,
   pushTo,
   validateMap,
@@ -4587,7 +4588,7 @@ function mothToFlame(c: Ctx, attackerId: string, hitId: string) {
     const reach = fist.reachFt ?? 5;
     let path: Cell[] = [];
     if (!withinFt(m, f, reach)) {
-      const half = Math.floor(effectiveSpeed(m) / 2);
+      const half = Math.floor(effectiveSpeed(m, c.w.scene.pace) / 2);
       const walk = walkCosts(b, m.id, half);
       if (!walk) continue;
       const { width: w, height: h } = b.map;
@@ -6214,7 +6215,7 @@ function freeMove(c: Ctx, who: Creature, path: Cell[], combat: boolean) {
   if (to.x === who.pos.x && to.y === who.pos.y) fail('invalid', `${who.name} is already there`);
   const costFt = Math.ceil(Math.hypot(to.x - who.pos.x, to.y - who.pos.y) - 1e-9);
   if (combat) {
-    const left = movementBudget(who);
+    const left = movementBudget(who, c.w.scene.pace);
     if (costFt > left) fail('not_enough_movement', `that move costs ${costFt} ft; ${left} ft left`);
   }
   scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: [{ x: to.x, y: to.y }], costFt });
@@ -6270,7 +6271,7 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   /* Ethereal: straight there, through anything, provoking nothing. */
   if (!pathfinding(c) || who.ethereal) return freeMove(c, who, path, true);
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged && !who.turn.ballet, ignore: asked });
-  const left = movementBudget(who);
+  const left = movementBudget(who, c.w.scene.pace);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
   /* Flourish: the first of the move, up to its slip, provokes nothing; the rest goes on as any move. */
   const slip = (who.turn.slipFt ?? 0) - who.turn.movementUsedFt;
@@ -7575,8 +7576,8 @@ const HANDLERS: Handlers = {
       return;
     }
     acting(c, who.id);
-    const cost = Math.floor(effectiveSpeed(who) / 2);
-    if (effectiveSpeed(who) === 0 || cost > movementBudget(who)) fail('not_enough_movement', 'standing up takes half your speed');
+    const cost = Math.floor(effectiveSpeed(who, c.w.scene.pace) / 2);
+    if (effectiveSpeed(who) === 0 || cost > movementBudget(who, c.w.scene.pace)) fail('not_enough_movement', 'standing up takes half your speed');
     scene(c, { type: 'stood', creatureId: who.id, costFt: cost });
     removeCondition(c, who, 'prone');
   },
@@ -10712,6 +10713,15 @@ const HANDLERS: Handlers = {
     if (typeof i.on !== 'boolean') fail('invalid', 'on is true or false');
     if (!!c.w.scene.dark === i.on) fail('invalid', i.on ? 'the screen is dark already' : 'the screen is not dark');
     scene(c, { type: 'screen.dark', on: i.on });
+  },
+
+  /* The GM's speed effect: every speed in this scene times pct percent (100: as ever). Movement spent stays spent. */
+  'scene.pace'(c, i) {
+    gmOnly(c);
+    if (!(PACE_STEPS as readonly number[]).includes(i.pct)) fail('invalid', `pace is one of ${PACE_STEPS.join(', ')} (percent)`);
+    const was = c.w.scene.pace ?? 100;
+    if (was === i.pct) fail('invalid', `speeds are at ${i.pct}% already`);
+    scene(c, { type: 'scene.paced', pct: i.pct, was });
   },
 
   /* Dark and windy: the light falls to dim (if it was bright) for as long as it lasts, and comes back after. */

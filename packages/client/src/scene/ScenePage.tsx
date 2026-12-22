@@ -125,7 +125,7 @@ import { Brand, NameMenu } from '../nav';
 import { helpHref } from '../help/guides';
 import { MapHelp, type AreaKey } from './MapHelp';
 import { PortraitFx } from '../character/PortraitFx';
-import { FLASH_MS, GmHud, SHAKE_MS, TimerBanner } from './GmHud';
+import { FLASH_MS, GmHud, PaceBanner, SHAKE_MS, TimerBanner } from './GmHud';
 import { specialActs, STEALTH_ICON } from './specials';
 import { DemoEnd, DemoHint, demoOutcome, useDemo } from './DemoPanel';
 import { Encounter, inEncounter } from './Encounter';
@@ -1242,7 +1242,7 @@ export function ScenePage({
         : menuC;
   engineOffRef.current = engineOff;
   walking.current.pathfinding = scene?.pathfinding !== false;
-  const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
+  const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c, scene?.pace) : Infinity);
   /*
    * The world the dry runs and previews play in. The fog's revealed cells never come with the view (the fog store keeps them), so
    * revealing here is paused: else every preview of a move would reveal the whole sight anew against an empty fog. The server reveals.
@@ -2809,6 +2809,7 @@ export function ScenePage({
       editable={gm}
       onAction={chooseAction}
       zones={movableZones(actor.id)}
+      pace={scene.pace}
       creatures={board.creatures}
       submit={submit}
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
@@ -3616,7 +3617,12 @@ export function ScenePage({
               )}
             </div>
           )}
-          {scene.timer && <TimerBanner timer={scene.timer} onStop={gm ? () => void submit({ type: 'timer.clear' }) : undefined} />}
+          {(scene.timer || (scene.pace ?? 100) !== 100) && (
+            <div className="map-banners">
+              {scene.timer && <TimerBanner timer={scene.timer} onStop={gm ? () => void submit({ type: 'timer.clear' }) : undefined} />}
+              {(scene.pace ?? 100) !== 100 && <PaceBanner pace={scene.pace!} onStop={gm ? () => void submit({ type: 'scene.pace', pct: 100 }) : undefined} />}
+            </div>
+          )}
 
           {gm && hud && (
             <GmHud
@@ -3769,7 +3775,13 @@ export function ScenePage({
               const noop = () => {};
               return (
                 <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
-                  <TurnPips c={helpTurn} onAct={shownOff ? undefined : noop} onHelp={shownOff || helpTurn.singer ? undefined : noop} onStealth={noop} />
+                  <TurnPips
+                    c={helpTurn}
+                    pace={scene.pace}
+                    onAct={shownOff ? undefined : noop}
+                    onHelp={shownOff || helpTurn.singer ? undefined : noop}
+                    onStealth={noop}
+                  />
                   <button className="primary" disabled>
                     End turn
                   </button>
@@ -3782,6 +3794,7 @@ export function ScenePage({
             <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
               <TurnPips
                 c={board.creatures[activeId]!}
+                pace={scene.pace}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
                 onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
@@ -4149,6 +4162,7 @@ function StripFloats({ fx, strip, box }: { fx: Fx[]; strip: RefObject<HTMLDivEle
 
 function TurnPips({
   c,
+  pace,
   spentLoads = [],
   onAct,
   helping = false,
@@ -4161,6 +4175,8 @@ function TurnPips({
   onStealth,
 }: {
   c: Creature;
+  /** The GM's speed effect (percent; missing: 100). */
+  pace?: number;
   /** Stealth (house rule): on or off, free and any time, with the engine off too. */
   onStealth?(on: boolean): void;
   /** Sorcery points: the sorcerer's gem, clicked, opens Font of Magic's menu by it. */
@@ -4335,8 +4351,8 @@ function TurnPips({
   const held = c.effects.find((fx) => fx.mods.inspired);
   const hidden = c.effects.some((fx) => fx.mods.stealth);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
-  const left = movementBudget(c);
-  const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
+  const left = movementBudget(c, pace);
+  const whole = c.turn.braced ? 0 : effectiveSpeed(c, pace) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
   const stride = `Movement: ${left} of ${whole} ft left${c.turn.dashed || c.turn.hasteDashed || c.turn.bonusDashed ? ' (dashed)' : ''}`;
   return (
     <span className="turn-pips" aria-label={`${c.name}: what is left this turn`}>

@@ -1,8 +1,8 @@
 /* The GM HUD's sweeping hands: many creatures' hit points at once, monsters scaled a step, a timer. */
 
 import { describe, expect, it } from 'vitest';
-import { monster, monsterInit, scaleMonster } from '../src';
-import { ev, player, Table } from './helpers';
+import { logLine, monster, monsterInit, paced, scaleMonster } from '../src';
+import { ev, player, sq, Table } from './helpers';
 
 const goblin = (id: string) => monsterInit(monster('goblin')!, { id });
 const ana = player('ana');
@@ -196,5 +196,36 @@ describe('screen effects', () => {
     expect(t.refuse({ type: 'screen.dark', on: true })).toBe('invalid');
     t.do({ type: 'screen.dark', on: false });
     expect(t.w.scene.dark).toBeUndefined();
+  });
+});
+
+describe('the speed effect', () => {
+  it("is the GM's, in 1-2-5 steps, and back to normal leaves no trace", () => {
+    const t = room();
+    expect(t.refuse({ type: 'scene.pace', pct: 50 }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'scene.pace', pct: 30 })).toBe('invalid');
+    expect(t.refuse({ type: 'scene.pace', pct: 100 })).toBe('invalid');
+    const r = t.do({ type: 'scene.pace', pct: 20 });
+    expect(t.w.scene.pace).toBe(20);
+    const paced20 = r.find((x) => x.event.type === 'scene.paced')!.event;
+    expect(logLine({ type: paced20.type, payload: paced20 } as never, { name: () => '', who: () => '', exactHp: () => true })).toBe('GM: all speeds at 20%');
+    t.do({ type: 'scene.pace', pct: 100 });
+    expect(t.w.scene.pace).toBeUndefined();
+  });
+
+  it('scales every speed, never below a foot, and a change mid-turn keeps what was spent', () => {
+    expect([paced(30, 1), paced(30, 10), paced(30, 1000), paced(0, 1000), paced(25, 50)]).toEqual([1, 3, 300, 0, 12]);
+    const t = new Table();
+    t.hero('ana', 1, 1);
+    t.monster(goblin('g'), 8, 4);
+    t.start([15, 10]);
+    t.do({ type: 'scene.pace', pct: 50 });
+    t.do({ type: 'move', creatureId: 'ana', path: [sq(2, 1), sq(3, 1), sq(4, 1)] });
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(5, 1)] })).toBe('not_enough_movement');
+    t.do({ type: 'scene.pace', pct: 200 });
+    t.do({ type: 'move', creatureId: 'ana', path: [5, 6, 7, 8].map((x) => sq(x, 1)) });
+    t.do({ type: 'move', creatureId: 'ana', path: [7, 6, 5, 4, 3].map((x) => sq(x, 1)) });
+    expect(t.c('ana').turn.movementUsedFt).toBe(60);
+    expect(t.refuse({ type: 'move', creatureId: 'ana', path: [sq(2, 1)] })).toBe('not_enough_movement');
   });
 });

@@ -246,6 +246,15 @@ then moves it, acts with it and ends its turns as with their own character; a
 foe handed over joins the party side. The encounter list tags it with the
 player's name.
 
+**The speed effect.** The GM's HUD sets every speed in a scene to one of 1, 2,
+5, 10, 20, 50, 100, 200, 500 or 1000 percent (`scene.pace {pct}`, the event
+`scene.paced`, kept as `scene.pace`, missing at 100). `effectiveSpeed` and
+`movementBudget` take it last (`paced`: whole feet down, never below 1 ft for
+a creature that can move), so Dash doubles the result and what was spent this
+turn stays spent. Teleports, forced moves, a summon's leash and the GM's own
+moves are not touched; outside combat there is no budget for it to cut.
+Everyone sees a badge over the map while it is not 100; the GM's has the ×.
+
 ### Reactions
 
 A provoking move halts at the last foot still inside the threatening

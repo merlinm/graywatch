@@ -555,6 +555,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `GM: ${name(p.targetId)} is ${p.steps === 0 ? 'back as it was made' : `${Math.abs(p.steps)} step${Math.abs(p.steps) === 1 ? '' : 's'} ${p.steps > 0 ? 'tougher' : 'weaker'}`}`;
     case 'timer.set':
       return p.timer.shown ? `GM: a timer, ${p.timer.name}, ${Math.round((p.timer.endsAt - p.timer.startedAt) / 1000)} s` : null;
+    case 'scene.paced':
+      return p.pct === 100 ? 'GM: speeds back to normal' : `GM: all speeds at ${p.pct}%`;
     case 'timer.cleared':
     case 'screen.fx':
     case 'piece.carried':
