@@ -5,12 +5,12 @@
  * its long side 10 ft.
  */
 
-import { PICTURE_CATEGORIES, type PictureCategory } from '@graywatch/engine';
+import { PICTURE_CATEGORIES, type PictureCategory, type PicturePlace } from '@graywatch/engine';
 import { api } from '../api';
 import { artUrl, upload } from '../art';
 import { startSize } from '../scene/MapImages';
 
-export { PICTURE_CATEGORIES, type PictureCategory };
+export { PICTURE_CATEGORIES, type PictureCategory, type PicturePlace };
 
 /*
  * A picture dragged from a picker onto a map. The drag carries only this
@@ -57,6 +57,8 @@ export interface OwnPicture {
   name: string;
   category: PictureCategory;
   svg: boolean;
+  /** How it is first placed, as the GM set it. */
+  place?: PicturePlace;
 }
 
 /** A picture ready to place: its art (Graywatch's builtin/props/…, or the account's a<account>.<n>), size and how it starts. */
@@ -68,6 +70,7 @@ export interface Placeable {
   name?: string;
   /** Placed as scenery (handled only while arranging the map), as its category has it. */
   scenery?: boolean;
+  look?: 'token';
 }
 
 /** The categories placed as scenery by default; the rest are loose, things the GM moves about in play. */
@@ -108,15 +111,54 @@ export const placeProp = (p: Prop): Placeable => ({
   ...sceneryOf(p.category),
 });
 
-/** One's own picture, ready to place: its size from the picture's own shape. */
+/** One's own picture, ready to place: as the GM set it to be placed, else its size from the picture's own shape and scenery by its category. */
 export function placeOwn(p: OwnPicture): Promise<Placeable> {
+  const set = p.place ?? {};
+  const how = (size: { w: number; h: number }): Placeable => ({
+    art: p.art,
+    ...size,
+    ...(p.name ? { name: p.name } : {}),
+    ...(set.scenery === undefined ? sceneryOf(p.category) : set.scenery ? { scenery: true } : {}),
+    ...(set.look === 'token' ? { look: 'token' as const } : set.layer === 'over' ? { layer: 'over' as const } : {}),
+  });
+  if (set.w && set.h) return Promise.resolve(how({ w: set.w, h: set.h }));
+  return naturalSize(pictureSrc(p.art)).then((n) => how(n ? startSize(n.w, n.h) : { w: 5, h: 5 }));
+}
+
+/** A picture's own size in pixels; null if it can't be read. */
+export function naturalSize(src: string): Promise<{ w: number; h: number } | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    const done = (size: { w: number; h: number }) => resolve({ art: p.art, ...size, ...(p.name ? { name: p.name } : {}), ...sceneryOf(p.category) });
-    img.onload = () => done(startSize(img.naturalWidth, img.naturalHeight));
-    img.onerror = () => done({ w: 5, h: 5 });
-    img.src = pictureSrc(p.art);
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => resolve(null);
+    img.src = src;
   });
+}
+
+/** Scenery unless it is one moved about in play, as its category has it. */
+export const sceneryByCategory = (c: PictureCategory) => SCENERY_CATEGORIES.includes(c);
+
+/** Adds one picture to the account's library with its name, category and how it is placed: the art it became. */
+export async function uploadOwn(f: File, how: { name: string; category: PictureCategory; place: PicturePlace }): Promise<string> {
+  const q = new URLSearchParams({ name: how.name, category: how.category, place: JSON.stringify(how.place) });
+  return (await upload<{ art: string }>(`/images?${q}`, f)).art;
+}
+
+/** Sets one of the account's library pictures: its name, category and how it is placed. */
+export function setOwn(art: string, how: { name: string; category: PictureCategory; place: PicturePlace }): Promise<unknown> {
+  const [owner, n] = art.slice(1).split('.');
+  return api('PATCH', `/images/${owner}/${n}`, how);
+}
+
+/** The GM's own library picture a picture on a campaign's map was copied from, if it is one: its art (a<me>.<n>), or null. */
+export async function librarySource(art: string, campaignId: number | null): Promise<string | null> {
+  if (/^a\d+\.\d+$/.test(art)) return art;
+  if (!campaignId || !/^c\d+$/.test(art)) return null;
+  try {
+    return (await api<{ art: string }>('GET', `/campaigns/${campaignId}/assets/${art.slice(1)}/library`)).art;
+  } catch {
+    return null;
+  }
 }
 
 /** A file's name as a picture's: without the extension, dashes and underscores as spaces. */
@@ -137,12 +179,12 @@ export async function addOwn(files: File[], category: PictureCategory): Promise<
   return arts;
 }
 
-/** Opens the file picker for any number of pictures; empty if cancelled. */
-export function pickImages(): Promise<File[]> {
+/** Opens the file picker for pictures (one, unless `many`); empty if cancelled. */
+export function pickImages(many = true): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.multiple = true;
+    input.multiple = many;
     input.accept = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml';
     input.onchange = () => resolve([...(input.files ?? [])]);
     input.oncancel = () => resolve([]);

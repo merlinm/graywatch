@@ -7,10 +7,36 @@
  */
 
 import { TERRAIN } from './grid';
-import type { Cell, GridMap, MapImage, MapLabel, MapLight } from './types';
+import { IMAGE_LIMITS, type Cell, type GridMap, type ImageLayer, type ImageLook, type MapImage, type MapLabel, type MapLight } from './types';
 
 /** The sizes a token piece comes in, in feet a side: a quarter square (a key, a candle), then whole squares as a creature's. */
 export const TOKEN_SIDES = [2.5, 5, 10, 15, 20, 25, 30] as const;
+
+/**
+ * How a library picture is first placed (the account's own; Graywatch's come
+ * with theirs): its size in feet, look, layer and whether it is scenery. Any
+ * left out is worked out as before (its size from its own shape).
+ */
+export interface PicturePlace {
+  w?: number;
+  h?: number;
+  look?: ImageLook;
+  layer?: ImageLayer;
+  scenery?: boolean;
+}
+
+/** A picture's placing as kept: only what is valid of what was given. */
+export function picturePlace(v: unknown): PicturePlace {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const ft = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x >= IMAGE_LIMITS.minFt && x <= IMAGE_LIMITS.maxFt;
+  const out: PicturePlace = {};
+  if (ft(o.w) && ft(o.h)) [out.w, out.h] = [Math.round((o.w as number) * 10) / 10, Math.round((o.h as number) * 10) / 10];
+  if (o.look === 'picture' || o.look === 'token') out.look = o.look;
+  if (o.layer === 'floor' || o.layer === 'over') out.layer = o.layer;
+  if (typeof o.scenery === 'boolean') out.scenery = o.scenery;
+  if (out.look === 'token' && out.w !== undefined) out.w = out.h = tokenSide(Math.max(out.w, out.h!));
+  return out;
+}
 
 /** The token size nearest `ft`. */
 export function tokenSide(ft: number): number {

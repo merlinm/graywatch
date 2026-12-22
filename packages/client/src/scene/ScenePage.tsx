@@ -138,7 +138,8 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
-import { carrier, carryLegs, carryMs, turnedCell, type Carry } from './MapImages';
+import { carrier, carryLegs, carryMs, imageAt, turnedCell, type Carry } from './MapImages';
+import { PictureDialog } from '../pictures/PictureDialog';
 import { shapeOfArt } from './pieceShape';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
@@ -314,6 +315,8 @@ export function ScenePage({
   const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
   /* Pictures placed on the map: the one the GM has picked; one waiting for a click to be placed (its art and starting size); whether the HUD's Map tab is open (then the GM arranges them). */
   const [pickedImage, setPickedImage] = useState<string | null>(null);
+  /* The picture whose properties are open (GM). */
+  const [imageOpen, setImageOpen] = useState<string | null>(null);
   /* The picture waiting for a click on the map: its art in the campaign (from: in the library it came from). */
   const [placingImage, setPlacingImage] = useState<(Placeable & { from: string }) | null>(null);
   const [mapTab, setMapTab] = useState(false);
@@ -384,7 +387,12 @@ export function ScenePage({
     );
   }, [campaignId]);
   const [clip, setClip] = useState<Clip | null>(() => readClip());
-  const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null }>({ remove: null, copy: null, paste: null });
+  const keys = useRef<{ remove: (() => void) | null; copy: (() => void) | null; paste: (() => void) | null; open: (() => void) | null }>({
+    remove: null,
+    copy: null,
+    paste: null,
+    open: null,
+  });
   const [leftOpen, setLeftOpen] = usePanel('graywatch.left');
   /* The sheet panel opening shuts the start menu (it stays shut till its button opens it again). */
   useEffect(() => {
@@ -1094,6 +1102,12 @@ export function ScenePage({
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         keys.current.remove?.();
+        return;
+      }
+      /* Enter: the picked picture's properties. */
+      if (e.key === 'Enter' && keys.current.open && !(e.target as HTMLElement)?.closest?.('button, [role=dialog]')) {
+        e.preventDefault();
+        keys.current.open();
         return;
       }
       /* C: the GM HUD. */
@@ -1913,7 +1927,7 @@ export function ScenePage({
   /** One of the GM's own pictures goes into the campaign first, as a copy its players can see; Graywatch's own go as they are. */
   const inCampaign = async (art: string) =>
     art.startsWith('a') ? (await api<{ art: string }>('POST', `/campaigns/${campaignId}/assets/from-library`, { art })).art : art;
-  const addPicture = async ({ art, w, h, layer, name, scenery }: Placeable, p: Cell) => {
+  const addPicture = async ({ art, w, h, layer, name, scenery, look }: Placeable, p: Cell) => {
     /* Its left and top edges on whole feet, about the spot clicked. */
     const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
     const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
@@ -1931,6 +1945,7 @@ export function ScenePage({
         ...(layer ? { layer } : {}),
         ...(name ? { name } : {}),
         ...(scenery ? { scenery } : {}),
+        ...(look ? { look } : {}),
         ...(shape ? { shape } : {}),
       })
     )
@@ -2390,6 +2405,7 @@ export function ScenePage({
         ? () => removeToken(picked.id)
         : null;
   keys.current.copy = picked?.kind === 'monster' ? () => copyToken(picked.id) : null;
+  keys.current.open = imagePicked && !imageOpen ? () => setImageOpen(imagePicked.id) : null;
   keys.current.paste = gm && clip && hover ? () => paste(hover) : null;
   const ghost = gm && dragging && hover ? { pos: snap(hover, dragging.stats.sizeFt), sizeFt: dragging.stats.sizeFt, art: artFor(dragging, monsterArt) } : null;
 
@@ -2621,6 +2637,9 @@ export function ScenePage({
         items.push({ label: `Remove the ${what}`, run: run({ type: 'image.remove', id: pc.id }) });
       }
     }
+    /* Any picture here: the GM opens its properties. */
+    const under = gm ? imageAt(shownImages, { x: menu.p.x + 0.5, y: menu.p.y + 0.5 }) : null;
+    if (under) items.push({ label: 'Picture properties…', note: under.name, run: () => setImageOpen(under.id) });
     /* A placed light of old here (one the viewer has seen): light or douse it; the GM moves or removes it. */
     const obj = objectAt(menu.p);
     if (obj) {
@@ -3333,6 +3352,7 @@ export function ScenePage({
                     picked: pickedImage,
                     onPick: setPickedImage,
                     onChange: (id, to) => submit({ type: 'image.set', id, ...to }),
+                    onOpen: setImageOpen,
                   }
                 : null
             }
@@ -3658,6 +3678,7 @@ export function ScenePage({
                   (e) => setError((e as Error).message),
                 );
               }}
+              onOpenImage={setImageOpen}
               onMapTab={setMapTab}
               pickedArea={pickedArea}
               setPickedArea={setPickedArea}
@@ -4044,6 +4065,19 @@ export function ScenePage({
           )}
 
           {labelOpen && <LabelModal open={labelOpen} gm={gm} submit={submit} onClose={() => setLabelOpen(null)} map={board.map} />}
+          {gm &&
+            imageOpen &&
+            (() => {
+              const m = images.find((x) => x.id === imageOpen);
+              return m ? (
+                <PictureDialog
+                  key={imageOpen}
+                  open={{ kind: 'piece', m, src: artUrl(m.art, campaignId), campaignId }}
+                  submit={submit}
+                  onClose={() => setImageOpen(null)}
+                />
+              ) : null;
+            })()}
           <PromptModal scene={scene} board={board} mine={mine} answers={answersFor} gm={gm} submit={submit} />
           {gm && effectFor && board?.creatures[effectFor] && (
             <EffectModal

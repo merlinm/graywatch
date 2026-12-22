@@ -1,7 +1,7 @@
 /* Map pieces that give light or are signs, and the signs and lights of old made into such pieces. */
 
 import { describe, expect, it } from 'vitest';
-import { adoptedPieces, LANTERN_ART, lightCell, lightCells, readMapFile, replayScene, SIGN_ART, type SceneLogEvent } from '../src';
+import { adoptedPieces, LANTERN_ART, lightCell, lightCells, picturePlace, readMapFile, replayScene, SIGN_ART, type SceneLogEvent } from '../src';
 import { player, sq, Table } from './helpers';
 
 /* Two rooms, a door between (5 ft squares: 12 by 5, so 60 by 25 ft). */
@@ -215,5 +215,36 @@ describe('pictures turned together', () => {
     t.do({ type: 'images.turn', ids: ['im1'], cx: 20, cy: 20, deg: -90 });
     expect(t.w.scene.images![0]!.rot).toBeUndefined();
     replays(t);
+  });
+});
+
+describe('clearing the map', () => {
+  it('the GM takes every picture away at once, scenery too, and all labels or all signs', () => {
+    const t = new Table({ rows: ROOMS });
+    t.do({ type: 'image.add', art: 'builtin/props/crate.svg', x: 10, y: 10, w: 4, h: 4 });
+    t.do({ type: 'image.add', art: 'builtin/props/well.svg', x: 30, y: 10, w: 10, h: 10, scenery: true });
+    t.do({ type: 'label.add', kind: 'label', pos: { x: 2, y: 2 }, text: 'Hall' });
+    t.do({ type: 'label.add', kind: 'label', pos: { x: 7, y: 2 }, text: 'Cellar' });
+    t.do({ type: 'label.add', kind: 'sign', pos: { x: 3, y: 3 }, text: 'Keep out' });
+    expect(t.refuse({ type: 'images.clear' }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'labels.clear', kind: 'label' }, ana)).toBe('forbidden');
+    t.do({ type: 'images.clear' });
+    expect(t.w.scene.images).toEqual([]);
+    expect(t.refuse({ type: 'images.clear' })).toBe('invalid');
+    t.do({ type: 'labels.clear', kind: 'label' });
+    expect(t.w.scene.labels!.map((l) => l.text)).toEqual(['Keep out']);
+    expect(t.refuse({ type: 'labels.clear', kind: 'label' })).toBe('invalid');
+    expect(t.refuse({ type: 'labels.clear', kind: 'note' as 'label' })).toBe('invalid');
+    t.do({ type: 'labels.clear', kind: 'sign' });
+    expect(t.w.scene.labels).toEqual([]);
+    replays(t);
+  });
+
+  it('a library picture keeps only a valid placing; a token is square in a token size', () => {
+    expect(picturePlace({ w: 12.34, h: 4, layer: 'over', scenery: false, look: 'odd', more: 1 })).toEqual({ w: 12.3, h: 4, layer: 'over', scenery: false });
+    expect(picturePlace({ w: 0.1, h: 4 })).toEqual({});
+    expect(picturePlace({ w: 9, look: 'token' })).toEqual({ look: 'token' });
+    expect(picturePlace({ w: 9, h: 3, look: 'token' })).toEqual({ look: 'token', w: 10, h: 10 });
+    expect(picturePlace('x')).toEqual({});
   });
 });

@@ -317,8 +317,11 @@ export function ImageLayer({
   );
 }
 
-/** The picked picture's frame and handles, for the GM: corners and sides size it, the knob above turns it. `scale`: screen pixels a board pixel. */
-export function ImageHandles({ m, w, h, scale }: { m: MapImage; w: number; h: number; scale: number }) {
+/**
+ * The picked picture's frame and handles, for the GM: corners and sides size it, the knob above turns it, and (with
+ * `props`) a ⚙ by its top right corner opens its properties. `scale`: screen pixels a board pixel.
+ */
+export function ImageHandles({ m, w, h, scale, props }: { m: MapImage; w: number; h: number; scale: number; props?: boolean }) {
   const k = 1 / Math.max(0.05, scale);
   const r = 5 * k;
   const cx = m.x * PX;
@@ -326,6 +329,17 @@ export function ImageHandles({ m, w, h, scale }: { m: MapImage; w: number; h: nu
   const hw = (m.w * PX) / 2;
   const hh = (m.h * PX) / 2;
   const knob = 22 * k;
+  /* The ⚙, just off a corner: it stays upright as the picture turns. */
+  const gear = (gx: number, gy: number) =>
+    props && (
+      <g className="image-props" data-handle="props" transform={`translate(${gx} ${gy})`} style={{ cursor: 'pointer' }}>
+        <title>Properties (or double-click the picture, or press Enter)</title>
+        <circle r={9 * k} strokeWidth={1.2 * k} />
+        <text fontSize={12 * k} dy={4.2 * k}>
+          ⚙
+        </text>
+      </g>
+    );
   if (isToken(m))
     /* A token piece is moved, or sized from a grip on its rim; it never turns. */
     return (
@@ -353,6 +367,7 @@ export function ImageHandles({ m, w, h, scale }: { m: MapImage; w: number; h: nu
             <title>Drag to size it: a quarter square up to six squares</title>
           </rect>
         ))}
+        {gear(cx + (hw + 2 * k) * 0.8 + 12 * k, cy - (hw + 2 * k) * 0.8 - 12 * k)}
       </svg>
     );
   const pts: [Exclude<ImageHandle, 'move' | 'rot'>, number, number][] = [
@@ -398,6 +413,12 @@ export function ImageHandles({ m, w, h, scale }: { m: MapImage; w: number; h: nu
           </rect>
         ))}
       </g>
+      {(() => {
+        /* Off the top right corner of the box round it as it is turned, so it is always up and to the right. */
+        const t = ((m.rot ?? 0) * Math.PI) / 180;
+        const [ex, ey] = [hw * Math.abs(Math.cos(t)) + hh * Math.abs(Math.sin(t)), hw * Math.abs(Math.sin(t)) + hh * Math.abs(Math.cos(t))];
+        return gear(cx + ex + 12 * k, cy - ey - 12 * k);
+      })()}
     </svg>
   );
 }

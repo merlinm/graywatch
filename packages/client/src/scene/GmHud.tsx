@@ -104,6 +104,8 @@ export interface GmHudProps {
   setPickedImage(id: string | null): void;
   placingImage: string | null;
   onPlaceImage(p: Placeable | null): void;
+  /** Opens a placed picture's properties. */
+  onOpenImage(id: string): void;
   /** Whether the Map tab is open: the GM arranges pictures on the map meanwhile. */
   onMapTab(open: boolean): void;
   onClose(): void;
@@ -158,41 +160,98 @@ export function GmHud(p: GmHudProps) {
   );
 }
 
-/* ---------------- the map's labels and signs ---------------- */
+/* ---------------- the map: pictures, labels, signs, guide places ---------------- */
 
 const KIND_ICON = { label: 'Aa', sign: '⚑' } as const;
-const FILTERS = [
-  ['all', 'All'],
-  ['label', 'Labels'],
-  ['sign', 'Signs'],
-  ['hidden', 'Hidden'],
-] as const;
+const MAP_TABS = ['pictures', 'label', 'sign', 'places', 'onmap'] as const;
+type MapTab = (typeof MAP_TABS)[number];
 
-/** Managing the map's pictures and words. Placing, moving, sizing and turning happen on the map itself. */
+/** Managing the map's pictures and words, one tab each; what is already on the map last. Placing, moving, sizing and turning happen on the map itself. */
 function MapPanel(p: GmHudProps) {
+  const [tab, setTab] = useState<MapTab>(() => {
+    const t = localStorage.getItem('gw.hudMapTab');
+    return (MAP_TABS as readonly string[]).includes(t ?? '') ? (t as MapTab) : 'pictures';
+  });
+  const pick = (t: MapTab) => {
+    setTab(t);
+    localStorage.setItem('gw.hudMapTab', t);
+  };
+  const places = unlabelledPlaces(p);
+  const count = { pictures: null, label: 0, sign: 0, places: places.length, onmap: p.images.length };
+  for (const l of p.labels) count[l.kind]++;
+  const names: Record<MapTab, string> = { pictures: 'Pictures', label: 'Labels', sign: 'Signs', places: 'Places', onmap: 'On map' };
   return (
     <>
-      <PicturesPanel {...p} />
-      <LabelsPanel {...p} />
+      <div className="hud-maptabs" role="tablist" aria-label="Map">
+        {MAP_TABS.map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => pick(t)}>
+            {names[t]}
+            {count[t] !== null && <i>{count[t]}</i>}
+          </button>
+        ))}
+      </div>
+      {tab === 'pictures' && <PicturesPanel {...p} />}
+      {tab === 'onmap' && <OnMapPanel {...p} />}
+      {(tab === 'label' || tab === 'sign') && <WordsPanel {...p} kind={tab} />}
+      {tab === 'places' && <PlacesPanel {...p} places={places} />}
     </>
+  );
+}
+
+/** A tab's heading, with its Clear all. */
+function MapHead({ title, clear }: { title: string; clear?: { what: string; run(): void } | null }) {
+  return (
+    <div className="hud-maphead">
+      <div className="hud-h">{title}</div>
+      {clear && (
+        <button
+          className="danger-quiet"
+          onClick={() => {
+            if (confirm(`${clear.what}? This can't be undone.`)) clear.run();
+          }}
+        >
+          Clear all…
+        </button>
+      )}
+    </div>
   );
 }
 
 /** A placed picture's name in the list. */
 const imageName = (m: MapImage) => m.name ?? `Picture ${m.id.slice(2)}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The map's pictures: add one (Graywatch's or from the GM's library), and find, name, layer, hide, order and remove those placed. */
-function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPlaceImage, submit, onCenterAt, campaignId }: GmHudProps) {
-  const src = (art: string) => artUrl(art, campaignId);
-  const picked = images.find((m) => m.id === pickedImage);
-  const ordered = [...images].reverse();
+/** Pictures to put on the map: Graywatch's and the GM's own, and Upload… for more. */
+function PicturesPanel({ placingImage, onPlaceImage }: GmHudProps) {
   return (
-    <Panel title="Pictures">
-      <div className="hud-h">Add a picture</div>
+    <Panel title="Pictures" className="hud-mapbody">
       <PicturePicker armed={placingImage} onPick={onPlaceImage} />
-      <div className="hud-h">On this map ({images.length})</div>
       {placingImage && <p className="hud-armed small">Click the map where the picture goes. Esc to stop.</p>}
-      {picked && <PickedPicture key={picked.id} m={picked} submit={submit} />}
+    </Panel>
+  );
+}
+
+/** The pictures on the map: find, layer, hide, set, remove them, or clear them all. */
+function OnMapPanel({ images, pickedImage, setPickedImage, submit, onCenterAt, campaignId, onOpenImage }: GmHudProps) {
+  const src = (art: string) => artUrl(art, campaignId);
+  const ordered = [...images].reverse();
+  const scenery = images.filter((m) => m.scenery).length;
+  return (
+    <Panel title="On the map" className="hud-mapbody">
+      <MapHead
+        title={`On this map (${images.length})`}
+        clear={
+          images.length
+            ? {
+                what: `Remove all ${plural(images.length, 'picture')}${scenery ? `, ${scenery} of them scenery` : ''}`,
+                run: () => {
+                  void submit({ type: 'images.clear' });
+                  setPickedImage(null);
+                },
+              }
+            : null
+        }
+      />
       <ul className="hud-labels">
         {ordered.map((m) => (
           <li key={m.id} className={`${m.id === pickedImage ? 'on' : ''} ${m.hidden ? 'is-hidden' : ''}`}>
@@ -203,6 +262,7 @@ function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPl
                 setPickedImage(m.id === pickedImage ? null : m.id);
                 onCenterAt({ x: m.x, y: m.y }, Math.max(m.w, m.h) / 2 + 10);
               }}
+              onDoubleClick={() => onOpenImage(m.id)}
             >
               <img className="hud-thumb" src={`${src(m.art)}?thumb`} alt="" draggable={false} />
               <span className="hud-label-text">{imageName(m)}</span>
@@ -227,6 +287,9 @@ function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPl
             >
               {m.hidden ? '◌' : '◉'}
             </button>
+            <button className="hud-icon" title="Properties…" onClick={() => onOpenImage(m.id)}>
+              ⚙
+            </button>
             <button
               className="hud-icon"
               title="Remove"
@@ -239,125 +302,97 @@ function PicturesPanel({ images, pickedImage, setPickedImage, placingImage, onPl
             </button>
           </li>
         ))}
-        {!images.length && <li className="muted small">None yet.</li>}
+        {!images.length && <li className="muted small">None yet: put some on from the Pictures tab.</li>}
       </ul>
       <p className="muted small">
-        While this tab is open, click a picture on the map to pick it and drag it to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob
-        above turns it; Shift for no snapping. A token's four grips size it, a quarter square to six squares. Delete removes it. Overhead pictures (a roof, a
-        canopy) cover the creatures and turn see-through over one.
+        Click a picture on the map to pick it; drag to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob turns it; Shift for no
+        snapping. Double-click it, press Enter, or click ⚙ for its properties. Delete removes it. ◌: hidden from players.
       </p>
     </Panel>
   );
 }
 
-/** The picked picture's name, size and turn, to set exactly; and to the front or back of its layer. */
-export function PickedPicture({ m, submit }: { m: MapImage; submit: GmHudProps['submit'] }) {
-  const [name, setName] = useState(m.name ?? '');
+/** The map's labels, or its signs: add, find, change, hide, remove, or clear them all. */
+function WordsPanel({ labels, submit, pickedLabel, setPickedLabel, onCenterAt, onOpenLabel, placing, onPlace, kind }: GmHudProps & { kind: 'label' | 'sign' }) {
+  const shown = labels.filter((l) => l.kind === kind);
+  const what = kind === 'label' ? 'label' : 'sign';
   return (
-    <div className="hud-picked-image">
-      <label className="hud-field">
-        Name
-        <input
-          value={name}
-          maxLength={40}
-          placeholder={imageName(m)}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => name.trim() !== (m.name ?? '') && void submit({ type: 'image.set', id: m.id, name })}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
-      </label>
-      <div className="hud-field">
-        Look
-        <span className="seg">
-          <button
-            className={m.look !== 'token' ? 'on' : ''}
-            title="Drawn as it is, any size, turned any way"
-            onClick={() => m.look === 'token' && void submit({ type: 'image.set', id: m.id, look: 'picture' })}
-          >
-            Picture
-          </button>
-          <button
-            className={m.look === 'token' ? 'on' : ''}
-            title="A round token with its name under it, standing on the squares like a creature"
-            onClick={() => m.look !== 'token' && void submit({ type: 'image.set', id: m.id, look: 'token' })}
-          >
-            Token
-          </button>
-        </span>
-      </div>
-      {m.look === 'token' && (
-        <label className="hud-field">
-          Size
-          <select value={m.w} onChange={(e) => void submit({ type: 'image.set', id: m.id, w: Number(e.target.value), h: Number(e.target.value) })}>
-            {TOKEN_SIDES.map((ft) => (
-              <option key={ft} value={ft}>
-                {ft} ft
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <PieceLightFields m={m} submit={submit} />
-      <label
-        className="check"
-        title="Scenery is handled only here, while arranging the map; a loose picture can be dragged, and gathered with tokens, at any time"
-      >
-        <input type="checkbox" checked={!!m.scenery} onChange={(e) => void submit({ type: 'image.set', id: m.id, scenery: e.currentTarget.checked })} />
-        Scenery: stays put in play (move it from the Map tab)
-      </label>
-      <div className="buttons">
-        <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'front' })}>To the front</button>
-        <button onClick={() => void submit({ type: 'image.set', id: m.id, to: 'back' })}>To the back</button>
-      </div>
-    </div>
+    <Panel title={kind === 'label' ? 'Labels' : 'Signs'} className="hud-mapbody">
+      <MapHead
+        title={`${kind === 'label' ? 'Labels' : 'Signs'} (${shown.length})`}
+        clear={
+          shown.length
+            ? {
+                what: `Remove all ${plural(shown.length, what)}`,
+                run: () => {
+                  void submit({ type: 'labels.clear', kind });
+                  setPickedLabel(null);
+                },
+              }
+            : null
+        }
+      />
+      <button className={`hud-add ${placing === kind ? 'on' : ''}`} onClick={() => onPlace(kind)}>
+        <span className="hud-place-icon">{KIND_ICON[kind]}</span>
+        Add a {what}
+      </button>
+      {placing === kind && <p className="hud-armed small">Click the map where the {what} goes. Esc to stop.</p>}
+      <ul className="hud-labels">
+        {shown.map((l) => (
+          <li key={l.id} className={`${l.id === pickedLabel ? 'on' : ''} ${l.hidden ? 'is-hidden' : ''}`}>
+            <button
+              className="hud-label-row"
+              title="Find it on the map"
+              onClick={() => {
+                setPickedLabel(l.id === pickedLabel ? null : l.id);
+                onCenterAt(l.pos, 20);
+              }}
+            >
+              <span className="hud-place-icon">{KIND_ICON[l.kind]}</span>
+              <span className="hud-label-text">{l.text}</span>
+            </button>
+            <button className="hud-icon" title="Change it" onClick={() => onOpenLabel(l)}>
+              ✎
+            </button>
+            <button
+              className="hud-icon"
+              title={l.hidden ? 'Hidden from players: show them' : 'Players can see it: hide it'}
+              onClick={() => void submit({ type: 'label.set', id: l.id, hidden: !l.hidden })}
+            >
+              {l.hidden ? '◌' : '◉'}
+            </button>
+            <button
+              className="hud-icon"
+              title="Remove"
+              onClick={() => {
+                void submit({ type: 'label.remove', id: l.id });
+                if (l.id === pickedLabel) setPickedLabel(null);
+              }}
+            >
+              ×
+            </button>
+          </li>
+        ))}
+        {!shown.length && <li className="muted small">None yet.</li>}
+      </ul>
+      <p className="muted small">
+        {kind === 'label'
+          ? 'Right-click one on the map to move it. Players see a label once they have explored its spot.'
+          : 'Right-click one on the map to move it. Players see a sign while one of them can see it, and click it to read the rest.'}{' '}
+        ◌: hidden from players.
+      </p>
+    </Panel>
   );
 }
 
-/** Whether the picked piece gives light, and how far: any piece can (a lantern, a brazier, a glowing crystal). */
-function PieceLightFields({ m, submit }: { m: MapImage; submit: GmHudProps['submit'] }) {
-  const [bright, setBright] = useState(String(m.light?.brightFt ?? 20));
-  const [dim, setDim] = useState(String(m.light?.dimFt ?? 20));
-  const send = () => {
-    const [b, d] = [Number(bright), Number(dim)];
-    if (Number.isInteger(b) && Number.isInteger(d) && (b !== m.light?.brightFt || d !== m.light?.dimFt))
-      void submit({ type: 'image.set', id: m.id, light: { brightFt: b, dimFt: d } });
-  };
-  return (
-    <>
-      <label className="check" title="It lights the ground round it; anyone can light it or put it out (right-click it)">
-        <input
-          type="checkbox"
-          checked={!!m.light}
-          onChange={(e) => void submit({ type: 'image.set', id: m.id, light: e.currentTarget.checked ? { brightFt: 20, dimFt: 20 } : null })}
-        />
-        Gives light
-      </label>
-      {m.light && (
-        <div className="hud-field hud-light">
-          <label>
-            Bright
-            <input type="number" min={0} max={120} step={5} value={bright} onChange={(e) => setBright(e.target.value)} onBlur={send} />
-          </label>
-          <label>
-            Dim
-            <input type="number" min={0} max={120} step={5} value={dim} onChange={(e) => setDim(e.target.value)} onBlur={send} />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={m.light.lit} onChange={(e) => void submit({ type: 'image.lit', id: m.id, lit: e.currentTarget.checked })} />
-            Lit
-          </label>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Managing the map's words: find, change, hide and remove them, and put the guide's places on the map. Placing and moving happen on the map itself. */
-function LabelsPanel({ labels, submit, pickedLabel, setPickedLabel, onCenterAt, onOpenLabel, placing, onPlace, guide, sceneName }: GmHudProps) {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all');
-  const shown = labels.filter((l) => filter === 'all' || (filter === 'hidden' ? l.hidden : l.kind === filter));
+/** The guide's places on this map that have no label yet. */
+function unlabelledPlaces({ labels, guide, sceneName }: GmHudProps) {
   const named = new Set(labels.map((l) => l.text.trim().toLowerCase()));
-  const places = (guide?.areas ?? []).filter((a) => sameScene(a.scene, sceneName) && a.name.trim() && !named.has(a.name.trim().toLowerCase()));
+  return (guide?.areas ?? []).filter((a) => sameScene(a.scene, sceneName) && a.name.trim() && !named.has(a.name.trim().toLowerCase()));
+}
+
+/** The guide's places without a label: find them, and put their names on the map. */
+function PlacesPanel({ submit, onCenterAt, places }: GmHudProps & { places: ReturnType<typeof unlabelledPlaces> }) {
   const placeLabel = (a: (typeof places)[number]): SceneIntent => ({
     type: 'label.add',
     kind: 'label',
@@ -365,100 +400,38 @@ function LabelsPanel({ labels, submit, pickedLabel, setPickedLabel, onCenterAt, 
     text: a.name.trim().slice(0, LABEL_LIMITS.text),
   });
   return (
-    <>
-      <Panel title="Labels and signs">
-        <div className="hud-h">Labels and signs ({labels.length})</div>
-        <div className="hud-place">
-          {(['label', 'sign'] as const).map((k) => (
-            <button key={k} className={placing === k ? 'on' : ''} onClick={() => onPlace(k)}>
-              <span className="hud-place-icon">{KIND_ICON[k]}</span>
-              {k === 'label' ? 'Add a label' : 'Add a sign'}
-            </button>
-          ))}
-        </div>
-        {placing && <p className="hud-armed small">Click the map where the {placing} goes. Esc to stop.</p>}
-        <span className="seg hud-filter">
-          {FILTERS.map(([k, name]) => (
-            <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
-              {name}
-            </button>
-          ))}
-        </span>
-        <ul className="hud-labels">
-          {shown.map((l) => (
-            <li key={l.id} className={`${l.id === pickedLabel ? 'on' : ''} ${l.hidden ? 'is-hidden' : ''}`}>
-              <button
-                className="hud-label-row"
-                title="Find it on the map"
-                onClick={() => {
-                  setPickedLabel(l.id === pickedLabel ? null : l.id);
-                  onCenterAt(l.pos, 20);
-                }}
-              >
-                <span className="hud-place-icon">{KIND_ICON[l.kind]}</span>
-                <span className="hud-label-text">{l.text}</span>
-              </button>
-              <button className="hud-icon" title="Change it" onClick={() => onOpenLabel(l)}>
-                ✎
-              </button>
-              <button
-                className="hud-icon"
-                title={l.hidden ? 'Hidden from players: show them' : 'Players can see it: hide it'}
-                onClick={() => void submit({ type: 'label.set', id: l.id, hidden: !l.hidden })}
-              >
-                {l.hidden ? '◌' : '◉'}
-              </button>
-              <button
-                className="hud-icon"
-                title="Remove"
-                onClick={() => {
-                  void submit({ type: 'label.remove', id: l.id });
-                  if (l.id === pickedLabel) setPickedLabel(null);
-                }}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-          {!shown.length && <li className="muted small">{labels.length ? 'None of these.' : 'None yet.'}</li>}
-        </ul>
-        <p className="muted small">
-          Right-click one on the map to move it. Click a sign to change it. Players see a label once they have explored its spot, and a sign while they can see
-          it.
-        </p>
-      </Panel>
-      {places.length > 0 && (
-        <Panel title="Guide places">
-          <div className="hud-h">Guide places without a label ({places.length})</div>
-          <ul className="hud-labels">
-            {places.map((a) => (
-              <li key={a.id}>
-                <button
-                  className="hud-label-row"
-                  title="Find it on the map"
-                  onClick={() => onCenterAt({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.max(a.w, a.h) / 2 + 10)}
-                >
-                  <span className="hud-place-icon">Aa</span>
-                  <span className="hud-label-text">{a.name}</span>
-                </button>
-                <button className="hud-icon" title="Put its name on the map as a label" onClick={() => void submit(placeLabel(a))}>
-                  ＋
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="buttons">
+    <Panel title="Guide places" className="hud-mapbody">
+      <div className="hud-maphead">
+        <div className="hud-h">Guide places without a label ({places.length})</div>
+        {places.length > 0 && (
+          <button
+            onClick={async () => {
+              for (const a of places) await submit(placeLabel(a));
+            }}
+          >
+            Label them all
+          </button>
+        )}
+      </div>
+      <ul className="hud-labels">
+        {places.map((a) => (
+          <li key={a.id}>
             <button
-              onClick={async () => {
-                for (const a of places) await submit(placeLabel(a));
-              }}
+              className="hud-label-row"
+              title="Find it on the map"
+              onClick={() => onCenterAt({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.max(a.w, a.h) / 2 + 10)}
             >
-              Label them all
+              <span className="hud-place-icon">Aa</span>
+              <span className="hud-label-text">{a.name}</span>
             </button>
-          </div>
-        </Panel>
-      )}
-    </>
+            <button className="hud-icon" title="Put its name on the map as a label" onClick={() => void submit(placeLabel(a))}>
+              ＋
+            </button>
+          </li>
+        ))}
+        {!places.length && <li className="muted small">Every place the campaign guide has on this map has its label.</li>}
+      </ul>
+    </Panel>
   );
 }
 

@@ -327,6 +327,8 @@ export interface BoardProps {
     picked: string | null;
     onPick(id: string | null): void;
     onChange(id: string, to: { x: number; y: number; w: number; h: number; rot: number }): unknown;
+    /** Opens a picture's properties: a double-click on it, or its ⚙. */
+    onOpen?(id: string): void;
   } | null;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
@@ -3127,6 +3129,8 @@ export function Board(props: BoardProps) {
     return () => clearTimeout(t);
   }, [landing, props.board]);
   const gesture = useRef<Gesture | null>(null);
+  /* The picture last pressed while arranging, and when: a second press soon after opens its properties. */
+  const lastPress = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
   /* When the right button last came up: the browser's own context menu event that may follow is then ignored. */
   const rightUp = useRef(0);
   const fitted = useRef(false);
@@ -4324,17 +4328,31 @@ export function Board(props: BoardProps) {
     }
     /* The GM arranging pictures: a handle of the picked one, or a picture where no token stands. */
     if (props.arrange && !props.aiming) {
-      const handle = (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') as ImageHandle | null;
+      const handle = (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') as ImageHandle | 'props' | null;
       const picked = props.arrange.picked ? props.images?.find((m) => m.id === props.arrange!.picked) : undefined;
+      /* Its ⚙: its properties. */
+      if (handle === 'props' && picked) {
+        props.arrange.onOpen?.(picked.id);
+        return;
+      }
       const hit = handle && picked ? picked : tokenAt(e.target, e) ? null : imageAt(props.images ?? [], at(e));
       /* One of a group, taken by its middle: the whole group goes (below). */
       const grouped = !!hit && !handle && group.length > 1 && group.includes(hit.id);
+      /* Pressed twice quickly: its properties. */
+      const again = lastPress.current;
+      lastPress.current = { id: hit && !handle ? hit.id : null, t: e.timeStamp };
+      if (hit && !handle && again.id === hit.id && e.timeStamp - again.t < 400 && props.arrange.onOpen) {
+        lastPress.current = { id: null, t: 0 };
+        if (hit.id !== props.arrange.picked) props.arrange.onPick(hit.id);
+        props.arrange.onOpen(hit.id);
+        return;
+      }
       if (hit && !grouped) {
         if (hit.id !== props.arrange.picked) props.arrange.onPick(hit.id);
         gesture.current = {
           kind: 'image',
           id: hit.id,
-          handle: handle && picked ? handle : 'move',
+          handle: handle && picked ? (handle as ImageHandle) : 'move',
           from: at(e),
           x: e.clientX,
           y: e.clientY,
@@ -5948,7 +5966,7 @@ export function Board(props: BoardProps) {
             !props.carries?.some((k) => k.pieceId === props.arrange!.picked) &&
             (() => {
               const m = imageDrag?.id === props.arrange.picked ? imageDrag : props.images?.find((x) => x.id === props.arrange!.picked);
-              return m ? <ImageHandles m={m} w={w} h={h} scale={zoom} /> : null;
+              return m ? <ImageHandles m={m} w={w} h={h} scale={zoom} props={!!props.arrange.onOpen} /> : null;
             })()}
         </div>
         {raised && lift > 0.002 && (

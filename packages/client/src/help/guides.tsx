@@ -686,12 +686,15 @@ const GM_GUIDE: HelpGuide = {
               adding one again brings in its events' order.
             </li>
             <li>
-              <b>Map:</b> the map's pictures: pick one of Graywatch's own or yours (<b>Mine</b>; <b>Add…</b> uploads more), by category or by name, and drag it
-              onto the map (or click it, then the map); while the Map tab is open, click a picture on the map to pick it, drag it to move it, and use its
-              handles to size and turn it. Each in the list can go overhead or on the floor, be hidden from players or removed. Below them, the map's labels and
-              signs in a list, to find (click one), change, hide from players or remove; <b>Add a label</b> and <b>Add a sign</b> put a new one where you next
-              click. The guide's places on this map with no label yet are listed below it: <b>+</b> puts a place's name on the map as a label,{' '}
-              <b>Label them all</b> every one.
+              <b>Map:</b> its own tabs. <b>Pictures</b>: yours (marked <b>Mine</b>) and Graywatch's in one grid, by kind or by name; drag one onto the map (or
+              click it, then the map). <b>Upload…</b> adds one of yours, with its name, kind, size, look, whether it lies on the floor or overhead, and whether
+              it is loose or scenery: its defaults each time you place it. <b>Labels</b> and <b>Signs</b>: find (click one), change, hide from players or remove
+              them; <b>Add a label</b> or <b>Add a sign</b> puts a new one where you next click. <b>Places</b>: the guide's places on this map with no label
+              yet; <b>+</b> puts a place's name on the map as a label, <b>Label them all</b> every one. <b>On map</b>: the pictures already placed, to find, put
+              overhead or on the floor, hide, open (⚙) or remove. <b>Clear all…</b> on a tab removes every one of them, scenery too, once you confirm; it can't
+              be undone. While the Map tab is open, click a picture on the map to pick it, drag it to move it, and use its handles to size and turn it;
+              double-click it, press <b>Enter</b> or click its ⚙ for its properties (any picture's, too, from its right-click menu). There you set this one
+              alone, and for one of yours, tick <b>Also make these its defaults</b> to place it that way from now on.
             </li>
           </ul>
         </>
@@ -712,7 +715,7 @@ const GM_GUIDE: HelpGuide = {
             </li>
             <li>
               <b>Lights:</b> right-click the ground to place a torch, lamp or the like: it goes down as a small lantern token. Right-click a light to douse or
-              light it (players can too), hide it or remove it; drag it in the Map tab to move it. Any picture can give light: pick it and tick{' '}
+              light it (players can too), hide it or remove it; drag it in the Map tab to move it. Any picture can give light: open its properties and tick{' '}
               <b>Gives light</b>, then set its bright and dim feet. Players carry their own light from their token's right-click menu.
             </li>
             <li>
@@ -728,17 +731,17 @@ const GM_GUIDE: HelpGuide = {
               tab open, click one to pick it, drag it to move it, pull a corner to size it (Alt: stretch it), a side to stretch it, and the knob above it to
               turn it. Moves snap to whole feet and turns to 5°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over them:
               an overhead one turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map. A
-              picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it; tick or untick <b>Scenery</b> on the picked
-              one. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the tokens, so
-              they move together; a click on one picks it out alone, and Shift-click adds or drops one. The knob above a group of two or more turns it all:
-              pictures turn with it, and tokens go round as near their places as they fit. A loose picture you pick brings along what stands on it (tokens and
-              token pieces whose middle is on it): drag it and they come too. <b>Right-click</b> the ground with it picked and it goes there as a token would,
-              round walls, closed doors, ledges and anyone not on its riders' side (hold <b>Shift</b> to see the way in yellow, the piece faint where it would
-              end; a red cross: no way there), its front always the way it goes, turning where it has room, with them aboard, for everyone to watch. Only what
-              is drawn counts: a rowboat's empty corners pass by a wall. It never backs up, so a long one needs room to turn round. Draw the front of anything
-              that travels at the top of its picture. Scenery stays put except from the Map tab. Set the picked one's <b>Look</b> to <b>Token</b> to draw it as
-              a round token (a crate, a statue): it stands on the squares like a creature, never turned. Drag one of its four grips to size it, from a quarter
-              square (2.5 ft) up to six squares; a small one shows its name only while picked.
+              picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it (yours, as you set it); change <b>Moves</b>{' '}
+              in its properties. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the
+              tokens, so they move together; a click on one picks it out alone, and Shift-click adds or drops one. The knob above a group of two or more turns
+              it all: pictures turn with it, and tokens go round as near their places as they fit. A loose picture you pick brings along what stands on it
+              (tokens and token pieces whose middle is on it): drag it and they come too. <b>Right-click</b> the ground with it picked and it goes there as a
+              token would, round walls, closed doors, ledges and anyone not on its riders' side (hold <b>Shift</b> to see the way in yellow, the piece faint
+              where it would end; a red cross: no way there), its front always the way it goes, turning where it has room, with them aboard, for everyone to
+              watch. Only what is drawn counts: a rowboat's empty corners pass by a wall. It never backs up, so a long one needs room to turn round. Draw the
+              front of anything that travels at the top of its picture. Scenery stays put except from the Map tab. Set its <b>Look</b> to <b>Token</b> to draw
+              it as a round token (a crate, a statue): it stands on the squares like a creature, never turned. Drag one of its four grips to size it, from a
+              quarter square (2.5 ft) up to six squares; a small one shows its name only while picked.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

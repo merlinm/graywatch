@@ -1,12 +1,12 @@
 /*
  * Choosing a picture to place on a map, in the GM HUD and the map editor:
- * Graywatch's own or the account's library, by category and name. Adding
- * pictures here puts them in the library.
+ * the account's own (marked) and Graywatch's in one grid, by kind and name.
+ * Upload… adds one to the library, with how it is placed.
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { PictureDialog } from './PictureDialog';
 import {
-  addOwn,
   CATEGORY_NAMES,
   dragPicture,
   loadOwn,
@@ -24,73 +24,58 @@ import {
   type Prop,
 } from './pictures';
 
-type Source = 'graywatch' | 'mine';
+type Kind = PictureCategory | 'all' | 'mine';
 
 /** Picks a picture to place; `armed` is the art waiting to be placed, picked again to stop. */
 export function PicturePicker({ armed, onPick }: { armed: string | null; onPick(p: Placeable | null): void }) {
-  const [source, setSource] = useState<Source>('graywatch');
-  const [category, setCategory] = useState<PictureCategory | 'all'>('all');
+  const [kind, setKind] = useState<Kind>('all');
   const [query, setQuery] = useState('');
   const [props, setProps] = useState<Prop[]>([]);
-  const [own, setOwn] = useState<OwnPicture[] | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [own, setOwn] = useState<OwnPicture[]>([]);
+  const [uploading, setUploading] = useState<File | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => void loadProps().then(setProps), []);
   const reloadOwn = () =>
     loadOwn().then(
-      (r) => setOwn(r.pictures),
-      (e) => setErr((e as Error).message),
+      (r) => (setOwn(r.pictures), r.pictures),
+      (e) => (setErr((e as Error).message), [] as OwnPicture[]),
     );
-  useEffect(() => {
-    if (source === 'mine' && !own) void reloadOwn();
-  }, [source]);
+  useEffect(() => void reloadOwn(), []);
 
-  const shown = useMemo(
-    () =>
-      source === 'graywatch'
-        ? props
-            .filter((p) => matches(p, category, query))
-            .map((p) => ({ key: p.file, art: propArt(p), name: p.name, get: () => Promise.resolve(placeProp(p)) }))
-        : (own ?? []).filter((p) => matches(p, category, query)).map((p) => ({ key: p.art, art: p.art, name: p.name || 'Unnamed', get: () => placeOwn(p) })),
-    [source, props, own, category, query],
-  );
+  /* The GM's own first, marked, then Graywatch's. */
+  const shown = useMemo(() => {
+    const category = kind === 'mine' ? 'all' : kind;
+    const mine = own
+      .filter((p) => matches(p, category, query))
+      .map((p) => ({ key: p.art, art: p.art, name: p.name || 'Unnamed', mine: true, get: () => placeOwn(p) }));
+    if (kind === 'mine') return mine;
+    return [
+      ...mine,
+      ...props
+        .filter((p) => matches(p, category, query))
+        .map((p) => ({ key: p.file, art: propArt(p), name: p.name, mine: false, get: () => Promise.resolve(placeProp(p)) })),
+    ];
+  }, [kind, props, own, query]);
 
-  const add = async () => {
-    const files = await pickImages();
-    if (!files.length) return;
-    setBusy(true);
+  const upload = async () => {
+    const [file] = await pickImages(false);
+    if (file) setUploading(file);
+  };
+  const uploaded = async (art?: string | null) => {
+    setUploading(null);
+    if (!art) return;
     setErr(null);
-    try {
-      const arts = await addOwn(files, category === 'all' ? 'other' : category);
-      const r = await loadOwn();
-      setOwn(r.pictures);
-      setSource('mine');
-      /* One picture: ready to place at once. */
-      const one = arts.length === 1 ? r.pictures.find((p) => p.art === arts[0]) : undefined;
-      if (one) onPick(await placeOwn(one));
-    } catch (e) {
-      setErr((e as Error).message);
-      void reloadOwn();
-    } finally {
-      setBusy(false);
-    }
+    /* Ready to place at once. */
+    const one = (await reloadOwn()).find((p) => p.art === art);
+    if (one) onPick(await placeOwn(one));
   };
 
   return (
     <div className="picture-picker">
-      <div className="picture-sources" role="tablist">
-        {(['graywatch', 'mine'] as const).map((s) => (
-          <button key={s} role="tab" aria-selected={source === s} className={source === s ? 'on' : ''} onClick={() => setSource(s)}>
-            {s === 'graywatch' ? 'Graywatch' : 'Mine'}
-          </button>
-        ))}
-        <button className="picture-add" disabled={busy} title="Add pictures of your own to your library" onClick={() => void add()}>
-          {busy ? 'Sending…' : 'Add…'}
-        </button>
-      </div>
       <div className="picture-filter">
-        <select value={category} aria-label="Category" onChange={(e) => setCategory(e.target.value as PictureCategory | 'all')}>
+        <select value={kind} aria-label="Kind" onChange={(e) => setKind(e.target.value as Kind)}>
           <option value="all">All kinds</option>
+          <option value="mine">Mine</option>
           {PICTURE_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {CATEGORY_NAMES[c]}
@@ -98,6 +83,9 @@ export function PicturePicker({ armed, onPick }: { armed: string | null; onPick(
           ))}
         </select>
         <input type="search" placeholder="Search" aria-label="Search pictures" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button className="picture-add primary" title="Add a picture of your own to your library" onClick={() => void upload()}>
+          Upload…
+        </button>
       </div>
       {err && <p className="error small">{err}</p>}
       <div className="picture-grid" aria-label="Pictures to place">
@@ -110,16 +98,19 @@ export function PicturePicker({ armed, onPick }: { armed: string | null; onPick(
             onDragStart={(e) => dragPicture(e.dataTransfer, p.get())}
             onClick={() => (armed === p.art ? onPick(null) : void p.get().then(onPick))}
           >
+            {p.mine && <span className="picture-mine">Mine</span>}
             <img src={pictureSrc(p.art, true)} alt="" draggable={false} loading="lazy" />
             <span>{p.name}</span>
           </button>
         ))}
-        {!shown.length && (
-          <p className="muted small">
-            {source === 'mine' && own && !own.length ? 'No pictures of your own yet: Add… puts some in your library.' : 'None match.'}
-          </p>
-        )}
+        {!shown.length && <p className="muted small">{kind === 'mine' && !own.length ? 'No pictures of your own yet: Upload… adds one.' : 'None match.'}</p>}
       </div>
+      {uploading && (
+        <PictureDialog
+          open={{ kind: 'upload', file: uploading, category: kind === 'all' || kind === 'mine' ? 'other' : kind }}
+          onClose={(art) => void uploaded(art)}
+        />
+      )}
     </div>
   );
 }

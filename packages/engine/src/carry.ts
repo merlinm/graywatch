@@ -28,7 +28,7 @@ export interface Pose {
   rot: number;
 }
 
-interface Shape {
+export interface Shape {
   cols: number;
   rows: number;
   bits: Uint8Array;
@@ -37,7 +37,7 @@ interface Shape {
 const shapeMemo = new Map<string, Shape | null>();
 
 /** A shape from its stored form, `<cols>x<rows>:<hex>` (bits row by row, the first in the top bit of the first digit). Null if it is not one. */
-function readShape(s: string | undefined): Shape | null {
+export function readShape(s: string | undefined): Shape | null {
   if (!s) return null;
   let hit = shapeMemo.get(s);
   if (hit !== undefined) return hit;

@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import sharp from 'sharp';
-import type { PictureCategory } from '@graywatch/engine';
+import type { PictureCategory, PicturePlace } from '@graywatch/engine';
 import { cleanSvg, isSvg, SvgError } from './svg';
 
 type Db = pg.Pool | pg.PoolClient;
@@ -272,10 +272,10 @@ export async function putAccountImage(
   db: Db,
   accountId: number,
   img: Image,
-  listed?: { max: number | null; name: string; category: PictureCategory },
+  listed?: { max: number | null; name: string; category: PictureCategory; place?: PicturePlace },
 ): Promise<number> {
   try {
-    const r = await db.query<{ image_id: number }>('SELECT image_id FROM gw.account_image_put($1, $2, $3, $4, $5, $6, $7, $8)', [
+    const r = await db.query<{ image_id: number }>('SELECT image_id FROM gw.account_image_put($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
       accountId,
       img.mime,
       img.bytes,
@@ -284,6 +284,7 @@ export async function putAccountImage(
       listed?.max ?? null,
       listed?.name ?? '',
       listed?.category ?? 'other',
+      JSON.stringify(listed?.place ?? {}),
     ]);
     return r.rows[0]!.image_id;
   } catch (err) {
@@ -298,25 +299,32 @@ export interface LibraryPicture {
   name: string;
   category: PictureCategory;
   svg: boolean;
+  /** How it is first placed on a map. */
+  place: PicturePlace;
 }
 
 /** An account's library of pictures, newest first. */
 export async function accountPictures(db: Db, accountId: number): Promise<LibraryPicture[]> {
-  const r = await db.query<{ image_id: number; name: string; category: PictureCategory; mime: string }>(
-    'SELECT image_id, name, category, mime FROM gw.account_image WHERE account_id = $1 AND listed ORDER BY created DESC, image_id DESC',
+  const r = await db.query<{ image_id: number; name: string; category: PictureCategory; mime: string; place: PicturePlace }>(
+    'SELECT image_id, name, category, mime, place FROM gw.account_image WHERE account_id = $1 AND listed ORDER BY created DESC, image_id DESC',
     [accountId],
   );
-  return r.rows.map((p) => ({ art: `a${accountId}.${p.image_id}`, name: p.name, category: p.category, svg: p.mime === 'image/svg+xml' }));
+  return r.rows.map((p) => ({ art: `a${accountId}.${p.image_id}`, name: p.name, category: p.category, svg: p.mime === 'image/svg+xml', place: p.place }));
 }
 
-/** Renames or refiles one of an account's library pictures; false: no such picture there. */
-export async function setAccountPicture(db: Db, accountId: number, imageId: number, name: string, category: PictureCategory): Promise<boolean> {
-  const r = await db.query('UPDATE gw.account_image SET name = $3, category = $4 WHERE account_id = $1 AND image_id = $2 AND listed', [
-    accountId,
-    imageId,
-    name,
-    category,
-  ]);
+/** Renames or refiles one of an account's library pictures, and sets how it is placed (none: kept); false: no such picture there. */
+export async function setAccountPicture(
+  db: Db,
+  accountId: number,
+  imageId: number,
+  name: string,
+  category: PictureCategory,
+  place?: PicturePlace,
+): Promise<boolean> {
+  const r = await db.query(
+    'UPDATE gw.account_image SET name = $3, category = $4, place = coalesce($5::jsonb, place) WHERE account_id = $1 AND image_id = $2 AND listed',
+    [accountId, imageId, name, category, place ? JSON.stringify(place) : null],
+  );
   return (r.rowCount ?? 0) > 0;
 }
 
@@ -333,6 +341,18 @@ export async function removeAccountPicture(db: Db, accountId: number, imageId: n
 export async function accountPictureToCampaign(db: Db, campaignId: number, accountId: number, imageId: number): Promise<string | null> {
   const r = await db.query<{ asset_id: number }>('SELECT asset_id FROM gw.account_images_to_campaign($1, $2, $3)', [campaignId, accountId, [imageId]]);
   return r.rows[0] ? `c${r.rows[0].asset_id}` : null;
+}
+
+/** The account's own library picture a campaign picture was copied from (the same picture, listed): its art, or null. */
+export async function campaignPictureSource(db: Db, campaignId: number, assetId: number, accountId: number): Promise<string | null> {
+  const r = await db.query<{ image_id: number }>(
+    `SELECT i.image_id
+     FROM gw.campaign_asset a
+     JOIN gw.account_image i ON i.account_id = $3 AND i.sha256 = a.sha256 AND i.listed
+     WHERE a.campaign_id = $1 AND a.asset_id = $2`,
+    [campaignId, assetId, accountId],
+  );
+  return r.rows[0] ? `a${accountId}.${r.rows[0].image_id}` : null;
 }
 
 /** One of an account's map pictures: anyone signed in may see them, as anyone may see the library maps they are on. */

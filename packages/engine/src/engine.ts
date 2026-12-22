@@ -6973,6 +6973,14 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'label.removed', id: was.id });
   },
 
+  'labels.clear'(c, i) {
+    gmOnly(c);
+    if (i.kind !== 'label' && i.kind !== 'sign') fail('invalid', 'clear labels or signs');
+    const gone = (c.w.scene.labels ?? []).filter((l) => l.kind === i.kind);
+    if (!gone.length) fail('invalid', `there are no ${i.kind}s on the map`);
+    for (const l of gone) scene(c, { type: 'label.removed', id: l.id });
+  },
+
   'image.add'(c, i) {
     gmOnly(c);
     const images = c.w.scene.images ?? [];
@@ -7080,6 +7088,13 @@ const HANDLERS: Handlers = {
     gmOnly(c);
     const was = (c.w.scene.images ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such picture');
     scene(c, { type: 'image.removed', id: was.id });
+  },
+
+  'images.clear'(c) {
+    gmOnly(c);
+    const gone = c.w.scene.images ?? [];
+    if (!gone.length) fail('invalid', 'there are no pictures on the map');
+    for (const m of gone) scene(c, { type: 'image.removed', id: m.id });
   },
 
   'object.remove'(c, i) {

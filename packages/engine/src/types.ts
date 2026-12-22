@@ -2311,6 +2311,8 @@ export type SceneIntent =
   | { type: 'label.set'; id: string; pos?: Cell; text?: string; more?: string; size?: LabelSize; hidden?: boolean }
   /** Takes a label or sign off the map (GM). */
   | { type: 'label.remove'; id: string }
+  /** Takes all the map's labels, or all its signs, away at once (GM). */
+  | { type: 'labels.clear'; kind: 'label' | 'sign' }
   /** Places a picture on the map (GM). */
   | {
       type: 'image.add';
@@ -2357,6 +2359,8 @@ export type SceneIntent =
   | { type: 'images.turn'; ids: string[]; cx: number; cy: number; deg: number }
   /** Takes a picture off the map (GM). */
   | { type: 'image.remove'; id: string }
+  /** Takes every picture off the map at once, scenery too (GM). */
+  | { type: 'images.clear' }
   /** Lights a piece that gives light, or puts it out (anyone). */
   | { type: 'image.lit'; id: string; lit: boolean }
   /** Turns the map's signs and placed lights of old into pieces that carry them, as many as there is room for (GM). */

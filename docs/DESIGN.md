@@ -411,7 +411,17 @@ and a list of steps built from a few primitives:
   a scene opens on it and back when a scene is remembered; props pass as is.
   Reading a map file adds its pictures to the reader's list. Removing a
   picture a map still uses only takes it off the list (a copy back from a
-  remembered scene is unlisted too). Floor
+  remembered scene is unlisted too). Each library picture also keeps how it
+  is first placed (`place`: size in feet, look, layer, scenery; empty: its
+  size from its own shape, scenery by category), set in the Upload dialog
+  or from a placed copy's properties ("Also make these its defaults"; a
+  campaign copy finds its source by hash,
+  `GET /campaigns/:c/assets/:n/library`). `images.clear` and
+  `labels.clear` (labels or signs) remove all of a kind in one intent, as
+  the HUD's Clear all. The HUD's Map tab has its own tabs: Pictures (one
+  grid, the GM's own marked first), Labels, Signs, Places and On map; one
+  properties dialog serves uploads and placed pictures (double-click, Enter,
+  the picked one's ⚙ or right-click), sending one `image.set`. Floor
   pictures sit under the fog and the creatures; overhead ones over the
   creatures, see-through above a shown one, with the fog drawn again over them
   for players. Players are sent no hidden picture and no `image.*` events.

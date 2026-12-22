@@ -38,6 +38,7 @@ import {
   freeFeatLevels,
   GuideError,
   PICTURE_CATEGORIES,
+  picturePlace,
   PROP_ART,
   type PictureCategory,
 } from '@graywatch/engine';
@@ -81,6 +82,7 @@ import {
   accountImage,
   accountPictures,
   accountPictureToCampaign,
+  campaignPictureSource,
   PictureLimitError,
   removeAccountPicture,
   setAccountPicture,
@@ -258,6 +260,15 @@ function cropOf(url: URL): Crop | undefined {
 const pictureName = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 60) : '');
 /** A library picture's category; anything else is filed under other. */
 const pictureCategory = (v: unknown): PictureCategory => ((PICTURE_CATEGORIES as readonly unknown[]).includes(v) ? (v as PictureCategory) : 'other');
+/** A query parameter holding JSON: what it holds, or nothing if it is missing or not JSON. */
+const jsonParam = (v: string | null): unknown => {
+  if (!v) return undefined;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return undefined;
+  }
+};
 const sizeText = (n: number) => (n >= 1 << 20 ? `${+(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 async function readImage(req: http.IncomingMessage, use: 'token' | 'map' | 'stamp', crop: Crop | undefined, maps: PictureLimits): Promise<Image> {
@@ -868,6 +879,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
         max: pictureLimits.perAccount,
         name: pictureName(url.searchParams.get('name')),
         category: pictureCategory(url.searchParams.get('category')),
+        place: picturePlace(jsonParam(url.searchParams.get('place'))),
       };
       try {
         return send(res, 200, { art: `a${accountId}.${await putAccountImage(pool, accountId, await readPicture(req, 'stamp'), listed)}` });
@@ -886,7 +898,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (owner !== accountId) throw new HttpError(403, 'forbidden', 'that picture is not yours');
       if (method === 'PATCH') {
         const b = await readJson(req);
-        if (!(await setAccountPicture(pool, accountId, imageId, pictureName(b.name), pictureCategory(b.category))))
+        if (
+          !(await setAccountPicture(
+            pool,
+            accountId,
+            imageId,
+            pictureName(b.name),
+            pictureCategory(b.category),
+            'place' in b ? picturePlace(b.place) : undefined,
+          ))
+        )
           throw new HttpError(404, 'not_found', 'no such picture of yours');
         return send(res, 200, { ok: true });
       }
@@ -1157,6 +1178,13 @@ export function createGateway(opts: GatewayOptions): Gateway {
           const kind = path.length === 4 ? 'map' : 'token';
           const crop = kind === 'map' ? cropOf(url) : undefined;
           return send(res, 200, { art: `c${await putCampaignAsset(pool, campaignId, await readPicture(req, kind, crop), kind)}` });
+        }
+        /* GET .../assets/<n>/library: the GM's own library picture this one was copied from, to set how it is placed. */
+        if (method === 'GET' && path.length === 5 && path[4] === 'library') {
+          if (role !== 'gm') throw new HttpError(403, 'forbidden', 'only the GM sets pictures');
+          const art = await campaignPictureSource(pool, campaignId, posInt(path[3], 'asset'), accountId);
+          if (!art) throw new HttpError(404, 'not_found', 'not one of your library pictures');
+          return send(res, 200, { art });
         }
         /* POST .../assets/from-library {art: a<me>.<n>}: a copy of one of the GM's own pictures, to place on the campaign's maps. */
         if (method === 'POST' && path.length === 4 && path[3] === 'from-library') {

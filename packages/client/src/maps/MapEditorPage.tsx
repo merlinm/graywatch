@@ -32,7 +32,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { artUrl, pickImage, upload } from '../art';
-import { PickedPicture } from '../scene/GmHud';
+import { PictureDialog } from '../pictures/PictureDialog';
 import { asToken } from '../scene/MapImages';
 import { PicturePicker } from '../pictures/PicturePicker';
 import { droppedPicture, type Placeable } from '../pictures/pictures';
@@ -163,6 +163,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   const [labelKind, setLabelKind] = useState<'label' | 'sign'>('label');
   const [labelOpen, setLabelOpen] = useState<LabelOpen | null>(null);
   const [pickedImage, setPickedImage] = useState<string | null>(null);
+  /* The picture whose properties are open. */
+  const [imageOpen, setImageOpen] = useState<string | null>(null);
   const [placingImage, setPlacingImage] = useState<Placeable | null>(null);
   const [ft, setFt] = useState<1 | 5>(5);
   const [code, setCode] = useState('#');
@@ -227,6 +229,15 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     if (e.key === 'Escape') {
       setPlacingImage(null);
       setPickedImage(null);
+    } else if (
+      e.key === 'Enter' &&
+      pickedImage &&
+      stored?.mine &&
+      tool === 'picture' &&
+      !(e.target as Element).closest?.('input, textarea, select, button, [role=dialog]')
+    ) {
+      e.preventDefault();
+      setImageOpen(pickedImage);
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && pickedImage && stored?.mine && tool === 'picture') {
       e.preventDefault();
       void imageEdit({ type: 'image.remove', id: pickedImage });
@@ -410,7 +421,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setPlacingImage(null);
     addPicture(placingImage, p);
   };
-  const addPicture = ({ art, w, h, layer, name, scenery }: Placeable, p: Cell) => {
+  const addPicture = ({ art, w, h, layer, name, scenery, look }: Placeable, p: Cell) => {
     void imageEdit({
       type: 'image.add',
       art,
@@ -421,6 +432,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       ...(layer ? { layer } : {}),
       ...(name ? { name } : {}),
       ...(scenery ? { scenery } : {}),
+      ...(look ? { look } : {}),
     });
     setPickedImage(`im${draft.images.length + 1}`);
   };
@@ -605,8 +617,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 {placingImage && <p className="hud-armed small">Click the map where it goes. Esc to stop.</p>}
                 {pickedImage && draft.images[Number(pickedImage.slice(2)) - 1] && (
                   <>
-                    <PickedPicture key={pickedImage} m={{ ...draft.images[Number(pickedImage.slice(2)) - 1]!, id: pickedImage }} submit={(i) => imageEdit(i)} />
                     <div className="buttons">
+                      <button onClick={() => setImageOpen(pickedImage)}>Properties…</button>
                       {(() => {
                         const m = draft.images[Number(pickedImage.slice(2)) - 1]!;
                         return (
@@ -636,7 +648,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 )}
                 <p className="muted small">
                   Click a picture to pick it and drag it to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob above turns it; Shift
-                  for no snapping. Overhead pictures (a roof, a canopy) cover the creatures.
+                  for no snapping. Double-click it, press Enter or click its ⚙ for its properties. Overhead pictures (a roof, a canopy) cover the creatures.
                 </p>
               </>
             )}
@@ -730,7 +742,12 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             imageSrc={(a) => artUrl(a, null)}
             arrange={
               editable && tool === 'picture'
-                ? { picked: pickedImage, onPick: setPickedImage, onChange: (id, to) => imageEdit({ type: 'image.set', id, ...to }) }
+                ? {
+                    picked: pickedImage,
+                    onPick: setPickedImage,
+                    onChange: (id, to) => imageEdit({ type: 'image.set', id, ...to }),
+                    onOpen: setImageOpen,
+                  }
                 : null
             }
             editLabels={editable}
@@ -773,6 +790,19 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             onEdit={editable ? onEdit : undefined}
             onMenu={noop}
           />
+          {imageOpen &&
+            editable &&
+            (() => {
+              const m = draft.images[Number(imageOpen.slice(2)) - 1];
+              return m ? (
+                <PictureDialog
+                  key={imageOpen}
+                  open={{ kind: 'piece', m: { ...m, id: imageOpen }, src: artUrl(m.art, null), campaignId: null }}
+                  submit={(i) => imageEdit(i)}
+                  onClose={() => setImageOpen(null)}
+                />
+              ) : null;
+            })()}
           {labelOpen && editable && (
             <LabelModal
               open={labelOpen}

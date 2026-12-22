@@ -415,6 +415,9 @@ describe('map intake and map files', () => {
     expect((await gm.call('POST', '/api/campaigns/1/assets/from-library', { art: 'a999.1' })).status).toBe(400);
     const { art } = (await gm.call('POST', '/api/campaigns/1/assets/from-library', { art: mine })).body as { art: string };
     expect(art).toMatch(/^c\d+$/);
+    /* The GM finds the library picture it came from, to set how it is placed; players do not. */
+    expect((await gm.call('GET', `/api/campaigns/1/assets/${art.slice(1)}/library`)).body).toEqual({ art: mine });
+    expect((await alice.call('GET', `/api/campaigns/1/assets/${art.slice(1)}/library`)).status).toBe(403);
     const kept = await sharp(Buffer.from(await (await gm.raw('GET', `/api/campaigns/1/assets/${art.slice(1)}`)).arrayBuffer())).metadata();
     expect([kept.width, kept.height, kept.hasAlpha]).toEqual([200, 100, true]);
     /* Not among the token library's pictures. */
@@ -498,12 +501,13 @@ describe('map intake and map files', () => {
         .png()
         .toBuffer();
     const crate = (await (await bob.raw('POST', '/api/images?name=%20Old%20%20crate%20&category=containers', await flat('#963'), 'image/png')).json()) as any;
-    const bush = (await (await bob.raw('POST', '/api/images?category=shrubs', await flat('#363'), 'image/png')).json()) as any;
+    const place = encodeURIComponent(JSON.stringify({ w: 12, h: 4, layer: 'over', scenery: true, look: 'odd', extra: 1 }));
+    const bush = (await (await bob.raw('POST', `/api/images?category=shrubs&place=${place}`, await flat('#363'), 'image/png')).json()) as any;
     let lib = (await bob.call('GET', '/api/images')).body;
     expect(lib.max).toBe(PICTURE_LIMITS.perAccount);
     expect(lib.pictures).toEqual([
-      { art: bush.art, name: '', category: 'other', svg: false },
-      { art: crate.art, name: 'Old crate', category: 'containers', svg: false },
+      { art: bush.art, name: '', category: 'other', svg: false, place: { w: 12, h: 4, layer: 'over', scenery: true } },
+      { art: crate.art, name: 'Old crate', category: 'containers', svg: false, place: {} },
     ]);
     /* Flat colour goes lossless, small. */
     const [owner, n] = crate.art.slice(1).split('.');
@@ -513,7 +517,13 @@ describe('map intake and map files', () => {
     /* Only the owner names, files or removes one. */
     expect((await alice.call('PATCH', `/api/images/${owner}/${n}`, { name: 'Mine now' })).status).toBe(403);
     expect((await bob.call('PATCH', `/api/images/${owner}/${n}`, { name: 'Crate', category: 'furniture' })).status).toBe(200);
-    expect((await bob.call('GET', '/api/images')).body.pictures[1]).toEqual({ art: crate.art, name: 'Crate', category: 'furniture', svg: false });
+    expect((await bob.call('GET', '/api/images')).body.pictures[1]).toEqual({ art: crate.art, name: 'Crate', category: 'furniture', svg: false, place: {} });
+    /* Its placing too: a token is square, in a token's size; left out, it is kept. */
+    expect((await bob.call('PATCH', `/api/images/${owner}/${n}`, { name: 'Crate', category: 'furniture', place: { look: 'token', w: 9, h: 4 } })).status).toBe(
+      200,
+    );
+    expect((await bob.call('PATCH', `/api/images/${owner}/${n}`, { name: 'Crate', category: 'containers' })).status).toBe(200);
+    expect((await bob.call('GET', '/api/images')).body.pictures[1].place).toEqual({ look: 'token', w: 10, h: 10 });
 
     /* Removed while a map of Bob's shows it, it stays stored for the map; otherwise it goes. */
     const yard = (await bob.call('POST', '/api/maps', { name: 'Crate yard', widthFt: 20, heightFt: 20 })).body;
@@ -568,7 +578,7 @@ describe('map intake and map files', () => {
     expect(text).toContain('fill="url(#g)"');
     expect(text).toContain('<circle r="5" cx="10" cy="10"/>');
     expect(text).toMatch(/^<svg [^>]*width="40" height="20">/);
-    expect((await bob.call('GET', '/api/images')).body.pictures[0]).toEqual({ art: up.art, name: 'Banner', category: 'other', svg: true });
+    expect((await bob.call('GET', '/api/images')).body.pictures[0]).toEqual({ art: up.art, name: 'Banner', category: 'other', svg: true, place: {} });
     const bad = await bob.raw('POST', '/api/images', '<svg><g></svg>', 'image/svg+xml');
     expect([bad.status, ((await bad.json()) as any).message]).toEqual([400, "the SVG's <g> is not closed properly"]);
   });
