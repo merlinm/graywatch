@@ -168,10 +168,11 @@ button.link {
 .centre-row {
   gap: 10px;
 }
+/* Never centred by a transform: it would trap the row's menus, and their backdrop, under the map. */
 .centre-row.centred {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
+  bottom: 0;
 }
 .topbar {
   position: relative;
@@ -6404,6 +6405,10 @@ a {
 .topbar .muted,
 .topbar .spacer + .muted {
   color: #cdb88d;
+}
+/* In the bar's menus, on parchment, the bar's pale ink cannot be read. */
+.topbar .time-menu .menu .muted {
+  color: #5f4a30;
 }
 .topbar button.icon {
   color: var(--on-leather);
@@ -15046,6 +15051,15 @@ a.hm-name:hover {
   min-width: 450px;
   gap: 6px;
   padding: 10px 12px;
+}
+/* The GM's two switches: narrow, their note on as many lines as it takes. */
+.rolls-menu .menu.rolls-pop.gm-rolls {
+  min-width: 0;
+  width: 300px;
+  white-space: normal;
+}
+.rolls-menu .menu.rolls-pop.gm-rolls > .muted {
+  padding: 4px 0 0;
 }
 .rolls-menu .menu.rolls-pop .roll-row > span:first-child {
   white-space: nowrap;

@@ -273,7 +273,7 @@ export function GmRollSwitches({ settings, submit }: { settings: SceneSettings; 
       {open && (
         <>
           <span className="menu-backdrop" onClick={() => setOpen(false)} />
-          <span className="menu rolls-pop" role="dialog" aria-label="Players' dice">
+          <span className="menu rolls-pop gm-rolls" role="dialog" aria-label="Players' dice">
             <b>Players can:</b>
             <span className="roll-row">
               <span title="Players roll their own dice instead of the server rolling for them">Disable engine rolling</span>
