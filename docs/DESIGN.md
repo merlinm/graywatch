@@ -456,7 +456,7 @@ and a list of steps built from a few primitives:
   feet (Shift: a tenth), so 1-ft walls and odd-sized rooms need no finer
   tiles. Armed in the picker, it is placed by dragging out an area (every
   foot the drag went over), or a click lays one tile with its corner on the
-  foot clicked; it stays armed for the next area. Graywatch's own repeating
+  foot clicked; either way it is placed once and picked (no longer armed). Graywatch's own repeating
   pictures are floors and roofs in the `ground` category (migration 049)
   and terrain effects in `effects` (burning ground, ice, mud, webs; smoke,
   fog, poison gas and magical darkness overhead), most of them see-through

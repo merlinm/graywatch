@@ -423,8 +423,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   };
   const placePicture = (p: Cell) => {
     if (!placingImage) return;
-    /* A repeating one stays in hand, to cover the next area. */
-    if (!placingImage.tile) setPlacingImage(null);
+    /* Placed once: another is picked from the picker again. */
+    setPlacingImage(null);
     addPicture(placingImage, p);
   };
   const addPicture = ({ art, w, h, layer, name, scenery, look, tile }: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number }) => {
@@ -622,7 +622,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 {placingImage && (
                   <p className="hud-armed small">
                     {placingImage.tile
-                      ? 'Drag on the map to cover an area with it; a click lays one tile (it snaps to whole feet). Esc to stop.'
+                      ? 'Drag on the map to cover an area with it, or click to lay one tile (it snaps to whole feet). Esc to stop.'
                       : 'Click the map where it goes. Esc to stop.'}
                   </p>
                 )}
@@ -754,7 +754,11 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             imageSrc={(a) => artUrl(a, null)}
             drawArea={
               editable && placingImage?.tile && !placingImage.look
-                ? { tile: placingImage.tile, src: artUrl(placingImage.art, null), onArea: (r) => addPicture(placingImage, { x: 0, y: 0 }, r) }
+                ? {
+                    tile: placingImage.tile,
+                    src: artUrl(placingImage.art, null),
+                    onArea: (r) => (setPlacingImage(null), addPicture(placingImage, { x: 0, y: 0 }, r)),
+                  }
                 : null
             }
             arrange={

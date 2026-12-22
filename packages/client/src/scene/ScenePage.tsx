@@ -1963,8 +1963,8 @@ export function ScenePage({
 
   const onPoint = async (p: Cell) => {
     if (placingImage) {
-      /* A repeating one stays in hand, to cover the next area. */
-      if (!placingImage.tile) setPlacingImage(null);
+      /* Placed once: another is picked from the picker again. */
+      setPlacingImage(null);
       await addPicture(placingImage, p);
       return;
     }
@@ -2720,7 +2720,7 @@ export function ScenePage({
   }
 
   const hint = (() => {
-    if (placingImage?.tile) return 'Drag on the map to cover an area with it; a click lays one tile (it snaps to whole feet; Esc: stop).';
+    if (placingImage?.tile) return 'Drag on the map to cover an area with it, or click to lay one tile (it snaps to whole feet; Esc: stop).';
     if (placingImage) return 'Click where the picture goes (Esc: stop).';
     if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
     if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
@@ -3348,7 +3348,11 @@ export function ScenePage({
             imageSrc={(a: string) => artUrl(a, campaignId)}
             drawArea={
               placingImage?.tile && !placingImage.look
-                ? { tile: placingImage.tile, src: artUrl(placingImage.art, campaignId), onArea: (r) => addPicture(placingImage, { x: 0, y: 0 }, r) }
+                ? {
+                    tile: placingImage.tile,
+                    src: artUrl(placingImage.art, campaignId),
+                    onArea: (r) => (setPlacingImage(null), addPicture(placingImage, { x: 0, y: 0 }, r)),
+                  }
                 : null
             }
             arrange={
