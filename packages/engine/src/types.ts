@@ -1981,7 +1981,7 @@ export interface SceneState {
    * began, which comes back when it ends, if it was bright. Missing: calm.
    */
   gloom?: { was: LightLevel };
-  /** The GM's speed effect: every creature's speed here times this many hundredths (PACE_STEPS). Missing: 100, as ever. */
+  /** The GM's walking speed: walks out of combat play this many hundredths as fast (PACE_STEPS); drawing only. Missing: 100, as ever. */
   pace?: number;
   /** Lingering spell areas held by concentration (Moonbeam, Spirit Guardians, Call Lightning). Missing: none. */
   zones?: SpellZone[];
@@ -2725,7 +2725,7 @@ export type SceneIntent =
   | { type: 'screen.dark'; on: boolean }
   /** The GM brings on dark and windy weather (on) or ends it (off). */
   | { type: 'screen.gloom'; on: boolean }
-  /** The GM sets every speed in the scene to pct percent (one of PACE_STEPS; 100: as ever). */
+  /** The GM sets how fast walks play out of combat, pct percent (one of PACE_STEPS; 100: as ever). */
   | { type: 'scene.pace'; pct: number }
   | { type: 'action.undo' }
   | {
@@ -2911,7 +2911,8 @@ export type SceneEvent =
   | { type: 'label.set'; id: string; label: MapLabel }
   | { type: 'label.removed'; id: string }
   /** `at`: where it now stands in the drawing order (missing: last). */
-  | { type: 'image.added'; image: MapImage }
+  /** at: where it goes in the drawing order (missing: on top, the end). */
+  | { type: 'image.added'; image: MapImage; at?: number }
   | { type: 'image.set'; id: string; image: MapImage; at?: number }
   | { type: 'image.removed'; id: string }
   | { type: 'zone.added'; zone: SpellZone }

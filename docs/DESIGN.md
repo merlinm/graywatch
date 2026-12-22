@@ -246,14 +246,16 @@ then moves it, acts with it and ends its turns as with their own character; a
 foe handed over joins the party side. The encounter list tags it with the
 player's name.
 
-**The speed effect.** The GM's HUD sets every speed in a scene to one of 1, 2,
-5, 10, 20, 50, 100, 200, 500 or 1000 percent (`scene.pace {pct}`, the event
-`scene.paced`, kept as `scene.pace`, missing at 100). `effectiveSpeed` and
-`movementBudget` take it last (`paced`: whole feet down, never below 1 ft for
-a creature that can move), so Dash doubles the result and what was spent this
-turn stays spent. Teleports, forced moves, a summon's leash and the GM's own
-moves are not touched; outside combat there is no budget for it to cut.
-Everyone sees a badge over the map while it is not 100; the GM's has the ×.
+**Walking speed.** The GM's HUD sets how fast walks play out of combat: one of
+1, 2, 5, 10, 20, 50, 100, 200, 500 or 1000 percent (`scene.pace {pct}`, the
+event `scene.paced`, kept as `scene.pace`, missing at 100). It is drawing
+only: no rule reads it, and speeds, movement in combat and the sheet are as
+ever. A walk out of combat (and a carried piece's run) takes 100/pct times as
+long on every client, on top of the campaign's walk settings; a slowed walk
+stops at 15 s (a carry at ten times as long), so a crawl never holds the map
+up. Walks in combat are not touched. Everyone sees a badge over the map while
+it is not 100; the GM's has the ×. (It changed every speed in the rules until
+2026-12-22.)
 
 ### Reactions
 
@@ -447,6 +449,10 @@ and a list of steps built from a few primitives:
   the map editor convert them on reading. Blocking and areas come next.
   Downloads carry the pictures inside the file; reading one uploads them to
   the reader's own pictures first.
+  A new picture goes on top, but new floor scenery (a floor, a path, ice)
+  goes in under every loose floor picture and over the scenery before it
+  (`newImageAt`; the `image.added` event's `at`), so crates and tables stay
+  on top of what is laid later; To the front and To the back still move it.
   A picture never stretches: a corner sizes it keeping its shape, and it has
   no side grips. One that repeats (`tile`: whole feet, 1 to 10, `TILE_FT`;
   never a token) is drawn as one SVG pattern of its art, each tile `tile` ft

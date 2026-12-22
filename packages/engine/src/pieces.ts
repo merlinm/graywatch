@@ -137,3 +137,14 @@ export function adoptedPieces(
     })),
   ];
 }
+
+/**
+ * Where a new picture goes in a map's drawing order: floor scenery (a floor, a path, ice) under every loose floor
+ * picture, so crates and tables stay on top, but over the scenery laid before it; anything else on top (the end).
+ */
+export function newImageAt(images: readonly Pick<MapImage, 'scenery' | 'layer' | 'look'>[], m: Pick<MapImage, 'scenery' | 'layer' | 'look'>): number {
+  const floorScenery = (x: typeof m) => !!x.scenery && x.layer !== 'over' && x.look !== 'token';
+  if (!floorScenery(m)) return images.length;
+  const loose = images.findIndex((x) => !x.scenery && x.layer !== 'over' && x.look !== 'token');
+  return loose < 0 ? images.length : loose;
+}

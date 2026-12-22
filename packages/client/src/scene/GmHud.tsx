@@ -700,7 +700,7 @@ export function Countdown({ timer }: { timer: SceneTimer }) {
 }
 
 /** The timer over the map, for whoever may see it; the GM stops it. */
-/* Every creature's speed here, from 1% to 1000% in 1-2-5 steps: the slider is chosen as it is let go. */
+/* How fast walks play out of combat, from 1% to 1000% in 1-2-5 steps: the slider is chosen as it is let go. */
 function PaceCard({ pace, submit }: { pace: number; submit(intent: SceneIntent): Promise<unknown> }) {
   const at = Math.max(0, PACE_STEPS.indexOf(pace as (typeof PACE_STEPS)[number]));
   const [held, setHeld] = useState<number | null>(null);
@@ -713,14 +713,14 @@ function PaceCard({ pace, submit }: { pace: number; submit(intent: SceneIntent):
   return (
     <FxCard
       mark="»"
-      title="Speed"
-      blurb="Every creature's speed here, from a crawl to a blur: walking, flying, swimming and climbing, after Haste and Slow; a Dash doubles it. Never below 1 ft. Teleports, pushes and your own moves are as ever; movement already spent stays spent."
+      title="Walking speed"
+      blurb="How fast tokens walk across the map out of combat, from a crawl to a blur. Only how it looks: speeds, and moves in combat, are as ever."
       tone={pace !== 100 ? 'pace on' : 'pace'}
     >
       <input
         type="range"
         className="hud-pace"
-        aria-label="Speed, percent"
+        aria-label="Walking speed, percent"
         min={0}
         max={PACE_STEPS.length - 1}
         step={1}
@@ -736,14 +736,19 @@ function PaceCard({ pace, submit }: { pace: number; submit(intent: SceneIntent):
   );
 }
 
-/* The speed effect over the map, for everyone while it is on; the GM's has the × that ends it. */
+/* The walking speed over the map, for everyone while it is not 100%; the GM's has the × that ends it. */
 export function PaceBanner({ pace, onStop }: { pace: number; onStop?: () => void }) {
   return (
-    <div className="timer-banner pace-banner" role="status" aria-label={`Speed ${pace}%`} title="The GM has changed every creature's speed here">
+    <div
+      className="timer-banner pace-banner"
+      role="status"
+      aria-label={`Walking speed ${pace}%`}
+      title="The GM has changed how fast tokens walk out of combat here"
+    >
       <span aria-hidden="true">{pace < 100 ? '🐌' : '»'}</span>
-      <span className="timer-name">Speed {pace}%</span>
+      <span className="timer-name">Walking {pace}%</span>
       {onStop && (
-        <button className="link" aria-label="Speeds back to normal" title="Speeds back to normal" onClick={onStop}>
+        <button className="link" aria-label="Walking back to normal speed" title="Walking back to normal speed" onClick={onStop}>
           ×
         </button>
       )}

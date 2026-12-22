@@ -186,7 +186,7 @@ import {
   SUBSTANCE_NAMES,
 } from './types';
 import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
-import { adoptedPieces, tokenAt, tokenSide } from './pieces';
+import { adoptedPieces, newImageAt, tokenAt, tokenSide } from './pieces';
 import { checkCarry, isShape, rideTo, ridersOf } from './carry';
 import { lightCells, partyEyes, partySight } from './sight';
 import { freshDeath, freshSlots, pickVitals } from './vitals';
@@ -4599,7 +4599,7 @@ function mothToFlame(c: Ctx, attackerId: string, hitId: string) {
     const reach = fist.reachFt ?? 5;
     let path: Cell[] = [];
     if (!withinFt(m, f, reach)) {
-      const half = Math.floor(effectiveSpeed(m, c.w.scene.pace) / 2);
+      const half = Math.floor(effectiveSpeed(m) / 2);
       const walk = walkCosts(b, m.id, half);
       if (!walk) continue;
       const { width: w, height: h } = b.map;
@@ -6226,7 +6226,7 @@ function freeMove(c: Ctx, who: Creature, path: Cell[], combat: boolean) {
   if (to.x === who.pos.x && to.y === who.pos.y) fail('invalid', `${who.name} is already there`);
   const costFt = Math.ceil(Math.hypot(to.x - who.pos.x, to.y - who.pos.y) - 1e-9);
   if (combat) {
-    const left = movementBudget(who, c.w.scene.pace);
+    const left = movementBudget(who);
     if (costFt > left) fail('not_enough_movement', `that move costs ${costFt} ft; ${left} ft left`);
   }
   scene(c, { type: 'moved', creatureId: who.id, from: { ...who.pos }, path: [{ x: to.x, y: to.y }], costFt });
@@ -6282,7 +6282,7 @@ function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   /* Ethereal: straight there, through anything, provoking nothing. */
   if (!pathfinding(c) || who.ethereal) return freeMove(c, who, path, true);
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged && !who.turn.ballet, ignore: asked });
-  const left = movementBudget(who, c.w.scene.pace);
+  const left = movementBudget(who);
   if (check.costFt > left) fail('not_enough_movement', `that move costs ${check.costFt} ft; ${left} ft left`);
   /* Flourish: the first of the move, up to its slip, provokes nothing; the rest goes on as any move. */
   const slip = (who.turn.slipFt ?? 0) - who.turn.movementUsedFt;
@@ -7001,7 +7001,9 @@ const HANDLERS: Handlers = {
     const id = `im${(c.w.scene.imageSeq ?? 0) + 1}`;
     const { type: _t, art, ...ch } = i;
     const image = imageOf(c, { id, art, x: 0, y: 0, w: 5, h: 5 }, ch);
-    scene(c, { type: 'image.added', image });
+    /* Floor scenery goes under the loose pictures on the floor. */
+    const at = newImageAt(images, image);
+    scene(c, { type: 'image.added', image, ...(at < images.length ? { at } : {}) });
   },
 
   'image.set'(c, i) {
@@ -7602,8 +7604,8 @@ const HANDLERS: Handlers = {
       return;
     }
     acting(c, who.id);
-    const cost = Math.floor(effectiveSpeed(who, c.w.scene.pace) / 2);
-    if (effectiveSpeed(who) === 0 || cost > movementBudget(who, c.w.scene.pace)) fail('not_enough_movement', 'standing up takes half your speed');
+    const cost = Math.floor(effectiveSpeed(who) / 2);
+    if (effectiveSpeed(who) === 0 || cost > movementBudget(who)) fail('not_enough_movement', 'standing up takes half your speed');
     scene(c, { type: 'stood', creatureId: who.id, costFt: cost });
     removeCondition(c, who, 'prone');
   },
@@ -10741,7 +10743,7 @@ const HANDLERS: Handlers = {
     scene(c, { type: 'screen.dark', on: i.on });
   },
 
-  /* The GM's speed effect: every speed in this scene times pct percent (100: as ever). Movement spent stays spent. */
+  /* The GM's walking speed: how fast walks play out of combat here, pct percent (100: as ever). No rule reads it. */
   'scene.pace'(c, i) {
     gmOnly(c);
     if (!(PACE_STEPS as readonly number[]).includes(i.pct)) fail('invalid', `pace is one of ${PACE_STEPS.join(', ')} (percent)`);

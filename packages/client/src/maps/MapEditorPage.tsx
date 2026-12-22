@@ -13,6 +13,7 @@ import {
   IMAGE_LIMITS,
   heightLetters,
   adoptedPieces,
+  newImageAt,
   pieceLights,
   MAP_FILE_VERSION,
   mapEdit,
@@ -373,7 +374,11 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
           ...(light ? { light: { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? true } } : {}),
           ...(sign ? { sign } : {}),
         };
-        return { ...d, images: [...d.images, asToken(made, width, height)].slice(0, IMAGE_LIMITS.count) };
+        if (d.images.length >= IMAGE_LIMITS.count) return d;
+        /* Floor scenery goes under the loose pictures on the floor, as in a scene. */
+        const images = [...d.images];
+        images.splice(newImageAt(images, made), 0, asToken(made, width, height));
+        return { ...d, images };
       }
       const at = 'id' in i ? Number(String(i.id).slice(2)) - 1 : -1;
       const was = d.images[at];
@@ -439,7 +444,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       ...(look ? { look } : {}),
       ...(tile && !look ? { tile } : {}),
     });
-    setPickedImage(`im${draft.images.length + 1}`);
+    setPickedImage(`im${newImageAt(draft.images, { scenery, layer, look }) + 1}`);
   };
   const paintHeight = (from: Cell, to: Cell) => {
     step();

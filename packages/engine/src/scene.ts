@@ -261,7 +261,8 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.labels = (s.labels ?? []).filter((x) => x.id !== e.id);
       break;
     case 'image.added':
-      s.images = [...(s.images ?? []), structuredClone(e.image)];
+      s.images = [...(s.images ?? [])];
+      s.images.splice(e.at === undefined ? s.images.length : Math.min(e.at, s.images.length), 0, structuredClone(e.image));
       s.imageSeq = Math.max(s.imageSeq ?? 0, Number(e.image.id.slice(2)) || 0);
       break;
     case 'image.set': {

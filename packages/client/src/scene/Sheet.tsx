@@ -10,7 +10,6 @@ import {
   ABILITIES,
   defaultSlot,
   movementBudget,
-  paced,
   playable,
   spellEntry,
   actionUseKey,
@@ -197,8 +196,6 @@ export interface SheetProps {
   onAction(a: Action | null): void;
   /** Spells this creature left on the map that it can steer: a beam to move, a storm to call a bolt from. */
   zones?: SpellZone[];
-  /** The GM's speed effect here (percent; missing: 100). */
-  pace?: number;
   /** The creatures on the map (a mark's creature). */
   creatures?: Record<string, Creature>;
   submit(intent: object): Promise<boolean>;
@@ -299,7 +296,6 @@ export function Sheet({
   gm,
   onAction,
   zones = [],
-  pace,
   creatures,
   submit,
   onHp,
@@ -709,16 +705,11 @@ export function Sheet({
               <div className="stat">
                 <b>
                   {edit ? (
-                    <Editable
-                      label="speed in feet"
-                      value={c.speedFt}
-                      shown={inCombat ? movementBudget(c, pace) : paced(c.speedFt, pace)}
-                      onSave={(v) => edit('speedFt', v)}
-                    />
+                    <Editable label="speed in feet" value={c.speedFt} shown={inCombat ? movementBudget(c) : c.speedFt} onSave={(v) => edit('speedFt', v)} />
                   ) : inCombat ? (
-                    movementBudget(c, pace)
+                    movementBudget(c)
                   ) : (
-                    paced(c.speedFt, pace)
+                    c.speedFt
                   )}{' '}
                   ft
                 </b>

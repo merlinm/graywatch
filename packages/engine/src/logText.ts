@@ -556,7 +556,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'timer.set':
       return p.timer.shown ? `GM: a timer, ${p.timer.name}, ${Math.round((p.timer.endsAt - p.timer.startedAt) / 1000)} s` : null;
     case 'scene.paced':
-      return p.pct === 100 ? 'GM: speeds back to normal' : `GM: all speeds at ${p.pct}%`;
+      return p.pct === 100 ? 'GM: walking back to normal speed' : `GM: walks out of combat at ${p.pct}% speed`;
     case 'timer.cleared':
     case 'screen.fx':
     case 'piece.carried':

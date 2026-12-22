@@ -538,6 +538,8 @@ export function ScenePage({
   };
   /* How the GM has moves show, in an encounter and out of one (from the campaign's settings). */
   const motion = useRef<Motion>(DEFAULT_MOTION);
+  /* The HUD's walking speed for walks out of combat (percent; the scene's pace). */
+  const paceRef = useRef(100);
   /* How a creature's moves show now: by whether it is in the fight. */
   const motionFor = (cr: Creature) => (cr.inCombat ? motion.current.combat : motion.current.explore);
   /* Whether a creature's moves play as walks now: the GM's choice for in or out of an encounter, along a path (pathfinding on, the rules engine on or off). */
@@ -557,8 +559,14 @@ export function ScenePage({
     const ft = Number(e.payload.costFt) || cells.slice(1).reduce((n, c, i) => n + Math.hypot(c.x - cells[i]!.x, c.y - cells[i]!.y), 0);
     return { id: e.gpos, creatureId: cr.id, cells, start: 0, duration: walkMs(cr, ft) };
   };
-  /* How long a walk of so many feet takes, at the GM's pace. */
-  const walkMs = (cr: Creature, ft: number) => PACE[motionFor(cr).speed] * Math.max(400, ft * WALK_MS_PER_FT);
+  /* How long a walk of so many feet takes, at the GM's pace; out of combat, at the HUD's walking speed too. */
+  const walkMs = (cr: Creature, ft: number) => {
+    const ms = PACE[motionFor(cr).speed] * Math.max(400, ft * WALK_MS_PER_FT);
+    /* Slowed, never past 15 s for one walk (or as long as it took already). */
+    return Math.min(ms * slowing(cr.inCombat), Math.max(ms, 15000));
+  };
+  /* How many times as long a walk out of combat takes under the HUD's walking speed (percent; 1 in combat). */
+  const slowing = (fighting: boolean) => (fighting ? 1 : 100 / paceRef.current);
   /*
    * A new move of a token still walking. Out of combat it cuts the corner:
    * from where it has got to, it heads for the new end by its own way there
@@ -699,7 +707,8 @@ export function ScenePage({
         if (e.type === 'piece.carried') {
           const k = e.payload as Omit<Carry, 'id' | 'pieceId' | 'start' | 'legs'> & { id: string };
           const fighting = k.creatures.some((r) => staged()?.creatures[r.id]?.inCombat);
-          const pace = PACE[(fighting ? motion.current.combat : motion.current.explore).speed] * WALK_MS_PER_FT;
+          /* A carry slowed by the walking speed too, at most ten times. */
+          const pace = PACE[(fighting ? motion.current.combat : motion.current.explore).speed] * WALK_MS_PER_FT * Math.min(10, slowing(fighting));
           const made: Carry = { ...k, id: e.gpos, pieceId: k.id, start: Date.now(), legs: carryLegs(k.from, k.path, pace) };
           setCarries((cs) => [...cs.filter((x) => x.pieceId !== made.pieceId), made]);
           setTimeout(() => setCarries((cs) => cs.filter((x) => x !== made)), carryMs(made) + 50);
@@ -984,6 +993,7 @@ export function ScenePage({
     [board, gm, me.accountId, view],
   );
   const scene = view?.scene;
+  paceRef.current = scene?.pace ?? 100;
   const combat = scene?.combat ?? null;
   const activeId = combat && combat.turnIndex >= 0 ? (combat.order[combat.turnIndex] ?? null) : null;
   /* The account's demo battle: a hint at their first move, and the end of the fight. */
@@ -1254,7 +1264,7 @@ export function ScenePage({
         : menuC;
   engineOffRef.current = engineOff;
   walking.current.pathfinding = scene?.pathfinding !== false;
-  const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c, scene?.pace) : Infinity);
+  const budget = (c: Creature) => (combat && c.inCombat && !engineOff ? movementBudget(c) : Infinity);
   /*
    * The world the dry runs and previews play in. The fog's revealed cells never come with the view (the fog store keeps them), so
    * revealing here is paused: else every preview of a move would reveal the whole sight anew against an empty fog. The server reveals.
@@ -2828,7 +2838,6 @@ export function ScenePage({
       editable={gm}
       onAction={chooseAction}
       zones={movableZones(actor.id)}
-      pace={scene.pace}
       creatures={board.creatures}
       submit={submit}
       {...(actor.kind === 'character' && mineC(actor) && view.characters[actor.id]?.live
@@ -3801,13 +3810,7 @@ export function ScenePage({
               const noop = () => {};
               return (
                 <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
-                  <TurnPips
-                    c={helpTurn}
-                    pace={scene.pace}
-                    onAct={shownOff ? undefined : noop}
-                    onHelp={shownOff || helpTurn.singer ? undefined : noop}
-                    onStealth={noop}
-                  />
+                  <TurnPips c={helpTurn} onAct={shownOff ? undefined : noop} onHelp={shownOff || helpTurn.singer ? undefined : noop} onStealth={noop} />
                   <button className="primary" disabled>
                     End turn
                   </button>
@@ -3820,7 +3823,6 @@ export function ScenePage({
             <div className="map-endturn" data-help="turn" style={foot.shift ? { marginLeft: foot.shift } : undefined}>
               <TurnPips
                 c={board.creatures[activeId]!}
-                pace={scene.pace}
                 spentLoads={scene.combat?.singleLoaded?.[activeId] ?? []}
                 onAct={engineOff ? undefined : (action, bonus) => void submit({ type: 'action', creatureId: activeId, action, ...(bonus ? { bonus } : {}) })}
                 onSurge={engineOff ? undefined : () => void submit({ type: 'action.surge', creatureId: activeId })}
@@ -4201,7 +4203,6 @@ function StripFloats({ fx, strip, box }: { fx: Fx[]; strip: RefObject<HTMLDivEle
 
 function TurnPips({
   c,
-  pace,
   spentLoads = [],
   onAct,
   helping = false,
@@ -4214,8 +4215,6 @@ function TurnPips({
   onStealth,
 }: {
   c: Creature;
-  /** The GM's speed effect (percent; missing: 100). */
-  pace?: number;
   /** Stealth (house rule): on or off, free and any time, with the engine off too. */
   onStealth?(on: boolean): void;
   /** Sorcery points: the sorcerer's gem, clicked, opens Font of Magic's menu by it. */
@@ -4390,8 +4389,8 @@ function TurnPips({
   const held = c.effects.find((fx) => fx.mods.inspired);
   const hidden = c.effects.some((fx) => fx.mods.stealth);
   /* Movement: what is left of this turn's, its whole (speed, again for each Dash) the bar's length. */
-  const left = movementBudget(c, pace);
-  const whole = c.turn.braced ? 0 : effectiveSpeed(c, pace) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
+  const left = movementBudget(c);
+  const whole = c.turn.braced ? 0 : effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0));
   const stride = `Movement: ${left} of ${whole} ft left${c.turn.dashed || c.turn.hasteDashed || c.turn.bonusDashed ? ' (dashed)' : ''}`;
   return (
     <span className="turn-pips" aria-label={`${c.name}: what is left this turn`}>

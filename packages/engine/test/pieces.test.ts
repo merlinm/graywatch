@@ -256,6 +256,18 @@ describe('clearing the map', () => {
 });
 
 describe('repeating pictures', () => {
+  it('floor scenery goes in under the loose floor pictures, over the scenery before it', () => {
+    const t = new Table({ rows: ROOMS });
+    const add = (name: string, more: object) => t.do({ type: 'image.add', art: 'builtin/props/crate.svg', x: 10, y: 10, w: 5, h: 5, name, ...more } as never);
+    add('crate', {});
+    add('roof', { scenery: true, layer: 'over' });
+    add('flagstone', { scenery: true, tile: 5 });
+    add('barrel', {});
+    add('ice', { scenery: true, tile: 5 });
+    expect(t.w.scene.images!.map((m) => m.name)).toEqual(['flagstone', 'ice', 'crate', 'roof', 'barrel']);
+    replays(t);
+  });
+
   it('repeat in whole-foot tiles of 1 to 10 ft, cover all their box, never as a token, and keep it in a map file', () => {
     const t = new Table({ rows: ROOMS });
     const floor = { type: 'image.add', art: 'builtin/props/tile-flagstone.svg', x: 20, y: 10, w: 40, h: 20, scenery: true } as const;

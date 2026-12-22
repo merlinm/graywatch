@@ -173,7 +173,7 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
   if (!everyFoe.length) return null;
   const foes = foesOf(seen, me);
   const t = me.turn;
-  const budget = movementBudget(me, s.pace);
+  const budget = movementBudget(me);
 
   if (me.conditions.includes('prone') && budget >= 5) {
     const stand: SceneIntent = { type: 'stand', creatureId: me.id };

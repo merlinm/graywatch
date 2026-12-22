@@ -444,30 +444,21 @@ export function charmedBy(c: Creature): string[] {
 }
 export const isHostile = (a: Creature, b: Creature) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
 
-/** The GM's speed effect: every speed times this many hundredths, in 1-2-5 steps (100: as ever). */
+/** The GM's walking pace (the scene's `pace`): walks out of combat play this many hundredths as fast, in 1-2-5 steps (100: as ever). Only drawing: no rule reads it. */
 export const PACE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000] as const;
 
-/** A speed under the GM's speed effect (pace, in percent): whole feet, rounded down, but never below 1 ft for one that can move. */
-export function paced(ft: number, pace = 100): number {
-  if (pace === 100 || ft <= 0) return ft;
-  return Math.max(1, Math.floor((ft * pace) / 100));
-}
-
-/** Walking speed after conditions, and the GM's speed effect (pace, percent; the scene's `pace`). */
-export function effectiveSpeed(c: Creature, pace = 100): number {
+/** Walking speed after conditions. */
+export function effectiveSpeed(c: Creature): number {
   if (!isAlive(c) || c.hp === 0) return 0;
   if (isIncapacitated(c) || c.conditions.includes('grappled') || c.conditions.includes('restrained')) return 0;
-  return paced(c.speedFt, pace);
+  return c.speedFt;
 }
 
-/** Movement left this turn (pace: the scene's speed effect, percent). Dashes double what the effect leaves. */
-export function movementBudget(c: Creature, pace = 100): number {
+/** Movement left this turn. */
+export function movementBudget(c: Creature): number {
   /* Bracing Shot: the movement was given up for the turn. */
   if (c.turn.braced) return 0;
-  return Math.max(
-    0,
-    effectiveSpeed(c, pace) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0)) - c.turn.movementUsedFt,
-  );
+  return Math.max(0, effectiveSpeed(c) * (1 + (c.turn.dashed ? 1 : 0) + (c.turn.hasteDashed ? 1 : 0) + (c.turn.bonusDashed ? 1 : 0)) - c.turn.movementUsedFt);
 }
 
 export function meleeReach(c: Creature): number | null {
