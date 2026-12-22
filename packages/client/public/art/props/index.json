@@ -362,6 +362,144 @@
    "category": "effects",
    "w": 6,
    "h": 6
+  },
+  {
+   "file": "tile-cobblestone.svg",
+   "name": "Cobblestone",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-cobblestone-fine.svg",
+   "name": "Cobblestone, fine",
+   "category": "ground",
+   "w": 1,
+   "h": 1,
+   "tile": 1
+  },
+  {
+   "file": "tile-flagstone.svg",
+   "name": "Flagstone",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-flagstone-fine.svg",
+   "name": "Flagstone, fine",
+   "category": "ground",
+   "w": 1,
+   "h": 1,
+   "tile": 1
+  },
+  {
+   "file": "tile-brick.svg",
+   "name": "Brick",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-brick-fine.svg",
+   "name": "Brick, fine",
+   "category": "ground",
+   "w": 1,
+   "h": 1,
+   "tile": 1
+  },
+  {
+   "file": "tile-planks.svg",
+   "name": "Wooden planks",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-planks-fine.svg",
+   "name": "Wooden planks, fine",
+   "category": "ground",
+   "w": 1,
+   "h": 1,
+   "tile": 1
+  },
+  {
+   "file": "tile-dirt.svg",
+   "name": "Packed dirt",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-dirt-fine.svg",
+   "name": "Packed dirt, fine",
+   "category": "ground",
+   "w": 1,
+   "h": 1,
+   "tile": 1
+  },
+  {
+   "file": "tile-rough-stone.svg",
+   "name": "Rough stone",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-grass.svg",
+   "name": "Grass",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-sand.svg",
+   "name": "Sand",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-water-shallow.svg",
+   "name": "Shallow water",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-water-deep.svg",
+   "name": "Deep water",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
+   "file": "tile-thatch.svg",
+   "name": "Thatch",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5,
+   "layer": "over"
+  },
+  {
+   "file": "tile-shingles.svg",
+   "name": "Shingles",
+   "category": "ground",
+   "w": 5,
+   "h": 5,
+   "tile": 5,
+   "layer": "over"
   }
  ]
 }

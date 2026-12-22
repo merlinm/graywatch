@@ -1798,6 +1798,12 @@ export interface MapImage {
    * (with what they wall in), as carry.ts keeps them. Missing: all its box.
    */
   shape?: string;
+  /**
+   * It repeats: its art is laid in tiles this many feet a side (a whole
+   * number, TILE_FT), lined up with the map's top left corner, to fill its
+   * box; never stretched. It covers all its box. Missing: drawn once.
+   */
+  tile?: number;
 }
 export interface PieceLight {
   /** Bright light out to this, dim for `dimFt` beyond: whole feet, 0 to 120 each. */
@@ -1815,7 +1821,9 @@ export const IMAGE_LIMITS = { count: 200, minFt: 0.5, maxFt: 400, name: 60 } as 
 /** One of the pictures that come with Graywatch (public/art/props), placed on any map as it is. */
 export const PROP_ART = /^builtin\/props\/[a-z0-9][a-z0-9-]{0,60}\.svg$/;
 /** What a picture in a library is filed under. */
-export const PICTURE_CATEGORIES = ['furniture', 'containers', 'nature', 'structures', 'vehicles', 'dungeon', 'effects', 'other'] as const;
+export const PICTURE_CATEGORIES = ['ground', 'furniture', 'containers', 'nature', 'structures', 'vehicles', 'dungeon', 'effects', 'other'] as const;
+/** A repeating picture's tiles: whole feet a side, from `min` to `max`. */
+export const TILE_FT = { min: 1, max: 10 } as const;
 export type PictureCategory = (typeof PICTURE_CATEGORIES)[number];
 /** At most this many objects on one map. */
 export const MAX_OBJECTS = 500;
@@ -2331,6 +2339,8 @@ export type SceneIntent =
       sign?: PieceSign | null;
       /** Its shape (MapImage.shape); null: all its box. */
       shape?: string | null;
+      /** It repeats in tiles this many feet a side (MapImage.tile). */
+      tile?: number | null;
     }
   /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
   | {
@@ -2351,6 +2361,8 @@ export type SceneIntent =
       sign?: PieceSign | null;
       /** Its shape (MapImage.shape); null: all its box. */
       shape?: string | null;
+      /** It repeats in tiles this many feet a side (MapImage.tile); null: drawn once. */
+      tile?: number | null;
       to?: 'front' | 'back';
     }
   /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */

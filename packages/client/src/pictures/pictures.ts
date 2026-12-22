@@ -31,6 +31,7 @@ export function droppedPicture(): Promise<Placeable> | null {
 }
 
 export const CATEGORY_NAMES: Record<PictureCategory, string> = {
+  ground: 'Ground and floors',
   furniture: 'Furniture',
   containers: 'Barrels, crates and chests',
   nature: 'Nature',
@@ -49,6 +50,8 @@ export interface Prop {
   w: number;
   h: number;
   layer?: 'over';
+  /** It repeats in tiles this many feet a side (MapImage.tile). */
+  tile?: number;
 }
 
 /** One in the account's library. */
@@ -71,10 +74,12 @@ export interface Placeable {
   /** Placed as scenery (handled only while arranging the map), as its category has it. */
   scenery?: boolean;
   look?: 'token';
+  /** It repeats in tiles this many feet a side: placed by covering an area with it. */
+  tile?: number;
 }
 
 /** The categories placed as scenery by default; the rest are loose, things the GM moves about in play. */
-export const SCENERY_CATEGORIES: readonly PictureCategory[] = ['nature', 'structures', 'dungeon', 'effects'];
+export const SCENERY_CATEGORIES: readonly PictureCategory[] = ['ground', 'nature', 'structures', 'dungeon', 'effects'];
 const sceneryOf = (category: PictureCategory) => (SCENERY_CATEGORIES.includes(category) ? { scenery: true } : {});
 
 let props: Promise<Prop[]> | null = null;
@@ -108,7 +113,7 @@ export const placeProp = (p: Prop): Placeable => ({
   h: p.h,
   name: p.name,
   ...(p.layer ? { layer: p.layer } : {}),
-  ...sceneryOf(p.category),
+  ...(p.tile ? { tile: p.tile, scenery: true } : sceneryOf(p.category)),
 });
 
 /** One's own picture, ready to place: as the GM set it to be placed, else its size from the picture's own shape and scenery by its category. */
@@ -118,9 +123,11 @@ export function placeOwn(p: OwnPicture): Promise<Placeable> {
     art: p.art,
     ...size,
     ...(p.name ? { name: p.name } : {}),
-    ...(set.scenery === undefined ? sceneryOf(p.category) : set.scenery ? { scenery: true } : {}),
+    ...(set.scenery === undefined ? (set.tile ? { scenery: true } : sceneryOf(p.category)) : set.scenery ? { scenery: true } : {}),
     ...(set.look === 'token' ? { look: 'token' as const } : set.layer === 'over' ? { layer: 'over' as const } : {}),
+    ...(set.tile && set.look !== 'token' ? { tile: set.tile } : {}),
   });
+  if (set.tile && set.look !== 'token') return Promise.resolve(how({ w: set.w ?? set.tile, h: set.h ?? set.tile }));
   if (set.w && set.h) return Promise.resolve(how({ w: set.w, h: set.h }));
   return naturalSize(pictureSrc(p.art)).then((n) => how(n ? startSize(n.w, n.h) : { w: 5, h: 5 }));
 }

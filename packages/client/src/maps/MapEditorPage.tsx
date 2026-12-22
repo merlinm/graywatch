@@ -33,7 +33,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { PictureDialog } from '../pictures/PictureDialog';
-import { asToken } from '../scene/MapImages';
+import { asToken, clickedBox } from '../scene/MapImages';
 import { PicturePicker } from '../pictures/PicturePicker';
 import { droppedPicture, type Placeable } from '../pictures/pictures';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
@@ -366,10 +366,10 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setDraft((d) => {
       if (!d) return d;
       if (i.type === 'image.add') {
-        const { type: _t, light, sign, shape, ...m } = i;
+        const { type: _t, light, sign, shape, tile, ...m } = i;
         const made: Omit<MapImage, 'id'> = {
           ...m,
-          ...(shape ? { shape } : {}),
+          ...(tile && m.look !== 'token' ? { tile } : shape ? { shape } : {}),
           ...(light ? { light: { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? true } } : {}),
           ...(sign ? { sign } : {}),
         };
@@ -383,10 +383,15 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         return was.light ? { ...d, images: d.images.map((m, k) => (k === at ? { ...m, light: { ...was.light!, lit: i.lit } } : m)) } : d;
       if (i.type !== 'image.set') return d;
       const { type: _t, id: _id, to, ...ch } = i;
-      const { light, sign, shape, ...plain } = ch;
+      const { light, sign, shape, tile, ...plain } = ch;
       let now: Omit<MapImage, 'id'> = { ...was, ...plain };
       if (shape === null) delete now.shape;
       else if (shape) now.shape = shape;
+      if (tile === null) delete now.tile;
+      else if (tile) now.tile = tile;
+      /* A repeating one covers all its box; a token never repeats. */
+      if (now.tile) delete now.shape;
+      if (now.look === 'token') delete now.tile;
       if (light === null) delete now.light;
       else if (light) now.light = { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? was.light?.lit ?? true };
       if (sign === null) delete now.sign;
@@ -418,21 +423,21 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
   };
   const placePicture = (p: Cell) => {
     if (!placingImage) return;
-    setPlacingImage(null);
+    /* A repeating one stays in hand, to cover the next area. */
+    if (!placingImage.tile) setPlacingImage(null);
     addPicture(placingImage, p);
   };
-  const addPicture = ({ art, w, h, layer, name, scenery, look }: Placeable, p: Cell) => {
+  const addPicture = ({ art, w, h, layer, name, scenery, look, tile }: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number }) => {
+    const box = area ?? clickedBox(w, h, tile, p);
     void imageEdit({
       type: 'image.add',
       art,
-      x: Math.round(p.x + 0.5 - w / 2) + w / 2,
-      y: Math.round(p.y + 0.5 - h / 2) + h / 2,
-      w,
-      h,
+      ...box,
       ...(layer ? { layer } : {}),
       ...(name ? { name } : {}),
       ...(scenery ? { scenery } : {}),
       ...(look ? { look } : {}),
+      ...(tile && !look ? { tile } : {}),
     });
     setPickedImage(`im${draft.images.length + 1}`);
   };
@@ -614,7 +619,13 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
               <>
                 <h3>Pictures ({draft.images.length})</h3>
                 <PicturePicker armed={placingImage?.art ?? null} onPick={setPlacingImage} />
-                {placingImage && <p className="hud-armed small">Click the map where it goes. Esc to stop.</p>}
+                {placingImage && (
+                  <p className="hud-armed small">
+                    {placingImage.tile
+                      ? 'Drag on the map to cover an area with it; a click lays one tile (Shift: by the foot). Esc to stop.'
+                      : 'Click the map where it goes. Esc to stop.'}
+                  </p>
+                )}
                 {pickedImage && draft.images[Number(pickedImage.slice(2)) - 1] && (
                   <>
                     <div className="buttons">
@@ -647,8 +658,9 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                   </>
                 )}
                 <p className="muted small">
-                  Click a picture to pick it and drag it to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob above turns it; Shift
-                  for no snapping. Double-click it, press Enter or click its ⚙ for its properties. Overhead pictures (a roof, a canopy) cover the creatures.
+                  Click a picture to pick it and drag it to move it. Its corners size it, keeping its shape (a repeating one's sides too: more tiles, never
+                  stretched), the knob above turns it; Shift for no snapping. Double-click it, press Enter or click its ⚙ for its properties. Overhead pictures
+                  (a roof, a canopy) cover the creatures.
                 </p>
               </>
             )}
@@ -740,6 +752,11 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
             labels={draft.labels.map((l, i) => ({ ...l, id: `lb${i + 1}` }))}
             images={draft.images.map((m, i) => ({ ...m, id: `im${i + 1}` }))}
             imageSrc={(a) => artUrl(a, null)}
+            drawArea={
+              editable && placingImage?.tile && !placingImage.look
+                ? { tile: placingImage.tile, src: artUrl(placingImage.art, null), onArea: (r) => addPicture(placingImage, { x: 0, y: 0 }, r) }
+                : null
+            }
             arrange={
               editable && tool === 'picture'
                 ? {

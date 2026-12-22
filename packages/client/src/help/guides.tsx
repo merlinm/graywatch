@@ -728,10 +728,10 @@ const GM_GUIDE: HelpGuide = {
             </li>
             <li>
               <b>Pictures:</b> pictures laid on the map, a rug, a cart, a roof: Graywatch's own or yours. Add them from the GM HUD's <b>Map</b> tab; with that
-              tab open, click one to pick it, drag it to move it, pull a corner to size it (Alt: stretch it), a side to stretch it, and the knob above it to
-              turn it. Moves snap to whole feet and turns to 5°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over them:
-              an overhead one turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map. A
-              picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it (yours, as you set it); change <b>Moves</b>{' '}
+              tab open, click one to pick it, drag it to move it, pull a corner to size it (it keeps its shape: pictures never stretch), and the knob above it
+              to turn it. Moves snap to whole feet and turns to 5°; hold Shift for none. A picture lies on the floor, under the creatures, or overhead, over
+              them: an overhead one turns see-through above a creature, and fog still covers it. A hidden one only you see. Like labels, they belong to the map.
+              A picture is <b>loose</b> (a crate, a cart) or <b>scenery</b> (a tree, a roof), as its category has it (yours, as you set it); change <b>Moves</b>{' '}
               in its properties. A loose one you can drag at any time, Map tab or not, and a box dragged over empty ground (outside combat) gathers it with the
               tokens, so they move together; a click on one picks it out alone, and Shift-click adds or drops one. The knob above a group of two or more turns
               it all: pictures turn with it, and tokens go round as near their places as they fit. A loose picture you pick brings along what stands on it
@@ -742,6 +742,14 @@ const GM_GUIDE: HelpGuide = {
               front of anything that travels at the top of its picture. Scenery stays put except from the Map tab. Set its <b>Look</b> to <b>Token</b> to draw
               it as a round token (a crate, a statue): it stands on the squares like a creature, never turned. Drag one of its four grips to size it, from a
               quarter square (2.5 ft) up to six squares; a small one shows its name only while picked.
+            </li>
+            <li>
+              <b>Floors and paths:</b> a picture that <b>repeats</b> is laid in tiles to cover an area, never stretched: flagstones, planks, grass, water, a
+              thatched roof. Graywatch's own are under <b>Ground and floors</b>, most repeating every 5 ft, with a <b>fine</b> one (1 ft) beside several for
+              narrow paths and walls (Cobblestone and Cobblestone, fine). Click one in the picker, then <b>drag on the map</b> to cover an area: it snaps to the
+              5-ft squares (a fine one to the foot; Shift: by the foot), and stays in hand for the next area until you press Esc. A click lays a single tile.
+              The tiles line up with the map, so two areas side by side join without a seam. Pull any side or corner of a placed one to cover more or less. Your
+              own pictures repeat too: set <b>Repeats</b> in the Upload dialog or a placed one's properties.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

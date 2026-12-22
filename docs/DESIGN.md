@@ -447,6 +447,19 @@ and a list of steps built from a few primitives:
   the map editor convert them on reading. Blocking and areas come next.
   Downloads carry the pictures inside the file; reading one uploads them to
   the reader's own pictures first.
+  A picture never stretches: a corner sizes it keeping its shape, and it has
+  no side grips. One that repeats (`tile`: whole feet, 1 to 10, `TILE_FT`;
+  never a token) is drawn as one SVG pattern of its art, each tile `tile` ft
+  a side, lined up with the map's top left corner, so neighbouring areas
+  join; it covers all its box (no `shape`). Its sides and corners change the
+  area, not the art: the moving edge snaps to the map's 5-ft squares (1-ft
+  for tiles under 5 ft; Shift: by the foot, or a tenth). Armed in the
+  picker, it is placed by dragging out an area (every square the drag went
+  over), or a click lays one tile on the square clicked; it stays armed for
+  the next area. Graywatch's own repeating pictures are the `ground`
+  category, at 5 ft, with 1-ft "fine" companions for paths and walls (named
+  "…, fine"); the library index gives each `tile`, and an upload's Repeats
+  sets it in `place` (migration 049 adds the category).
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it

@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { adoptedPieces, LANTERN_ART, lightCell, lightCells, picturePlace, readMapFile, replayScene, SIGN_ART, type SceneLogEvent } from '../src';
+import { imagesIn } from '../src/mapfile';
+import { PROP_ART } from '../src/types';
 import { player, sq, Table } from './helpers';
 
 /* Two rooms, a door between (5 ft squares: 12 by 5, so 60 by 25 ft). */
@@ -246,5 +248,40 @@ describe('clearing the map', () => {
     expect(picturePlace({ w: 9, look: 'token' })).toEqual({ look: 'token' });
     expect(picturePlace({ w: 9, h: 3, look: 'token' })).toEqual({ look: 'token', w: 10, h: 10 });
     expect(picturePlace('x')).toEqual({});
+    expect(picturePlace({ w: 20, h: 10, tile: 5 })).toEqual({ w: 20, h: 10, tile: 5 });
+    expect(picturePlace({ tile: 1.5 })).toEqual({});
+    expect(picturePlace({ tile: 11 })).toEqual({});
+    expect(picturePlace({ tile: 5, look: 'token' })).toEqual({ look: 'token' });
+  });
+});
+
+describe('repeating pictures', () => {
+  it('repeat in whole-foot tiles of 1 to 10 ft, cover all their box, never as a token, and keep it in a map file', () => {
+    const t = new Table({ rows: ROOMS });
+    const floor = { type: 'image.add', art: 'builtin/props/tile-flagstone.svg', x: 20, y: 10, w: 40, h: 20, scenery: true } as const;
+    expect(t.refuse({ ...floor, tile: 0 })).toBe('invalid');
+    expect(t.refuse({ ...floor, tile: 11 })).toBe('invalid');
+    expect(t.refuse({ ...floor, tile: 2.5 })).toBe('invalid');
+    expect(t.refuse({ ...floor, tile: 5, look: 'token' })).toBe('invalid');
+    t.do({ ...floor, tile: 5 });
+    expect(t.w.scene.images![0]).toEqual({ id: 'im1', art: floor.art, x: 20, y: 10, w: 40, h: 20, scenery: true, tile: 5 });
+    t.do({ type: 'image.set', id: 'im1', w: 41, tile: 1 });
+    expect(t.w.scene.images![0]!.tile).toBe(1);
+    t.do({ type: 'image.set', id: 'im1', look: 'token' });
+    expect(t.w.scene.images![0]!.tile).toBeUndefined();
+    t.do({ type: 'image.set', id: 'im1', look: 'picture', w: 40, h: 20, tile: 10 });
+    t.do({ type: 'image.set', id: 'im1', tile: null });
+    expect(t.w.scene.images![0]!.tile).toBeUndefined();
+    t.do({ type: 'image.set', id: 'im1', tile: 10 });
+    replays(t);
+    const read = imagesIn(
+      [
+        { art: floor.art, x: 20, y: 10, w: 40, h: 20, tile: 10, shape: 'x' },
+        { art: floor.art, x: 20, y: 10, w: 40, h: 20, tile: 12 },
+      ],
+      { width: 60, height: 25 },
+      PROP_ART,
+    );
+    expect(read.map((m) => m.tile)).toEqual([10, undefined]);
   });
 });

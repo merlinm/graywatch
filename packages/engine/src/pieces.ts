@@ -7,7 +7,7 @@
  */
 
 import { TERRAIN } from './grid';
-import { IMAGE_LIMITS, type Cell, type GridMap, type ImageLayer, type ImageLook, type MapImage, type MapLabel, type MapLight } from './types';
+import { IMAGE_LIMITS, TILE_FT, type Cell, type GridMap, type ImageLayer, type ImageLook, type MapImage, type MapLabel, type MapLight } from './types';
 
 /** The sizes a token piece comes in, in feet a side: a quarter square (a key, a candle), then whole squares as a creature's. */
 export const TOKEN_SIDES = [2.5, 5, 10, 15, 20, 25, 30] as const;
@@ -23,6 +23,8 @@ export interface PicturePlace {
   look?: ImageLook;
   layer?: ImageLayer;
   scenery?: boolean;
+  /** It repeats in tiles this many feet a side (MapImage.tile). */
+  tile?: number;
 }
 
 /** A picture's placing as kept: only what is valid of what was given. */
@@ -34,6 +36,7 @@ export function picturePlace(v: unknown): PicturePlace {
   if (o.look === 'picture' || o.look === 'token') out.look = o.look;
   if (o.layer === 'floor' || o.layer === 'over') out.layer = o.layer;
   if (typeof o.scenery === 'boolean') out.scenery = o.scenery;
+  if (Number.isInteger(o.tile) && (o.tile as number) >= TILE_FT.min && (o.tile as number) <= TILE_FT.max && out.look !== 'token') out.tile = o.tile as number;
   if (out.look === 'token' && out.w !== undefined) out.w = out.h = tokenSide(Math.max(out.w, out.h!));
   return out;
 }

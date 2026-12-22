@@ -11,7 +11,26 @@ import { carries, rideTo, tokenAt, tokenSide, turnBy, type MapImage, type Pose }
 const PX = 10;
 
 export type ImageHandle = 'move' | 'rot' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
-export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look'>;
+export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look' | 'tile'>;
+
+/**
+ * The step a repeating picture snaps to: a 5-ft square for tiles of 5 ft or more, a foot for finer ones; with `free`
+ * (Shift), a foot, or a tenth for finer ones.
+ */
+export const tileStep = (tile: number, free: boolean) => (free ? (tile >= 5 ? 1 : 0.1) : tile >= 5 ? 5 : 1);
+
+/**
+ * Where a picture clicked onto the map goes: its left and top edges on whole feet, about the spot clicked; a
+ * repeating one, one tile's worth on the square (or foot) clicked.
+ */
+export function clickedBox(w: number, h: number, tile: number | undefined, p: { x: number; y: number }) {
+  if (tile) {
+    const st = tileStep(tile, false);
+    const side = Math.max(st, tile);
+    return { x: Math.floor(p.x / st) * st + side / 2, y: Math.floor(p.y / st) * st + side / 2, w: side, h: side };
+  }
+  return { x: Math.round(p.x + 0.5 - w / 2) + w / 2, y: Math.round(p.y + 0.5 - h / 2) + h / 2, w, h };
+}
 
 /** Whether it is drawn as a round token (a crate, a statue) rather than as a picture. */
 export const isToken = (m: Pick<MapImage, 'look'>) => m.look === 'token';
@@ -137,15 +156,17 @@ const tenth = (v: number) => Math.round(v * 10) / 10;
  * The picture as a drag leaves it. `from` and `to` are the pointer (feet)
  * where the drag began and where it is. Unless `free` (Shift), the picture
  * snaps: its edges to whole feet as it moves, its sides to whole feet as it
- * is sized, and it turns in steps of 5 degrees. A corner keeps the
- * picture's shape unless `stretch` (Alt).
+ * is sized, and it turns in steps of 5 degrees. A picture is never
+ * stretched: it keeps its shape as it is sized. A repeating one is sized
+ * by any side or corner, its art not stretched but laid in more tiles or
+ * fewer, its edges snapping to the map's squares (tileStep).
  */
 export function dragImage(
   m: ImageShape,
   handle: ImageHandle,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  opt: { free: boolean; stretch: boolean; maxX: number; maxY: number },
+  opt: { free: boolean; maxX: number; maxY: number },
 ): ImageShape {
   const rot = m.rot ?? 0;
   const clampC = (x: number, y: number) => ({ x: Math.min(opt.maxX, Math.max(0, x)), y: Math.min(opt.maxY, Math.max(0, y)) });
@@ -161,10 +182,11 @@ export function dragImage(
   if (handle === 'move') {
     let x = m.x + to.x - from.x;
     let y = m.y + to.y - from.y;
-    if (!opt.free) {
-      /* Its left and top edges (as if unturned) on whole feet. */
-      x = Math.round(x - m.w / 2) + m.w / 2;
-      y = Math.round(y - m.h / 2) + m.h / 2;
+    /* Its left and top edges (as if unturned) on whole feet, or a repeating one's on its step. */
+    const st = m.tile ? tileStep(m.tile, opt.free) : opt.free ? 0 : 1;
+    if (st) {
+      x = Math.round((x - m.w / 2) / st) * st + m.w / 2;
+      y = Math.round((y - m.h / 2) / st) * st + m.h / 2;
     }
     const c = clampC(x, y);
     return { ...m, x: tenth(c.x), y: tenth(c.y) };
@@ -181,19 +203,25 @@ export function dragImage(
   /* The side or corner across from the handle stays where it is. */
   const ax = -px * (m.w / 2);
   const ay = -py * (m.h / 2);
-  const side = (v: number) => {
-    const s = Math.max(0.5, opt.free ? tenth(v) : Math.round(v));
-    return Math.min(400, s);
-  };
-  let w = px ? side((q.x - ax) * px) : m.w;
-  let h = py ? side((q.y - ay) * py) : m.h;
-  if (px && py && !opt.stretch) {
-    /* A corner keeps the shape: the larger pull of the two sets the size. */
-    const k = Math.max(((q.x - ax) * px) / m.w, ((q.y - ay) * py) / m.h);
-    const s = Math.max(0.5 / Math.min(m.w, m.h), k);
+  let w = m.w;
+  let h = m.h;
+  if (m.tile) {
+    /* A repeating one: each side pulled on its own, the moving edge on the map's squares (as if unturned, its length on them). */
+    const st = tileStep(m.tile, opt.free);
+    const snap = (v: number) => Math.round(v / st) * st;
+    const len = (anchor: number, at: number, pull: number, centre: number) =>
+      Math.min(400, Math.max(st, tenth(rot ? snap((at - anchor) * pull) : (snap(centre + at) - (centre + anchor)) * pull)));
+    if (px) w = len(ax, q.x, px, m.x);
+    if (py) h = len(ay, q.y, py, m.y);
+  } else {
+    /* Any other keeps its shape: the larger pull sets the size. */
+    const pulls = [px ? ((q.x - ax) * px) / m.w : 0, py ? ((q.y - ay) * py) / m.h : 0];
+    const s = Math.max(0.5 / Math.min(m.w, m.h), ...pulls);
     w = opt.free ? tenth(m.w * s) : Math.max(1, Math.round(m.w * s));
     h = opt.free ? tenth(m.h * s) : Math.max(1, Math.round(m.h * s));
     if (!opt.free && Math.abs(w / h - m.w / m.h) > 0.02) h = Math.max(0.5, tenth((w * m.h) / m.w));
+    w = Math.min(400, w);
+    h = Math.min(400, h);
   }
   /* Its new middle, from the side that stays. */
   const mid = turn({ x: px ? ax + (px * w) / 2 : 0, y: py ? ay + (py * h) / 2 : 0 }, rot);
@@ -201,9 +229,37 @@ export function dragImage(
   return { ...m, x: tenth(c.x), y: tenth(c.y), w, h };
 }
 
-/** The picture drawn, turned about its middle; a token piece as a round token with its name under it. */
+/**
+ * A repeating picture's box filled with its art in tiles `tile` ft a side, lined up with the map's top left corner
+ * (an unturned one; a turned one's tiles turn with it): one pattern, however many tiles.
+ */
+export function TileFill({ m, src, opacity, className }: { m: ImageShape & { id: string; tile: number }; src: string; opacity?: number; className?: string }) {
+  const t = m.tile * PX;
+  const id = `tile-${m.id.replace(/[^\w-]/g, '_')}`;
+  return (
+    <g opacity={opacity} className={className} pointerEvents="none">
+      <defs>
+        <pattern id={id} patternUnits="userSpaceOnUse" width={t} height={t}>
+          <image href={src} width={t} height={t} preserveAspectRatio="none" />
+        </pattern>
+      </defs>
+      <rect
+        x={(m.x - m.w / 2) * PX}
+        y={(m.y - m.h / 2) * PX}
+        width={m.w * PX}
+        height={m.h * PX}
+        fill={`url(#${id})`}
+        transform={m.rot ? `rotate(${m.rot} ${m.x * PX} ${m.y * PX})` : undefined}
+      />
+    </g>
+  );
+}
+
+/** The picture drawn, turned about its middle; a token piece as a round token with its name under it; a repeating one in tiles. */
 function Picture({ m, src, opacity, ghost, named }: { m: MapImage; src: string; opacity?: number; ghost?: boolean; named?: boolean }) {
   if (isToken(m)) return <TokenPiece m={m} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} named={named} />;
+  if (m.tile)
+    return <TileFill m={{ ...m, tile: m.tile }} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} className={m.hidden ? 'map-image hidden' : 'map-image'} />;
   return (
     <image
       href={src}
@@ -318,7 +374,7 @@ export function ImageLayer({
 }
 
 /**
- * The picked picture's frame and handles, for the GM: corners and sides size it, the knob above turns it, and (with
+ * The picked picture's frame and handles, for the GM: corners size it (a repeating one's sides too), the knob above turns it, and (with
  * `props`) a ⚙ by its top right corner opens its properties. `scale`: screen pixels a board pixel.
  */
 export function ImageHandles({ m, w, h, scale, props }: { m: MapImage; w: number; h: number; scale: number; props?: boolean }) {
@@ -370,7 +426,7 @@ export function ImageHandles({ m, w, h, scale, props }: { m: MapImage; w: number
         {gear(cx + (hw + 2 * k) * 0.8 + 12 * k, cy - (hw + 2 * k) * 0.8 - 12 * k)}
       </svg>
     );
-  const pts: [Exclude<ImageHandle, 'move' | 'rot'>, number, number][] = [
+  const all: [Exclude<ImageHandle, 'move' | 'rot'>, number, number][] = [
     ['nw', -hw, -hh],
     ['n', 0, -hh],
     ['ne', hw, -hh],
@@ -380,6 +436,8 @@ export function ImageHandles({ m, w, h, scale, props }: { m: MapImage; w: number
     ['sw', -hw, hh],
     ['w', -hw, 0],
   ];
+  /* Only a repeating one has sides to pull: any other is never stretched. */
+  const pts = m.tile ? all : all.filter(([hd]) => hd.length === 2);
   return (
     <svg className="image-handles" width={w} height={h}>
       <g transform={`rotate(${m.rot ?? 0} ${cx} ${cy})`}>
@@ -409,7 +467,7 @@ export function ImageHandles({ m, w, h, scale, props }: { m: MapImage; w: number
             data-handle={hd}
             style={{ cursor: gripCursor(hd, m.rot ?? 0) }}
           >
-            <title>{hd.length === 2 ? 'Drag to size it (Alt: stretch it)' : 'Drag to stretch it'}</title>
+            <title>{m.tile ? 'Drag to cover more or less (Shift: by the foot)' : 'Drag to size it (Shift: freely)'}</title>
           </rect>
         ))}
       </g>

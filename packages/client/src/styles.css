@@ -18928,6 +18928,16 @@ button.link.danger {
 .picture-grid button {
   position: relative;
 }
+.picture-tile {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(40, 30, 15, 0.75);
+  color: #f1e2bb;
+  font: 700 9px/1.5 var(--sans, sans-serif);
+}
 .picture-mine {
   position: absolute;
   top: 1px;
@@ -19144,6 +19154,11 @@ button.link.danger {
   border-radius: 50%;
   object-fit: cover;
 }
+.picture-preview-tiles {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+}
 .picture-preview-cells {
   position: absolute;
   inset: 0;
@@ -19170,6 +19185,10 @@ button.link.danger {
 .picture-dialog .seg button {
   flex: 1;
 }
+.picture-dialog .seg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .picture-size {
   display: flex;
   align-items: center;
@@ -19186,4 +19205,14 @@ button.link.danger {
   .picture-dialog-body {
     grid-template-columns: 1fr;
   }
+}
+
+/* The size of the area a repeating picture covers, beside it as it is dragged out. */
+.area-size {
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 3px;
+  font-weight: 600;
+  pointer-events: none;
 }

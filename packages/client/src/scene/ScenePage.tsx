@@ -138,7 +138,7 @@ import { HpModal } from '../character/HpModal';
 import { PromptModal } from './PromptModal';
 import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
-import { carrier, carryLegs, carryMs, imageAt, turnedCell, type Carry } from './MapImages';
+import { carrier, carryLegs, carryMs, clickedBox, imageAt, turnedCell, type Carry } from './MapImages';
 import { PictureDialog } from '../pictures/PictureDialog';
 import { shapeOfArt } from './pieceShape';
 import { RightPanel } from './RightPanel';
@@ -1927,13 +1927,12 @@ export function ScenePage({
   /** One of the GM's own pictures goes into the campaign first, as a copy its players can see; Graywatch's own go as they are. */
   const inCampaign = async (art: string) =>
     art.startsWith('a') ? (await api<{ art: string }>('POST', `/campaigns/${campaignId}/assets/from-library`, { art })).art : art;
-  const addPicture = async ({ art, w, h, layer, name, scenery, look }: Placeable, p: Cell) => {
-    /* Its left and top edges on whole feet, about the spot clicked. */
-    const x = Math.round(p.x + 0.5 - w / 2) + w / 2;
-    const y = Math.round(p.y + 0.5 - h / 2) + h / 2;
+  const addPicture = async ({ art, w, h, layer, name, scenery, look, tile }: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number }) => {
+    let x: number, y: number;
+    ({ x, y, w, h } = area ?? clickedBox(w, h, tile, p));
     const id = `im${(scene?.imageSeq ?? 0) + 1}`;
-    /* A loose one gets its shape, for carrying it about. */
-    const shape = scenery ? null : await shapeOfArt(artUrl(art, campaignId), w, h);
+    /* A loose one gets its shape, for carrying it about; a repeating one covers all its box. */
+    const shape = scenery || tile ? null : await shapeOfArt(artUrl(art, campaignId), w, h);
     if (
       await submit({
         type: 'image.add',
@@ -1947,6 +1946,7 @@ export function ScenePage({
         ...(scenery ? { scenery } : {}),
         ...(look ? { look } : {}),
         ...(shape ? { shape } : {}),
+        ...(tile && !look ? { tile } : {}),
       })
     )
       setPickedImage(id);
@@ -1965,7 +1965,8 @@ export function ScenePage({
 
   const onPoint = async (p: Cell) => {
     if (placingImage) {
-      setPlacingImage(null);
+      /* A repeating one stays in hand, to cover the next area. */
+      if (!placingImage.tile) setPlacingImage(null);
       await addPicture(placingImage, p);
       return;
     }
@@ -2721,6 +2722,7 @@ export function ScenePage({
   }
 
   const hint = (() => {
+    if (placingImage?.tile) return 'Drag on the map to cover an area with it; a click lays one tile (Shift: by the foot; Esc: stop).';
     if (placingImage) return 'Click where the picture goes (Esc: stop).';
     if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
     if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
@@ -3346,6 +3348,11 @@ export function ScenePage({
             highlights={hudAreas}
             images={shownImages}
             imageSrc={(a: string) => artUrl(a, campaignId)}
+            drawArea={
+              placingImage?.tile && !placingImage.look
+                ? { tile: placingImage.tile, src: artUrl(placingImage.art, campaignId), onArea: (r) => addPicture(placingImage, { x: 0, y: 0 }, r) }
+                : null
+            }
             arrange={
               arranging
                 ? {
@@ -3670,6 +3677,7 @@ export function ScenePage({
               pickedImage={pickedImage}
               setPickedImage={setPickedImage}
               placingImage={placingImage?.from ?? null}
+              placingTiled={!!placingImage?.tile && !placingImage.look}
               onPlaceImage={(p) => {
                 if (!p || placingImage?.from === p.art) return setPlacingImage(null);
                 setMovingObj(null);

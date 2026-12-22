@@ -9,6 +9,7 @@ import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from
 import { isShape } from './carry';
 import {
   IMAGE_LIMITS,
+  TILE_FT,
   PROP_ART,
   LABEL_LIMITS,
   MAX_OBJECTS,
@@ -201,7 +202,11 @@ export function imagesIn(images: unknown, map: { width: number; height: number }
       ...(m.scenery === true ? { scenery: true } : {}),
       ...(m.look === 'token' ? { look: 'token' as const } : {}),
       ...lightIn(m.light),
-      ...(isShape(m.shape) ? { shape: m.shape } : {}),
+      ...(Number.isInteger(m.tile) && (m.tile as number) >= TILE_FT.min && (m.tile as number) <= TILE_FT.max && m.look !== 'token'
+        ? { tile: m.tile as number }
+        : isShape(m.shape)
+          ? { shape: m.shape }
+          : {}),
       ...(m.sign && typeof m.sign === 'object' && name
         ? {
             sign:

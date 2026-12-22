@@ -3,10 +3,10 @@
  * library (how it is placed each time), or a picture already on a map (that
  * one alone, and, for one of the GM's own, its library defaults too). The
  * preview shows the squares it takes up when carried, worked out from what
- * is drawn.
+ * is drawn; a repeating one, its tiles.
  */
 
-import { readShape, TOKEN_SIDES, tokenSide, IMAGE_LIMITS, type MapImage, type PicturePlace, type SceneIntent } from '@graywatch/engine';
+import { readShape, TILE_FT, TOKEN_SIDES, tokenSide, IMAGE_LIMITS, type MapImage, type PicturePlace, type SceneIntent } from '@graywatch/engine';
 import { useEffect, useMemo, useState } from 'react';
 import { startSize } from '../scene/MapImages';
 import { shapeOfArt } from '../scene/pieceShape';
@@ -63,6 +63,9 @@ export function PictureDialog({ open, submit, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sceneryTouched, setSceneryTouched] = useState(false);
+  /* Repeats in tiles this many feet a side; 0: drawn once. */
+  const [tile, setTile] = useState(piece?.tile ?? 0);
+  const [tileTouched, setTileTouched] = useState(false);
 
   /* An upload starts at the picture's own shape, its long side 10 ft. */
   useEffect(() => {
@@ -89,6 +92,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
   }, []);
 
   const token = look === 'token';
+  const tiled = !token && tile > 0;
   const [wf, hf] = [Number(w), Number(h)];
   const sizeOk = token || (wf >= IMAGE_LIMITS.minFt && hf >= IMAGE_LIMITS.minFt && wf <= IMAGE_LIMITS.maxFt && hf <= IMAGE_LIMITS.maxFt);
   const side = tokenSide(Math.max(wf || 5, hf || 5));
@@ -97,14 +101,14 @@ export function PictureDialog({ open, submit, onClose }: Props) {
   /* The shape it takes up, worked out from its art as it lies (a token: all its disc). */
   const [shape, setShape] = useState<string | null>(null);
   useEffect(() => {
-    if (token || !sizeOk) return setShape(null);
+    if (token || tiled || !sizeOk) return setShape(null);
     let live = true;
     void shapeOfArt(url, sw, sh).then((s) => live && setShape(s));
     return () => void (live = false);
-  }, [url, sw, sh, token, sizeOk]);
+  }, [url, sw, sh, token, tiled, sizeOk]);
   const cells = useMemo(() => readShape(shape ?? undefined), [shape]);
 
-  const place: PicturePlace = { w: sw, h: sh, look, ...(token ? {} : { layer }), scenery };
+  const place: PicturePlace = { w: sw, h: sh, look, ...(token ? {} : { layer }), scenery, ...(tiled ? { tile } : {}) };
   const light = lightOn ? { brightFt: Math.round(Number(bright)), dimFt: Math.round(Number(dim)), lit } : null;
   const lightOk = !lightOn || (Number.isInteger(Number(bright)) && Number.isInteger(Number(dim)) && Number(bright) + Number(dim) > 0);
 
@@ -122,6 +126,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
       if (name.trim() !== (m.name ?? '')) change.name = name.trim();
       if (look !== (m.look === 'token' ? 'token' : 'picture')) change.look = look;
       if (sw !== m.w || sh !== m.h) [change.w, change.h] = [sw, sh];
+      if ((tiled ? tile : 0) !== (m.tile ?? 0)) change.tile = tiled ? tile : null;
       if (!token && layer !== (m.layer === 'over' ? 'over' : 'floor')) change.layer = layer;
       if (scenery !== !!m.scenery) change.scenery = scenery;
       if (hidden !== !!m.hidden) change.hidden = hidden;
@@ -139,10 +144,13 @@ export function PictureDialog({ open, submit, onClose }: Props) {
     }
   };
 
-  /* The preview, the picture's box fitted in a square. */
+  /* The preview, the picture's box fitted in a square; a new repeating one, three tiles by three. */
   const box = 200;
-  const k = box / Math.max(sw, sh);
-  const [pw, ph] = [Math.max(8, sw * k), Math.max(8, sh * k)];
+  const [vw, vh] = tiled && !piece ? [tile * 3, tile * 3] : [sw, sh];
+  const k = box / Math.max(vw, vh);
+  const [pw, ph] = [Math.max(8, vw * k), Math.max(8, vh * k)];
+  /* A repeating one's tiles lie as on the map: lined up with its top left corner. */
+  const tileAt = (c: number, len: number) => -((((piece ? c - len / 2 : 0) % tile) + tile) % tile) * k;
 
   return (
     <div className="hp-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -161,7 +169,19 @@ export function PictureDialog({ open, submit, onClose }: Props) {
           <div className="picture-dialog-side">
             <div className="picture-preview" style={{ width: box, height: box }}>
               <div className={`picture-preview-box ${token ? 'token' : ''}`} style={{ width: pw, height: ph }}>
-                <img src={url} alt="" draggable={false} />
+                {tiled ? (
+                  <div
+                    className="picture-preview-tiles"
+                    data-testid="tile-preview"
+                    style={{
+                      backgroundImage: `url("${url}")`,
+                      backgroundSize: `${tile * k}px ${tile * k}px`,
+                      backgroundPosition: `${tileAt(piece?.x ?? 0, sw)}px ${tileAt(piece?.y ?? 0, sh)}px`,
+                    }}
+                  />
+                ) : (
+                  <img src={url} alt="" draggable={false} />
+                )}
                 {cells && (
                   <div className="picture-preview-cells" style={{ gridTemplateColumns: `repeat(${cells.cols}, 1fr)` }} aria-hidden="true">
                     {Array.from(cells.bits, (b, i) => (
@@ -174,9 +194,11 @@ export function PictureDialog({ open, submit, onClose }: Props) {
             <p className="muted small">
               {token
                 ? 'A token stands on the squares like a creature.'
-                : scenery
-                  ? 'Scenery stays put in play; you move it from the Map tab.'
-                  : 'Green: the squares it takes up when carried, worked out from what is drawn.'}
+                : tiled
+                  ? `It repeats every ${tile} ft to cover its area, never stretched: drag out an area to place it, and pull any side for more or less.`
+                  : scenery
+                    ? 'Scenery stays put in play; you move it from the Map tab.'
+                    : 'Green: the squares it takes up when carried, worked out from what is drawn.'}
               {open.kind === 'upload' && ' PNG, WebP, JPEG or SVG, up to 256 KB.'}
             </p>
           </div>
@@ -193,8 +215,9 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                   onChange={(e) => {
                     const c = e.currentTarget.value as PictureCategory;
                     setCategory(c);
-                    /* A new picture's scenery follows its kind until set by hand. */
+                    /* A new picture's scenery follows its kind until set by hand, and ground repeats. */
                     if (open.kind === 'upload' && !sceneryTouched) setScenery(sceneryByCategory(c));
+                    if (open.kind === 'upload' && !tileTouched) setTile(c === 'ground' ? 5 : 0);
                   }}
                 >
                   {PICTURE_CATEGORIES.map((c) => (
@@ -212,51 +235,81 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                 set={(v) => setLook(v as 'picture' | 'token')}
                 options={[
                   ['picture', 'Picture', 'Drawn as it is, any size, turned any way'],
-                  ['token', 'Token', 'A round token with its name under it, standing on the squares like a creature'],
+                  [
+                    'token',
+                    'Token',
+                    tiled ? 'A repeating picture is never a token' : 'A round token with its name under it, standing on the squares like a creature',
+                  ],
                 ]}
+                disabled={tiled ? ['token'] : []}
               />
             </div>
-            <div className="effect-field">
-              Size
-              {token ? (
+            {!token && (
+              <label className="effect-field">
+                Repeats
                 <select
-                  value={side}
+                  value={tile}
                   onChange={(e) => {
-                    setW(e.currentTarget.value);
-                    setH(e.currentTarget.value);
+                    const t = Number(e.currentTarget.value);
+                    setTileTouched(true);
+                    setTile(t);
+                    /* A floor or a path is scenery, until set by hand. */
+                    if (t && !sceneryTouched) setScenery(true);
                   }}
+                  title="Laid in tiles to cover an area, the art never stretched; 5 ft for most, 1 ft for fine paths and walls"
                 >
-                  {TOKEN_SIDES.map((ft) => (
+                  <option value={0}>No: drawn once</option>
+                  {Array.from({ length: TILE_FT.max - TILE_FT.min + 1 }, (_, i) => TILE_FT.min + i).map((ft) => (
                     <option key={ft} value={ft}>
-                      {ft} ft
+                      Every {ft} ft
                     </option>
                   ))}
                 </select>
-              ) : (
-                <span className="picture-size">
-                  <input
-                    type="number"
-                    min={IMAGE_LIMITS.minFt}
-                    max={IMAGE_LIMITS.maxFt}
-                    step={0.5}
-                    value={w}
-                    aria-label="Width in feet"
-                    onChange={(e) => setW(e.currentTarget.value)}
-                  />
-                  ×
-                  <input
-                    type="number"
-                    min={IMAGE_LIMITS.minFt}
-                    max={IMAGE_LIMITS.maxFt}
-                    step={0.5}
-                    value={h}
-                    aria-label="Height in feet"
-                    onChange={(e) => setH(e.currentTarget.value)}
-                  />
-                  ft
-                </span>
-              )}
-            </div>
+              </label>
+            )}
+            {!(tiled && !piece) && (
+              <div className="effect-field">
+                {tiled ? 'Covers' : 'Size'}
+                {token ? (
+                  <select
+                    value={side}
+                    onChange={(e) => {
+                      setW(e.currentTarget.value);
+                      setH(e.currentTarget.value);
+                    }}
+                  >
+                    {TOKEN_SIDES.map((ft) => (
+                      <option key={ft} value={ft}>
+                        {ft} ft
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="picture-size">
+                    <input
+                      type="number"
+                      min={IMAGE_LIMITS.minFt}
+                      max={IMAGE_LIMITS.maxFt}
+                      step={0.5}
+                      value={w}
+                      aria-label="Width in feet"
+                      onChange={(e) => setW(e.currentTarget.value)}
+                    />
+                    ×
+                    <input
+                      type="number"
+                      min={IMAGE_LIMITS.minFt}
+                      max={IMAGE_LIMITS.maxFt}
+                      step={0.5}
+                      value={h}
+                      aria-label="Height in feet"
+                      onChange={(e) => setH(e.currentTarget.value)}
+                    />
+                    ft
+                  </span>
+                )}
+              </div>
+            )}
             {!token && (
               <div className="effect-field">
                 Lies
@@ -343,11 +396,20 @@ export function PictureDialog({ open, submit, onClose }: Props) {
   );
 }
 
-function Seg<T extends string>({ value, set, options }: { value: T; set(v: T): void; options: [T, string, string][] }) {
+function Seg<T extends string>({ value, set, options, disabled = [] }: { value: T; set(v: T): void; options: [T, string, string][]; disabled?: T[] }) {
   return (
     <span className="seg" role="radiogroup">
       {options.map(([v, label, title]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} title={title} className={value === v ? 'on' : ''} onClick={() => set(v)}>
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          title={title}
+          className={value === v ? 'on' : ''}
+          disabled={disabled.includes(v)}
+          onClick={() => set(v)}
+        >
           {label}
         </button>
       ))}

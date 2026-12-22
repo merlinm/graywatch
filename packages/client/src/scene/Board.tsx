@@ -15,6 +15,8 @@ import {
   ImageHandles,
   ImageLayer,
   isToken,
+  TileFill,
+  tileStep,
   turnedCell,
   underCover,
   type Carry,
@@ -330,6 +332,11 @@ export interface BoardProps {
     /** Opens a picture's properties: a double-click on it, or its ⚙. */
     onOpen?(id: string): void;
   } | null;
+  /**
+   * A repeating picture the GM has armed: a drag on the map covers an area with it, its edges on the map's squares (its
+   * tileStep; Shift: by the foot); a click still places it (onPoint). Null: none armed.
+   */
+  drawArea?: { tile: number; src: string; onArea(r: { x: number; y: number; w: number; h: number }): unknown } | null;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
   shapeColor: string;
@@ -2753,6 +2760,8 @@ type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number }
   | { kind: 'ruler' }
   | { kind: 'paint' }
+  /* An area being covered with the armed repeating picture: where the pointer began (feet, and on the screen). */
+  | { kind: 'area'; from: { x: number; y: number }; x: number; y: number; dragging: boolean }
   | { kind: 'edit'; last: Cell; from: Cell; x: number; y: number }
   | { kind: 'shape'; x: number; y: number }
   | { kind: 'shapeMove'; id: string; x: number; y: number; dragging: boolean }
@@ -2966,6 +2975,8 @@ export function Board(props: BoardProps) {
   );
   const [ruler, setRuler] = useState<{ from: Cell; to: Cell } | null>(null);
   const [paint, setPaint] = useState<{ from: Cell; to: Cell } | null>(null);
+  /* The area the armed repeating picture would cover: from corner to corner (feet), by the foot with Shift. */
+  const [area, setArea] = useState<{ from: { x: number; y: number }; to: { x: number; y: number }; free: boolean } | null>(null);
   /* The map editor's line or room being drawn, grid corner to grid corner. */
   const [editLine, setEditLine] = useState<{ kind: 'line' | 'room' | 'door'; from: Cell; to: Cell } | null>(null);
   /* The shape being drawn, in feet. */
@@ -4312,6 +4323,11 @@ export function Board(props: BoardProps) {
       return;
     }
     if (e.button !== 0) return;
+    /* A repeating picture armed: a drag covers an area with it. */
+    if (props.drawArea && !props.aiming) {
+      gesture.current = { kind: 'area', from: at(e), x: e.clientX, y: e.clientY, dragging: false };
+      return;
+    }
     /* The group's knob, or the turning knob of a picked picture that is one of a group: the whole group turns. */
     const turnKnob = !!(e.target as Element).closest?.('[data-group-turn]');
     const pickedTurn =
@@ -4456,7 +4472,11 @@ export function Board(props: BoardProps) {
       setOffset({ x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y });
     } else if (g.kind === 'ruler') setRuler((r) => r && { from: r.from, to: p });
     else if (g.kind === 'paint') setPaint((r) => r && { from: r.from, to: p });
-    else if (g.kind === 'edit') {
+    else if (g.kind === 'area') {
+      if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
+      g.dragging = true;
+      setArea({ from: g.from, to: at(e), free: e.shiftKey });
+    } else if (g.kind === 'edit') {
       const kind = props.editKind;
       if (kind === 'brush') {
         if (p.x !== g.last.x || p.y !== g.last.y) props.onEdit?.({ kind: 'stroke', from: g.last, to: p });
@@ -4476,7 +4496,7 @@ export function Board(props: BoardProps) {
     } else if (g.kind === 'image') {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3) return;
       g.dragging = true;
-      const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, stretch: e.altKey, maxX: map.width, maxY: map.height });
+      const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, maxX: map.width, maxY: map.height });
       setImageDrag({ ...g.was, ...to });
     } else if (g.kind === 'shapeMove') {
       const p2 = at(e);
@@ -4498,7 +4518,7 @@ export function Board(props: BoardProps) {
         g.group = true;
         g.to = p;
         setGroupDrag({ dx: p.x - g.from.x, dy: p.y - g.from.y });
-      } else setImageDrag({ ...was, ...dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, stretch: false, maxX: map.width, maxY: map.height }) });
+      } else setImageDrag({ ...was, ...dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, maxX: map.width, maxY: map.height }) });
     } else if (!g.id && !props.aiming && props.tool === 'inspect' && props.onGroup) {
       if (!g.dragging && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
       g.dragging = true;
@@ -4597,7 +4617,7 @@ export function Board(props: BoardProps) {
     }
     if (g?.kind === 'image') {
       if (!g.dragging) return setImageDrag(null);
-      const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, stretch: e.altKey, maxX: map.width, maxY: map.height });
+      const to = dragImage(g.was, g.handle, g.from, at(e), { free: e.shiftKey, maxX: map.width, maxY: map.height });
       const was = g.was;
       if (to.x !== was.x || to.y !== was.y || to.w !== was.w || to.h !== was.h || (to.rot ?? 0) !== (was.rot ?? 0)) {
         const dropped = { ...was, ...to };
@@ -4629,6 +4649,13 @@ export function Board(props: BoardProps) {
       if (kind === 'fill' || kind === 'light' || kind === 'label' || (kind === 'door' && !moved)) props.onEdit?.({ kind: 'click', at: feet(e) });
       else if ((kind === 'line' || kind === 'door') && moved) props.onEdit?.({ kind: 'line', from: g.from, to: corner(e) });
       else if (kind === 'room' && moved) props.onEdit?.({ kind: 'room', from: g.from, to: corner(e) });
+      return;
+    }
+    if (g?.kind === 'area') {
+      setArea(null);
+      if (!g.dragging || !props.drawArea) return props.onPoint(feet(e));
+      const r = areaBox({ from: g.from, to: at(e), free: e.shiftKey });
+      if (r) props.drawArea.onArea(r);
       return;
     }
     if (g?.kind === 'paint') {
@@ -4690,7 +4717,7 @@ export function Board(props: BoardProps) {
     if (g.pic && g.dragging) {
       const was = props.images?.find((m) => m.id === g.pic);
       if (!was) return setImageDrag(null);
-      const to = dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, stretch: false, maxX: map.width, maxY: map.height });
+      const to = dragImage(was, 'move', g.pt!, at(e), { free: e.shiftKey, maxX: map.width, maxY: map.height });
       if (to.x !== was.x || to.y !== was.y) holdUntil(setImageDrag, { ...was, ...to }, props.onShiftImages?.([was.id], to.x - was.x, to.y - was.y));
       else setImageDrag(null);
       return;
@@ -5477,7 +5504,7 @@ export function Board(props: BoardProps) {
   const cursor =
     objDrag || shapeDrag || imageDrag
       ? 'grabbing'
-      : props.aiming
+      : props.aiming || props.drawArea
         ? 'crosshair'
         : props.tool === 'pan'
           ? 'grab'
@@ -5494,6 +5521,20 @@ export function Board(props: BoardProps) {
     const [ay, by] = [from.y, to.y].sort((a, b) => a - b) as [number, number];
     return { from: { x: at(ax, map.width, false), y: at(ay, map.height, false) }, to: { x: at(bx, map.width, true), y: at(by, map.height, true) } };
   };
+  /* The area the armed repeating picture covers, corner to corner: every square (or foot) the drag went over, on the map. */
+  const areaBox = (a: { from: { x: number; y: number }; to: { x: number; y: number }; free: boolean }) => {
+    if (!props.drawArea) return null;
+    const st = tileStep(props.drawArea.tile, a.free);
+    const span = (u: number, v: number, n: number) => {
+      const lo = Math.max(0, Math.floor(Math.min(u, v) / st) * st);
+      const hi = Math.min(n, Math.max(lo + st, Math.ceil(Math.max(u, v) / st) * st));
+      return [Math.round(lo * 10) / 10, Math.round((hi - lo) * 10) / 10] as const;
+    };
+    const [x, w] = span(a.from.x, a.to.x, map.width);
+    const [y, h] = span(a.from.y, a.to.y, map.height);
+    return w > 0 && h > 0 ? { x: x + w / 2, y: y + h / 2, w, h } : null;
+  };
+  const areaRect = area && areaBox(area);
   const paintRect =
     paint &&
     (() => {
@@ -5717,6 +5758,29 @@ export function Board(props: BoardProps) {
                   pointerEvents="none"
                 />
               ))}
+            {areaRect && props.drawArea && (
+              <g pointerEvents="none" data-testid="area-preview">
+                <TileFill m={{ id: 'area-preview', ...areaRect, tile: props.drawArea.tile }} src={props.drawArea.src} opacity={0.8} />
+                <rect
+                  x={(areaRect.x - areaRect.w / 2) * PX}
+                  y={(areaRect.y - areaRect.h / 2) * PX}
+                  width={areaRect.w * PX}
+                  height={areaRect.h * PX}
+                  fill="none"
+                  stroke="#7fd3ff"
+                  strokeWidth={2 / zoom}
+                  strokeDasharray={`${6 / zoom} ${4 / zoom}`}
+                />
+                <text
+                  className="area-size"
+                  x={(areaRect.x + areaRect.w / 2) * PX + 6 / zoom}
+                  y={(areaRect.y + areaRect.h / 2) * PX + 16 / zoom}
+                  fontSize={14 / zoom}
+                >
+                  {areaRect.w} × {areaRect.h} ft
+                </text>
+              </g>
+            )}
             {paintRect && (
               <rect
                 x={paintRect.x}

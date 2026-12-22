@@ -101,6 +101,7 @@ import {
   MAX_OBJECTS,
   LABEL_LIMITS,
   IMAGE_LIMITS,
+  TILE_FT,
   PROP_ART,
   type LabelSize,
   type MapLabel,
@@ -598,8 +599,9 @@ function labelOf(c: Ctx, was: MapLabel, ch: { pos?: Cell; text?: string; more?: 
 const tenth = (v: number) => Math.round(v * 10) / 10;
 
 /** A picture as `ch` leaves it: its middle on the map, its size, how far it is turned, its layer, name and whether players may see it. */
-type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign' | 'shape'>> & {
+type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign' | 'shape' | 'tile'>> & {
   shape?: string | null;
+  tile?: number | null;
   light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
   sign?: MapImage['sign'] | null;
 };
@@ -673,8 +675,17 @@ function imageOf(c: Ctx, was: MapImage, ch: ImageChange): MapImage {
     else if (isShape(ch.shape)) out.shape = ch.shape;
     else fail('invalid', "a shape is a piece's cells as carry.ts keeps them");
   }
+  if (ch.tile !== undefined) {
+    if (ch.tile === null) delete out.tile;
+    else if (Number.isInteger(ch.tile) && ch.tile >= TILE_FT.min && ch.tile <= TILE_FT.max) out.tile = ch.tile;
+    else fail('invalid', `a picture repeats every ${TILE_FT.min} to ${TILE_FT.max} whole feet`);
+  }
+  /* A repeating picture covers all its box. */
+  if (out.tile) delete out.shape;
   if (out.sign && !out.name) fail('invalid', 'a sign needs some words on it: its name');
   if (out.look === 'token') {
+    if (ch.tile) fail('invalid', 'a token does not repeat');
+    delete out.tile;
     /* A token: square in its sizes (TOKEN_SIDES), on the squares like a creature, never turned, on the floor. */
     const side = tokenSide(ch.w !== undefined || ch.h !== undefined ? Math.max(ch.w ?? 0, ch.h ?? 0) : Math.max(out.w, out.h));
     out.w = out.h = side;

@@ -103,6 +103,8 @@ export interface GmHudProps {
   pickedImage: string | null;
   setPickedImage(id: string | null): void;
   placingImage: string | null;
+  /** The picture in hand repeats: it covers an area dragged out. */
+  placingTiled?: boolean;
   onPlaceImage(p: Placeable | null): void;
   /** Opens a placed picture's properties. */
   onOpenImage(id: string): void;
@@ -222,11 +224,17 @@ const imageName = (m: MapImage) => m.name ?? `Picture ${m.id.slice(2)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Pictures to put on the map: Graywatch's and the GM's own, and Upload… for more. */
-function PicturesPanel({ placingImage, onPlaceImage }: GmHudProps) {
+function PicturesPanel({ placingImage, placingTiled, onPlaceImage }: GmHudProps) {
   return (
     <Panel title="Pictures" className="hud-mapbody">
       <PicturePicker armed={placingImage} onPick={onPlaceImage} />
-      {placingImage && <p className="hud-armed small">Click the map where the picture goes. Esc to stop.</p>}
+      {placingImage && (
+        <p className="hud-armed small">
+          {placingTiled
+            ? 'Drag on the map to cover an area with it; a click lays one tile (Shift: by the foot). Esc to stop.'
+            : 'Click the map where the picture goes. Esc to stop.'}
+        </p>
+      )}
     </Panel>
   );
 }
@@ -305,8 +313,9 @@ function OnMapPanel({ images, pickedImage, setPickedImage, submit, onCenterAt, c
         {!images.length && <li className="muted small">None yet: put some on from the Pictures tab.</li>}
       </ul>
       <p className="muted small">
-        Click a picture on the map to pick it; drag to move it. Its corners size it (Alt: stretch), its sides stretch it, the knob turns it; Shift for no
-        snapping. Double-click it, press Enter, or click ⚙ for its properties. Delete removes it. ◌: hidden from players.
+        Click a picture on the map to pick it; drag to move it. Its corners size it, keeping its shape (a repeating one's sides too: more tiles, never
+        stretched), the knob turns it; Shift for no snapping. Double-click it, press Enter, or click ⚙ for its properties. Delete removes it. ◌: hidden from
+        players.
       </p>
     </Panel>
   );
