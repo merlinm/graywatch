@@ -19254,6 +19254,71 @@ button.link.danger {
 }
 
 /* The size of the area a repeating picture covers, beside it as it is dragged out. */
+.hazard-mark path {
+  fill: #ffb020;
+  stroke: #1a1206;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.hazard-bang {
+  fill: #1a1206;
+  font-size: 17px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.hazard-name {
+  fill: #ffd98a;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.8);
+  stroke-width: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.area-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.area-choice .seg button {
+  padding: 4px 10px;
+}
+.area-effect {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+}
+.area-dice {
+  display: flex;
+  gap: 6px;
+}
+.area-dice input {
+  width: 72px;
+}
+.area-dice select {
+  flex: 1;
+  min-width: 0;
+}
+.area-line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 28px;
+}
+.area-line input[type='number'] {
+  width: 56px;
+}
+.picture-source {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 10px;
+}
 .area-size {
   fill: #fff;
   paint-order: stroke;

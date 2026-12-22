@@ -34,9 +34,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { artUrl, pickImage, upload } from '../art';
 import { PictureDialog } from '../pictures/PictureDialog';
+import { AreaChoice, drawHint } from '../pictures/AreaFields';
 import { asToken, clickedBox } from '../scene/MapImages';
 import { PicturePicker } from '../pictures/PicturePicker';
-import { droppedPicture, type Placeable } from '../pictures/pictures';
+import { droppedPicture, laidAs, type Placeable } from '../pictures/pictures';
 import { Board, TERRAIN_COLORS, type EditKind, type EditOp, type Tool } from '../scene/Board';
 import { ask } from '../dialog';
 import { LabelModal, type LabelOpen } from '../scene/LabelModal';
@@ -367,10 +368,14 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setDraft((d) => {
       if (!d) return d;
       if (i.type === 'image.add') {
-        const { type: _t, light, sign, shape, tile, ...m } = i;
+        const { type: _t, light, sign, shape, tile, area, spreads, ragged, effect, ...m } = i;
         const made: Omit<MapImage, 'id'> = {
           ...m,
-          ...(tile && m.look !== 'token' ? { tile } : shape ? { shape } : {}),
+          ...(tile && m.look !== 'token'
+            ? { tile, ...(area ? { area } : {}), ...(spreads ? { spreads } : {}), ...(ragged ? { ragged } : {}), ...(effect ? { effect } : {}) }
+            : shape
+              ? { shape }
+              : {}),
           ...(light ? { light: { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? true } } : {}),
           ...(sign ? { sign } : {}),
         };
@@ -388,7 +393,7 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
         return was.light ? { ...d, images: d.images.map((m, k) => (k === at ? { ...m, light: { ...was.light!, lit: i.lit } } : m)) } : d;
       if (i.type !== 'image.set') return d;
       const { type: _t, id: _id, to, ...ch } = i;
-      const { light, sign, shape, tile, ...plain } = ch;
+      const { light, sign, shape, tile, area, effect, ...plain } = ch;
       let now: Omit<MapImage, 'id'> = { ...was, ...plain };
       if (shape === null) delete now.shape;
       else if (shape) now.shape = shape;
@@ -397,6 +402,12 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
       /* A repeating one covers all its box; a token never repeats. */
       if (now.tile) delete now.shape;
       if (now.look === 'token') delete now.tile;
+      if (area === null) delete now.area;
+      else if (area) now.area = area;
+      if (effect === null) delete now.effect;
+      else if (effect) now.effect = effect;
+      for (const k of ['spreads', 'ragged'] as const) if (!now[k]) delete now[k];
+      if (!now.tile) for (const k of ['area', 'spreads', 'ragged', 'effect'] as const) delete now[k];
       if (light === null) delete now.light;
       else if (light) now.light = { brightFt: light.brightFt, dimFt: light.dimFt, lit: light.lit ?? was.light?.lit ?? true };
       if (sign === null) delete now.sign;
@@ -432,17 +443,22 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
     setPlacingImage(null);
     addPicture(placingImage, p);
   };
-  const addPicture = ({ art, w, h, layer, name, scenery, look, tile }: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number }) => {
-    const box = area ?? clickedBox(w, h, tile, p);
+  const addPicture = (pic: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number; rot?: number }) => {
+    const { art, w, h, layer, name, scenery, look, tile } = pic;
+    const { x, y, w: bw, h: bh } = area ?? clickedBox(w, h, tile, p);
     void imageEdit({
       type: 'image.add',
       art,
-      ...box,
+      x,
+      y,
+      w: bw,
+      h: bh,
+      ...(area?.rot ? { rot: area.rot } : {}),
       ...(layer ? { layer } : {}),
       ...(name ? { name } : {}),
       ...(scenery ? { scenery } : {}),
       ...(look ? { look } : {}),
-      ...(tile && !look ? { tile } : {}),
+      ...laidAs(pic),
     });
     setPickedImage(`im${newImageAt(draft.images, { scenery, layer, look }) + 1}`);
   };
@@ -624,12 +640,15 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
               <>
                 <h3>Pictures ({draft.images.length})</h3>
                 <PicturePicker armed={placingImage?.art ?? null} onPick={setPlacingImage} />
+                {placingImage?.tile && !placingImage.look && (
+                  <AreaChoice
+                    draw={placingImage.draw ?? 'rect'}
+                    spreads={!!placingImage.spreads}
+                    onChange={(to) => setPlacingImage((p) => p && { ...p, ...to })}
+                  />
+                )}
                 {placingImage && (
-                  <p className="hud-armed small">
-                    {placingImage.tile
-                      ? 'Drag on the map to cover an area with it, or click to lay one tile (it snaps to whole feet). Esc to stop.'
-                      : 'Click the map where it goes. Esc to stop.'}
-                  </p>
+                  <p className="hud-armed small">{placingImage.tile ? drawHint(placingImage.draw ?? 'rect') : 'Click the map where it goes. Esc to stop.'}</p>
                 )}
                 {pickedImage && draft.images[Number(pickedImage.slice(2)) - 1] && (
                   <>
@@ -762,6 +781,8 @@ export function MapEditorPage({ owner, mapId }: { owner: number; mapId: number }
                 ? {
                     tile: placingImage.tile,
                     src: artUrl(placingImage.art, null),
+                    shape: placingImage.draw ?? 'rect',
+                    spreads: placingImage.spreads,
                     onArea: (r) => (setPlacingImage(null), addPicture(placingImage, { x: 0, y: 0 }, r)),
                   }
                 : null

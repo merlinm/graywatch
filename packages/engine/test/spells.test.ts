@@ -1256,7 +1256,20 @@ describe('growth spells', () => {
     /* 20 ft round sq(8, 1): the goblin stands on its edge. Casting it hurts no one. */
     const cast = t.do({ type: 'cast', casterId: 'wiz', spellId: 'spike-growth', point: sq(8, 1) }, [], wiz);
     expect(ev(cast, 'damage.dealt')).toBeUndefined();
-    expect(t.w.scene.zones).toMatchObject([{ kind: 'growth', at: sq(8, 1), radiusFt: 20, costFt: 1, everyFt: 5 }]);
+    expect(t.w.scene.zones ?? []).toEqual([]);
+    const at = sq(8, 1);
+    expect(t.w.scene.images).toMatchObject([
+      {
+        x: at.x + 0.5,
+        y: at.y + 0.5,
+        w: 40,
+        h: 40,
+        area: 'circle',
+        spreads: true,
+        effect: { costFt: 1, thorns: [{ dice: '2d4', type: 'piercing' }] },
+        source: { casterId: 'wiz' },
+      },
+    ]);
     expect(t.c('wiz').concentration?.name).toBe('Spike Growth');
     t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
     /* 10 ft in: 20 ft of movement, and the thorns twice (4d4 = 4). */
@@ -1271,7 +1284,7 @@ describe('growth spells', () => {
     /* Dropping concentration clears the ground. */
     t.do({ type: 'turn.end', creatureId: 'g' });
     t.do({ type: 'effect.end', effectId: t.c('wiz').concentration!.effectId }, [], wiz);
-    expect(t.w.scene.zones).toEqual([]);
+    expect(t.w.scene.images).toEqual([]);
     replays(t);
   });
 
@@ -1296,17 +1309,16 @@ describe('growth spells', () => {
     const t = new Table({ rows: HALL });
     t.hero('wiz', 1, 1, { spellcasting: GROWER });
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'plant-growth', point: sq(10, 1) }, [], wiz);
-    expect(t.w.scene.zones).toMatchObject([{ kind: 'growth', radiusFt: 100, costFt: 3 }]);
+    expect(t.w.scene.images).toMatchObject([{ w: 200, effect: { costFt: 3 }, source: { spellId: 'srd51:spell:plant-growth' } }]);
     expect(t.c('wiz').concentration).toBeFalsy();
     expect(findPath(t.board, 'wiz', sq(3, 1))?.costFt).toBe(40);
     const walk = t.do({ type: 'move', creatureId: 'wiz', path: [sq(3, 1)] }, [], wiz);
     expect(ev(walk, 'moved')).toMatchObject({ costFt: 40 });
     expect(ev(walk, 'damage.dealt')).toBeUndefined();
-    const id = t.w.scene.zones![0]!.id;
-    expect(t.refuse({ type: 'zone.act', id, point: sq(5, 1) }, wiz)).toBe('invalid');
-    expect(t.refuse({ type: 'zone.clear', id }, wiz)).toBe('forbidden');
-    t.do({ type: 'zone.clear', id });
-    expect(t.w.scene.zones).toEqual([]);
+    const id = t.w.scene.images![0]!.id;
+    expect(t.refuse({ type: 'image.remove', id }, wiz)).toBe('forbidden');
+    t.do({ type: 'image.remove', id });
+    expect(t.w.scene.images).toEqual([]);
     replays(t);
   });
 });
@@ -1465,7 +1477,7 @@ describe('Stinking Cloud', () => {
     t.start([15, 10, 5, 1]);
     const cast = t.do({ type: 'cast', casterId: 'wiz', spellId: 'stinking-cloud', point: sq(9, 1) }, [], wiz);
     expect(t.types(cast)).not.toContain('save.rolled');
-    expect(t.w.scene.zones).toMatchObject([{ kind: 'cloud', radiusFt: 20, save: { ability: 'con' } }]);
+    expect(t.w.scene.images).toMatchObject([{ w: 40, area: 'circle', effect: { reel: true, save: { ability: 'con' } } }]);
     /* The goblin's turn starts in the cloud: Con save d20 2 fails; its action is gone. */
     const next = t.do({ type: 'turn.end', creatureId: 'wiz' }, [2], wiz);
     expect(ev(next, 'save.rolled')).toMatchObject({ targetId: 'g', ability: 'con', success: false });
@@ -1510,7 +1522,7 @@ describe('Sleet Storm and ice', () => {
     t.monster(mob('goblin', 'g'), 20, 1);
     t.start([15, 5]);
     t.do({ type: 'cast', casterId: 'wiz', spellId: 'sleet-storm', point: sq(12, 2) }, [], wiz);
-    expect(t.w.scene.zones).toMatchObject([{ kind: 'growth', radiusFt: 40, costFt: 1, slipFt: 5, save: { ability: 'dex' } }]);
+    expect(t.w.scene.images).toMatchObject([{ w: 80, effect: { costFt: 1, slipDc: t.c('wiz').spellcasting!.saveDc } }]);
     t.do({ type: 'turn.end', creatureId: 'wiz' }, [], wiz);
     /* 15 ft in (2 ft of it on its very edge): 30 ft of movement; three saves, the second failing (d20 2 + 2). */
     const walk = t.do({ type: 'move', creatureId: 'g', path: [sq(17, 1)] }, [15, 2]);

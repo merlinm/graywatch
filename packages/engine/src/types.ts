@@ -1387,6 +1387,8 @@ export type SaveOutcome =
       /** Metamagic on this creature's save: Careful (it succeeds), Heightened (disadvantage). */
       careful?: boolean;
       heightened?: boolean;
+      /** From no spell (a lava field): what resists magic does not help. */
+      mundane?: boolean;
       /** Sculpt Spells (evocation): it succeeds, and takes nothing where it would take half. */
       sculpted?: boolean;
       /** A spell's save (not a feature's): its school, for what a wizard's school does with it (Null Field, Withering, Compelled Step). */
@@ -1804,6 +1806,66 @@ export interface MapImage {
    * box; never stretched. It covers all its box. Missing: drawn once.
    */
   tile?: number;
+  /**
+   * A repeating picture's own shape within its box: round (it fills the box,
+   * so an oval in an oblong one), or a cone opening from the middle of its
+   * lower side to all its upper one. Missing: all the box.
+   */
+  area?: AreaShape;
+  /** A repeating picture that stops at walls and closed doors: only the ground it can reach from its middle (a cone, from its point). */
+  spreads?: boolean;
+  /** A repeating picture drawn with an uneven edge. */
+  ragged?: boolean;
+  /** What a repeating picture does to creatures on it, by the rules engine. Missing: nothing, it is only a picture. */
+  effect?: AreaEffect;
+  /** The spell that laid it: it goes when that spell ends, unless kept. Only the engine sets it; missing: the GM laid it, or it was kept. */
+  source?: AreaSource;
+}
+export type AreaShape = 'circle' | 'cone';
+/** Dice rolled afresh each time an area hurts. */
+export interface AreaDamage {
+  dice: string;
+  type: DamageType;
+  bonus?: number;
+}
+/**
+ * What a patch of ground does to a creature whose centre is on it. Two of
+ * one name count as one, the worse of them; different ones all apply, but
+ * for the movement, where the dearest counts, and slipping, which is one
+ * thing however much ice there is.
+ */
+export interface AreaEffect {
+  /** What it is, for the log and for what counts as the same. */
+  name: string;
+  /** What each foot of movement on it costs on top of the foot itself (1: difficult terrain), 1 to 3. */
+  costFt?: number;
+  /** Slippery: a Dexterity save against this for every 5 ft moved on it, or fall prone. */
+  slipDc?: number;
+  /** Damage with no save for every 5 ft moved on it. */
+  thorns?: AreaDamage[];
+  /** Damage on coming onto it or starting a turn on it, at most once a turn. */
+  damage?: AreaDamage[];
+  /** The save against `damage`, `condition` and `reel`; `half`: half damage on a success, else none. Missing: no save. */
+  save?: { ability: Ability; dc: number; half?: boolean };
+  /** Suffered with the damage, or on a failed save: until its next turn, or (`lasts` 'save') until it saves at the end of a turn, gets off it, or a minute passes. */
+  condition?: Condition;
+  lasts?: 'save';
+  /** A foul cloud (Stinking Cloud): starting a turn wholly inside, a failed save loses the creature its action. */
+  reel?: boolean;
+  /** It is water: slows no one that swims or runs on it. */
+  water?: boolean;
+}
+export interface AreaSource {
+  spellId: string;
+  name: string;
+  /** The caster's token on this scene. */
+  casterId: string;
+  /** The concentration that holds it; missing for a spell that needs none, whose ground stays until it is taken away. */
+  effectId?: string;
+  /** The slot it was cast with, for what keeps spells out (SpellZone.globe). */
+  slot: number;
+  /** The GM keeps it: once the spell ends it stays, as ground of its own. */
+  kept?: boolean;
 }
 export interface PieceLight {
   /** Bright light out to this, dim for `dimFt` beyond: whole feet, 0 to 120 each. */
@@ -1971,6 +2033,8 @@ export interface SceneState {
   images?: MapImage[];
   /** The last picture number handed out (ids are im1, im2, …). */
   imageSeq?: number;
+  /** What ground (AreaEffect.name) has struck each creature, with the turn mark it happened on: once a turn each. Missing: none. */
+  areaStruck?: Record<string, Record<string, number>>;
   /** The GM's countdown on the map. Missing or null: none. */
   timer?: SceneTimer | null;
   /** The GM has darkened the screen: everyone at the table sees black until the GM lifts it or moves the players. Missing: not dark. */
@@ -2131,6 +2195,8 @@ export interface Board {
   objects?: MapObject[];
   /** Lingering spell areas. */
   zones?: SpellZone[];
+  /** Pictures that do something to creatures on them (MapImage.effect). */
+  areas?: MapImage[];
 }
 
 /**
@@ -2341,6 +2407,11 @@ export type SceneIntent =
       shape?: string | null;
       /** It repeats in tiles this many feet a side (MapImage.tile). */
       tile?: number | null;
+      /** A repeating one's shape, edge, whether walls stop it, and what it does (MapImage). */
+      area?: AreaShape | null;
+      spreads?: boolean;
+      ragged?: boolean;
+      effect?: AreaEffect | null;
     }
   /** Moves, sizes, turns, renames, hides or shows a picture, or brings it to the front or sends it to the back of its layer (GM). */
   | {
@@ -2363,13 +2434,20 @@ export type SceneIntent =
       shape?: string | null;
       /** It repeats in tiles this many feet a side (MapImage.tile); null: drawn once. */
       tile?: number | null;
+      /** A repeating one's shape (null: all its box), edge, whether walls stop it, and what it does (null: nothing). */
+      area?: AreaShape | null;
+      spreads?: boolean;
+      ragged?: boolean;
+      effect?: AreaEffect | null;
       to?: 'front' | 'back';
     }
   /** Moves several pictures by the same feet at once, such as with a group of tokens (GM). */
   | { type: 'images.shift'; ids: string[]; dx: number; dy: number }
   /** Turns several pictures together about a point (feet), by degrees clockwise: each centre goes round it, and each picture turns with it (GM). */
   | { type: 'images.turn'; ids: string[]; cx: number; cy: number; deg: number }
-  /** Takes a picture off the map (GM). */
+  /** Whether ground a spell laid stays when the spell ends (GM); ground of a spell nothing ends becomes its own at once. */
+  | { type: 'image.keep'; id: string; keep: boolean }
+  /** Takes a picture off the map (GM); ground a spell laid ends that spell. */
   | { type: 'image.remove'; id: string }
   /** Takes every picture off the map at once, scenery too (GM). */
   | { type: 'images.clear' }
@@ -2915,6 +2993,8 @@ export type SceneEvent =
   | { type: 'image.added'; image: MapImage; at?: number }
   | { type: 'image.set'; id: string; image: MapImage; at?: number }
   | { type: 'image.removed'; id: string }
+  /** Ground that acts once a turn (AreaEffect) acted on a creature. */
+  | { type: 'area.struck'; creatureId: string; name: string; mark: number }
   | { type: 'zone.added'; zone: SpellZone }
   | { type: 'zone.moved'; id: string; at: Cell }
   /** The caster used its zone (moved the beam, called a strike); in combat that took its action. */

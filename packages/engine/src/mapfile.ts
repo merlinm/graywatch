@@ -5,6 +5,7 @@
  * intents that made it, so a map from a file is an ordinary scene.
  */
 
+import { areaEffect } from './areas';
 import { doorOpen, doorsOf, HEIGHT_CODE, mapFromRows, MAP_LIMITS, TERRAIN } from './grid';
 import { isShape } from './carry';
 import {
@@ -167,7 +168,7 @@ export function mapFileOf(scene: SceneState, map: GridMap, engineVersion: string
     light: scene.light ?? 'bright',
     lights: (scene.objects ?? []).filter((o) => o.kind === 'light').map(({ pos, name, brightFt, dimFt, lit }) => ({ pos, name, brightFt, dimFt, lit })),
     labels: labelsOf(scene),
-    images: (scene.images ?? []).map(({ id: _id, ...m }) => m),
+    images: placedImages(scene),
   };
 }
 
@@ -203,7 +204,7 @@ export function imagesIn(images: unknown, map: { width: number; height: number }
       ...(m.look === 'token' ? { look: 'token' as const } : {}),
       ...lightIn(m.light),
       ...(Number.isInteger(m.tile) && (m.tile as number) >= TILE_FT.min && (m.tile as number) <= TILE_FT.max && m.look !== 'token'
-        ? { tile: m.tile as number }
+        ? { tile: m.tile as number, ...areaIn(m) }
         : isShape(m.shape)
           ? { shape: m.shape }
           : {}),
@@ -220,6 +221,17 @@ export function imagesIn(images: unknown, map: { width: number; height: number }
   return out;
 }
 
+/** A repeating picture's shape, edge and what it does, as a map file carries them, as far as they can be read. */
+function areaIn(m: Record<string, unknown>): Pick<MapImage, 'area' | 'spreads' | 'ragged' | 'effect'> {
+  const effect = areaEffect(m.effect);
+  return {
+    ...(m.area === 'circle' || m.area === 'cone' ? { area: m.area } : {}),
+    ...(m.spreads === true ? { spreads: true } : {}),
+    ...(m.ragged === true ? { ragged: true } : {}),
+    ...(effect ? { effect } : {}),
+  };
+}
+
 /** A piece's light as a map file carries it, if it can be read. */
 function lightIn(l: unknown): { light?: PieceLight } {
   if (!l || typeof l !== 'object') return {};
@@ -227,6 +239,11 @@ function lightIn(l: unknown): { light?: PieceLight } {
   const ft = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 120;
   if (!ft(brightFt) || !ft(dimFt) || (brightFt as number) + (dimFt as number) === 0) return {};
   return { light: { brightFt: brightFt as number, dimFt: dimFt as number, lit: lit !== false } };
+}
+
+/** A scene's pictures as a map keeps them (without their ids): not the ground a spell laid and will take with it. */
+export function placedImages(scene: SceneState): Omit<MapImage, 'id'>[] {
+  return (scene.images ?? []).filter((m) => !m.source || m.source.kept).map(({ id: _id, source: _source, ...m }) => m);
 }
 
 /** The intents that put pictures on a new scene. */

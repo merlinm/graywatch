@@ -12,6 +12,7 @@ import {
   sceneCharacterIds,
   type CharacterState,
   type GridMap,
+  type MapImage,
   type SceneState,
 } from '@graywatch/engine';
 import type pg from 'pg';
@@ -335,7 +336,7 @@ export function redactScene(scene: SceneState): SceneState {
   /* Encounters are the GM's preparation: players see a fight once it starts. */
   /* The GM's own timer stays the GM's. */
   const timer = scene.timer?.shown ? scene.timer : null;
-  if (!hidden.size) return { ...scene, labels, images, timer, encounters: [], undo: [], secretRolls: [] };
+  if (!hidden.size) return { ...scene, labels, images, timer, areaStruck: undefined, encounters: [], undo: [], secretRolls: [] };
   const combat = scene.combat && {
     ...scene.combat,
     order: scene.combat.order.filter((id) => !hidden.has(id)),
@@ -358,6 +359,7 @@ export function redactScene(scene: SceneState): SceneState {
     labels,
     images,
     timer,
+    areaStruck: undefined,
     encounters: [],
     undo: [],
     secretRolls: [],
@@ -385,8 +387,11 @@ export function visibleEvents<E extends { type: string; payload: unknown }>(even
     if (e.type === 'dice.rolled' && (e.payload as { secret?: boolean }).secret) continue;
     /* The GM's encounter rosters, and the GM's quiet scaling of a monster (its numbers; its HP stays in proportion). */
     if (e.type.startsWith('encounter.') || e.type === 'monster.scaled') continue;
-    /* Labels, signs and placed pictures: players see them on the map (as redactScene leaves them), never a hidden one here. */
-    if (e.type.startsWith('label.') || e.type.startsWith('image.')) continue;
+    /* Labels, signs and placed pictures: players see them on the map (as redactScene leaves them), never a hidden one here; ground a spell lays is told as the spell is. */
+    const laid = e.type === 'image.added' && (e.payload as { image: MapImage }).image;
+    if (e.type.startsWith('label.') || (e.type.startsWith('image.') && !(laid && laid.source && !laid.hidden))) continue;
+    /* What ground struck whom (hidden ground too): its damage and saves show by themselves. */
+    if (e.type === 'area.struck') continue;
     /* A hidden piece carried: the players see only its riders put down. */
     if (e.type === 'piece.carried' && (e.payload as { hidden?: boolean }).hidden) continue;
     /* A timer the GM keeps to themselves: for the players, no timer. */

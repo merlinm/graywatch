@@ -739,6 +739,25 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
           unrolled.push({ casterId: p.casterId, sp, targets: (p.targets as string[] | null) ?? [] });
         break;
       }
+      case 'image.added': {
+        /* Ground a spell lays spreads out as its picture draws it; growth sends up shoots as well. */
+        const m = p.image;
+        if (!m.source || !m.effect) break;
+        if (m.effect.slipDc || m.effect.reel) out.push({ id: next++, kind: 'billow', zoneId: m.id, delay: 0, duration: BILLOW_MS });
+        else
+          out.push({
+            id: next++,
+            kind: 'sprout',
+            zoneId: m.id,
+            at: { x: Math.floor(m.x), y: Math.floor(m.y) },
+            radiusFt: m.w / 2,
+            thorny: !!m.effect.thorns,
+            seed: Math.floor(Math.random() * 1e9),
+            delay: 0,
+            duration: SPROUT_MS,
+          });
+        break;
+      }
       case 'zone.added':
         if (p.zone.kind === 'storm' && p.zone.at) skyBolt(p.zone.at, p.zone.radiusFt);
         /* Ice and broken ground spread as their marks draw them (a billow draws nothing of its own). */

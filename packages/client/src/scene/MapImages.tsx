@@ -5,13 +5,14 @@
  * them: moving, sizing from a corner or a side, and turning.
  */
 
-import { carries, rideTo, tokenAt, tokenSide, turnBy, type MapImage, type Pose } from '@graywatch/engine';
+import { carries, inShape, rideTo, tokenAt, tokenSide, turnBy, type GridMap, type MapImage, type Pose } from '@graywatch/engine';
+import { AreaClip, areaOutline, isPatch, PatchMark } from './GroundArt';
 
 /** Board pixels a foot (Board's PX). */
 const PX = 10;
 
 export type ImageHandle = 'move' | 'rot' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
-export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look' | 'tile'>;
+export type ImageShape = Pick<MapImage, 'x' | 'y' | 'w' | 'h' | 'rot' | 'look' | 'tile' | 'area'>;
 
 /** The step a repeating picture snaps to as it is drawn, sized or moved: a whole foot, whatever its tiles; with `free` (Shift), a tenth. */
 export const tileStep = (free: boolean) => (free ? 0.1 : 1);
@@ -106,8 +107,44 @@ export function localOf(m: ImageShape, p: { x: number; y: number }) {
   return turn({ x: p.x - m.x, y: p.y - m.y }, -(m.rot ?? 0));
 }
 
+/** How a repeating picture is drawn out by a drag: corner to corner, out from the middle, or from one end to the other. */
+export type AreaDraw = 'rect' | 'circle' | 'cone' | 'line';
+/** How wide a line is drawn out, in feet. */
+const LINE_FT = 5;
+
+/** The area a drag from `from` to `to` covers, on whole feet (Shift, `free`: tenths) and, for a cone or a line, every 5 degrees. */
+export function drawnArea(
+  shape: AreaDraw,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  opt: { free: boolean; maxX: number; maxY: number },
+): { x: number; y: number; w: number; h: number; rot?: number; area?: 'circle' | 'cone' } | null {
+  const st = tileStep(opt.free);
+  if (shape === 'rect') {
+    const span = (u: number, v: number, n: number) => {
+      const lo = Math.max(0, Math.floor(Math.min(u, v) / st) * st);
+      const hi = Math.min(n, Math.max(lo + st, Math.ceil(Math.max(u, v) / st) * st));
+      return [tenth(lo), tenth(hi - lo)] as const;
+    };
+    const [x, w] = span(from.x, to.x, opt.maxX);
+    const [y, h] = span(from.y, to.y, opt.maxY);
+    return w > 0 && h > 0 ? { x: x + w / 2, y: y + h / 2, w, h } : null;
+  }
+  const o = { x: tenth(Math.round(from.x / st) * st), y: tenth(Math.round(from.y / st) * st) };
+  const long = Math.min(shape === 'circle' ? 200 : 400, Math.max(1, tenth(Math.round(Math.hypot(to.x - o.x, to.y - o.y) / st) * st)));
+  if (shape === 'circle') return { ...o, w: 2 * long, h: 2 * long, area: 'circle' };
+  /* Up is 0, clockwise; it lies from where the drag began. */
+  let rot = (Math.atan2(to.x - o.x, -(to.y - o.y)) * 180) / Math.PI;
+  if (!opt.free) rot = Math.round(rot / 5) * 5;
+  rot = tenth(((rot % 360) + 360) % 360) % 360;
+  const mid = { x: tenth(o.x + (Math.sin(rad(rot)) * long) / 2), y: tenth(o.y - (Math.cos(rad(rot)) * long) / 2) };
+  if (mid.x < 0 || mid.y < 0 || mid.x > opt.maxX || mid.y > opt.maxY) return null;
+  return { ...mid, w: shape === 'cone' ? long : LINE_FT, h: long, ...(rot ? { rot } : {}), ...(shape === 'cone' ? { area: 'cone' as const } : {}) };
+}
+
 /** Whether a point (feet) falls on the picture. */
 export function onImage(m: ImageShape, p: { x: number; y: number }, slack = 0) {
+  if (m.tile && m.area) return inShape(m, p.x, p.y);
   const q = localOf(m, p);
   return Math.abs(q.x) <= m.w / 2 + slack && Math.abs(q.y) <= m.h / 2 + slack;
 }
@@ -208,6 +245,12 @@ export function dragImage(
       Math.min(400, Math.max(st, tenth(rot ? snap((at - anchor) * pull) : (snap(centre + at) - (centre + anchor)) * pull)));
     if (px) w = len(ax, q.x, px, m.x);
     if (py) h = len(ay, q.y, py, m.y);
+    /* A circle or a cone keeps its shape by its corners; its sides stretch it. */
+    if (m.area && px && py) {
+      const k = Math.max(w / m.w, h / m.h);
+      w = Math.min(400, Math.max(st, tenth(snap(m.w * k))));
+      h = Math.min(400, Math.max(st, tenth((w * m.h) / m.w)));
+    }
   } else {
     /* Any other keeps its shape: the larger pull sets the size. */
     const pulls = [px ? ((q.x - ax) * px) / m.w : 0, py ? ((q.y - ay) * py) / m.h : 0];
@@ -228,33 +271,77 @@ export function dragImage(
  * A repeating picture's box filled with its art in tiles `tile` ft a side, lined up with the map's top left corner
  * (an unturned one; a turned one's tiles turn with it): one pattern, however many tiles.
  */
-export function TileFill({ m, src, opacity, className }: { m: ImageShape & { id: string; tile: number }; src: string; opacity?: number; className?: string }) {
+export function TileFill({
+  m,
+  map,
+  src,
+  opacity,
+  className,
+}: {
+  m: ImageShape & Pick<MapImage, 'spreads' | 'ragged'> & { id: string; tile: number };
+  /** The map, for one that stops at walls. */
+  map?: GridMap;
+  src: string;
+  opacity?: number;
+  className?: string;
+}) {
   const t = m.tile * PX;
   const id = `tile-${m.id.replace(/[^\w-]/g, '_')}`;
+  const fill = <path d={areaOutline(m, m.id)} fill={`url(#${id})`} transform={`translate(${m.x * PX} ${m.y * PX})${m.rot ? ` rotate(${m.rot})` : ''}`} />;
   return (
     <g opacity={opacity} className={className} pointerEvents="none">
       <defs>
-        <pattern id={id} patternUnits="userSpaceOnUse" width={t} height={t}>
+        {/* About the picture's middle, so shifted back to lie with the map's corner. */}
+        <pattern id={id} patternUnits="userSpaceOnUse" x={-m.x * PX} y={-m.y * PX} width={t} height={t}>
           <image href={src} width={t} height={t} preserveAspectRatio="none" />
         </pattern>
       </defs>
-      <rect
-        x={(m.x - m.w / 2) * PX}
-        y={(m.y - m.h / 2) * PX}
-        width={m.w * PX}
-        height={m.h * PX}
-        fill={`url(#${id})`}
-        transform={m.rot ? `rotate(${m.rot} ${m.x * PX} ${m.y * PX})` : undefined}
-      />
+      {m.spreads && map ? (
+        <AreaClip map={map} m={m}>
+          {fill}
+        </AreaClip>
+      ) : (
+        fill
+      )}
     </g>
   );
 }
 
 /** The picture drawn, turned about its middle; a token piece as a round token with its name under it; a repeating one in tiles. */
-function Picture({ m, src, opacity, ghost, named }: { m: MapImage; src: string; opacity?: number; ghost?: boolean; named?: boolean }) {
+function Picture({
+  m,
+  map,
+  src,
+  opacity,
+  ghost,
+  named,
+  growing,
+}: {
+  m: MapImage;
+  map?: GridMap;
+  src: string;
+  opacity?: number;
+  ghost?: boolean;
+  named?: boolean;
+  growing?: boolean;
+}) {
   if (isToken(m)) return <TokenPiece m={m} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} named={named} />;
+  if (isPatch(m))
+    return (
+      <g opacity={opacity} className={m.hidden ? 'map-image hidden' : 'map-image'}>
+        <PatchMark m={m} map={map} growing={!!growing} />
+      </g>
+    );
   if (m.tile)
-    return <TileFill m={{ ...m, tile: m.tile }} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} className={m.hidden ? 'map-image hidden' : 'map-image'} />;
+    return (
+      <TileFill
+        m={{ ...m, tile: m.tile }}
+        map={map}
+        src={src}
+        opacity={opacity ?? (ghost ? 0.55 : 1)}
+        className={m.hidden ? 'map-image hidden' : 'map-image'}
+      />
+    );
   return (
     <image
       href={src}
@@ -298,6 +385,8 @@ function TokenPiece({ m, src, opacity, named }: { m: MapImage; src: string; opac
 /** One layer of pictures as a sheet over the whole map. `faded`: overhead pictures a creature stands under, seen through. */
 export function ImageLayer({
   images,
+  map,
+  spreading,
   src,
   w,
   h,
@@ -307,6 +396,10 @@ export function ImageLayer({
   picked,
 }: {
   images: MapImage[];
+  /** The map, for ground that stops at walls. */
+  map?: GridMap;
+  /** Whether ground a spell laid is spreading out, just cast. */
+  spreading?(id: string): boolean;
   src(art: string): string;
   w: number;
   h: number;
@@ -324,6 +417,8 @@ export function ImageLayer({
         <Picture
           key={m.id}
           m={m}
+          map={map}
+          growing={spreading?.(m.id)}
           src={src(m.art)}
           opacity={faded?.has(m.id) ? 0.3 : m.hidden ? 0.6 : 1}
           named={m.id === picked || !!outlined?.includes(m.id)}

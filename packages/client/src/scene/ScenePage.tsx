@@ -60,6 +60,8 @@ import {
   targetCount as spellTargets,
   zoneCells,
   groundCells,
+  hazardOn,
+  inArea,
   onGround,
   samples,
   terrainAt,
@@ -98,7 +100,7 @@ const LIGHT_ICON: Record<'bright' | 'dim' | 'dark', string> = {
   dark: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 };
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { droppedPicture, type Placeable } from '../pictures/pictures';
+import { droppedPicture, laidAs, type Placeable } from '../pictures/pictures';
 import { api, ApiError, session, type CampaignView, type Me, type SceneView, type StoredEvent } from '../api';
 import type { CampaignGuide, LogContext, ScreenFx, Sigil } from '@graywatch/engine';
 import { watchScene, type Feed, type Mark } from '../socket';
@@ -144,6 +146,7 @@ import { EffectModal } from './EffectModal';
 import { LabelModal, type LabelOpen } from './LabelModal';
 import { carrier, carryLegs, carryMs, clickedBox, imageAt, turnedCell, type Carry } from './MapImages';
 import { PictureDialog } from '../pictures/PictureDialog';
+import { drawHint } from '../pictures/AreaFields';
 import { shapeOfArt } from './pieceShape';
 import { RightPanel } from './RightPanel';
 import { LoreTab, type LorePlayer } from '../lore/LoreTab';
@@ -1394,7 +1397,9 @@ export function ScenePage({
       if (c && (freeHand || c.ethereal)) {
         const { width, height } = board!.map;
         const off = to.x < 0 || to.y < 0 || to.x >= width || to.y >= height || (to.x === c.pos.x && to.y === c.pos.y);
-        return off ? null : { path: [to], warn: null, ...(freeHand ? {} : { costFt: Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9) }) };
+        return off
+          ? null
+          : { path: [to], warn: null, hazard: null, ...(freeHand ? {} : { costFt: Math.ceil(Math.hypot(to.x - c.pos.x, to.y - c.pos.y) - 1e-9) }) };
       }
       if (!c) return null;
       /*
@@ -1428,6 +1433,7 @@ export function ScenePage({
         return {
           path: found.path,
           warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null,
+          hazard: hazardOn(board!.map, board!.areas ?? [], c.pos, found.path),
           costFt: found.costFt,
           ...(aim ? { aim } : {}),
         };
@@ -1459,8 +1465,15 @@ export function ScenePage({
           aim = undefined;
       }
       if (!found) return null;
-      if (freeMoves) return { path: found.path, warn: null, costFt: found.costFt };
-      return { path: found.path, warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null, costFt: found.costFt, ...(aim ? { aim } : {}) };
+      const hazard = hazardOn(board!.map, board!.areas ?? [], c.pos, found.path);
+      if (freeMoves) return { path: found.path, warn: null, hazard, costFt: found.costFt };
+      return {
+        path: found.path,
+        warn: provocation(board!, c, found.path, !!combat && c.inCombat)?.at ?? null,
+        hazard,
+        costFt: found.costFt,
+        ...(aim ? { aim } : {}),
+      };
     },
     [board, combat, freeMoves, freeHand, fog, fogView],
   ); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1660,10 +1673,10 @@ export function ScenePage({
   const preview = useMemo(() => {
     /* An area spell already clicked stays where it was put until clicked again. */
     const at = action?.kind === 'cast' && action.aim ? action.aim : hover;
-    if (!board || !actor || !at || !action) return { path: null, area: null, warn: null };
+    if (!board || !actor || !at || !action) return { path: null, area: null, warn: null, hazard: null };
     if (action.kind === 'move') {
       const plan = planPath(actor.id, at);
-      return { path: plan?.path ?? null, area: null, warn: plan?.warn ?? null };
+      return { path: plan?.path ?? null, area: null, warn: plan?.warn ?? null, hazard: plan?.hazard };
     }
     if (action.kind === 'zone') {
       const z = board.zones?.find((x) => x.id === action.zoneId);
@@ -1960,7 +1973,9 @@ export function ScenePage({
   /** One of the GM's own pictures goes into the campaign first, as a copy its players can see; Graywatch's own go as they are. */
   const inCampaign = async (art: string) =>
     art.startsWith('a') ? (await api<{ art: string }>('POST', `/campaigns/${campaignId}/assets/from-library`, { art })).art : art;
-  const addPicture = async ({ art, w, h, layer, name, scenery, look, tile }: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number }) => {
+  const addPicture = async (pic: Placeable, p: Cell, area?: { x: number; y: number; w: number; h: number; rot?: number }) => {
+    const { art, layer, name, scenery, look, tile } = pic;
+    let { w, h } = pic;
     let x: number, y: number;
     ({ x, y, w, h } = area ?? clickedBox(w, h, tile, p));
     const id = `im${(scene?.imageSeq ?? 0) + 1}`;
@@ -1979,7 +1994,8 @@ export function ScenePage({
         ...(scenery ? { scenery } : {}),
         ...(look ? { look } : {}),
         ...(shape ? { shape } : {}),
-        ...(tile && !look ? { tile } : {}),
+        ...(area?.rot ? { rot: area.rot } : {}),
+        ...laidAs(pic),
       })
     )
       setPickedImage(id);
@@ -2667,7 +2683,8 @@ export function ScenePage({
     const items: MenuItem[] = [
       {
         label: 'Move here',
-        note: plan?.warn ? 'provokes an opportunity attack' : undefined,
+        note:
+          [plan?.warn && 'provokes an opportunity attack', plan?.hazard && `through ${plan.hazard.name.toLowerCase()}`].filter(Boolean).join('; ') || undefined,
         reason: noActor ?? (plan ? null : 'No way there within reach'),
         run: plan ? run({ type: 'move', creatureId: who!.id, path: plan.path }) : undefined,
       },
@@ -2696,6 +2713,21 @@ export function ScenePage({
     /* Any picture here: the GM opens its properties. */
     const under = gm ? imageAt(shownImages, { x: menu.p.x + 0.5, y: menu.p.y + 0.5 }) : null;
     if (under) items.push({ label: 'Picture properties…', note: under.name, run: () => setImageOpen(under.id) });
+    /* Ground a spell laid here: the GM keeps it for when the spell ends, or ends the spell. */
+    if (gm)
+      for (const m of shownImages)
+        if (m.source && inArea(board.map, m, menu.p)) {
+          items.push({
+            label: m.source.kept ? `Let the ${m.source.name} go with its spell` : `Keep the ${m.source.name}`,
+            note: m.source.kept ? undefined : 'it stays when the spell ends',
+            run: run({ type: 'image.keep', id: m.id, keep: !m.source.kept }),
+          });
+          items.push({
+            label: `Clear the ${m.source.name}`,
+            note: m.source.effectId ? 'ends the spell' : undefined,
+            run: run({ type: 'image.remove', id: m.id }),
+          });
+        }
     /* A placed light of old here (one the viewer has seen): light or douse it; the GM moves or removes it. */
     const obj = objectAt(menu.p);
     if (obj) {
@@ -2777,7 +2809,7 @@ export function ScenePage({
   }
 
   const hint = (() => {
-    if (placingImage?.tile) return 'Drag on the map to cover an area with it, or click to lay one tile (it snaps to whole feet; Esc: stop).';
+    if (placingImage?.tile) return drawHint(placingImage.draw ?? 'rect');
     if (placingImage) return 'Click where the picture goes (Esc: stop).';
     if (movingObj?.startsWith('new:')) return `Click where the new ${movingObj.slice(4)} goes (Esc: stop).`;
     if (movingObj?.startsWith('lb')) return `Click where “${(scene?.labels ?? []).find((l) => l.id === movingObj)?.text ?? 'it'}” goes (Esc: leave it).`;
@@ -3426,6 +3458,8 @@ export function ScenePage({
                 ? {
                     tile: placingImage.tile,
                     src: artUrl(placingImage.art, campaignId),
+                    shape: placingImage.draw ?? 'rect',
+                    spreads: placingImage.spreads,
                     onArea: (r) => (setPlacingImage(null), addPicture(placingImage, { x: 0, y: 0 }, r)),
                   }
                 : null
@@ -3455,6 +3489,7 @@ export function ScenePage({
             candidates={candidates}
             path={preview.path}
             warn={preview.warn}
+            hazard={preview.hazard}
             area={menuArea ?? preview.area}
             range={rangeShade}
             dice={rolling}
@@ -3749,7 +3784,8 @@ export function ScenePage({
               pickedImage={pickedImage}
               setPickedImage={setPickedImage}
               placingImage={placingImage?.from ?? null}
-              placingTiled={!!placingImage?.tile && !placingImage.look}
+              placingArea={placingImage?.tile && !placingImage.look ? { draw: placingImage.draw ?? 'rect', spreads: !!placingImage.spreads } : null}
+              onPlacingArea={(to) => setPlacingImage((p) => p && { ...p, ...to })}
               onPlaceImage={(p) => {
                 if (!p || placingImage?.from === p.art) return setPlacingImage(null);
                 setMovingObj(null);

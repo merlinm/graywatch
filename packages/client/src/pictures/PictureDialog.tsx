@@ -6,10 +6,11 @@
  * is drawn; a repeating one, its tiles.
  */
 
-import { readShape, TILE_FT, TOKEN_SIDES, tokenSide, IMAGE_LIMITS, type MapImage, type PicturePlace, type SceneIntent } from '@graywatch/engine';
+import { presetEffect, readShape, TILE_FT, TOKEN_SIDES, tokenSide, IMAGE_LIMITS, type MapImage, type PicturePlace, type SceneIntent } from '@graywatch/engine';
 import { useEffect, useMemo, useState } from 'react';
 import { startSize } from '../scene/MapImages';
 import { shapeOfArt } from '../scene/pieceShape';
+import { EffectFields, effectDraft, effectOf } from './AreaFields';
 import {
   CATEGORY_NAMES,
   librarySource,
@@ -66,6 +67,12 @@ export function PictureDialog({ open, submit, onClose }: Props) {
   /* Repeats in tiles this many feet a side; 0: drawn once. */
   const [tile, setTile] = useState(piece?.tile ?? 0);
   const [tileTouched, setTileTouched] = useState(false);
+  /* As ground: its shape, whether walls stop it, its edge, and what it does. */
+  const [area, setArea] = useState<'rect' | 'circle' | 'cone'>(piece?.area ?? 'rect');
+  const [spreads, setSpreads] = useState(!!piece?.spreads);
+  const [ragged, setRagged] = useState(!!piece?.ragged);
+  const [acts, setActs] = useState(!!piece?.effect);
+  const [draft, setDraft] = useState(() => effectDraft(piece ? (piece.effect ?? presetEffect(piece.art)) : null));
 
   /* An upload starts at the picture's own shape, its long side 10 ft. */
   useEffect(() => {
@@ -110,6 +117,8 @@ export function PictureDialog({ open, submit, onClose }: Props) {
 
   const place: PicturePlace = { w: sw, h: sh, look, ...(token ? {} : { layer }), scenery, ...(tiled ? { tile } : {}) };
   const light = lightOn ? { brightFt: Math.round(Number(bright)), dimFt: Math.round(Number(dim)), lit } : null;
+  const effect = tiled && acts ? effectOf(draft, name.trim() || 'Ground') : null;
+  const effectOk = !tiled || !acts || !!effect;
   const lightOk = !lightOn || (Number.isInteger(Number(bright)) && Number.isInteger(Number(dim)) && Number(bright) + Number(dim) > 0);
 
   const save = async () => {
@@ -127,6 +136,12 @@ export function PictureDialog({ open, submit, onClose }: Props) {
       if (look !== (m.look === 'token' ? 'token' : 'picture')) change.look = look;
       if (sw !== m.w || sh !== m.h) [change.w, change.h] = [sw, sh];
       if ((tiled ? tile : 0) !== (m.tile ?? 0)) change.tile = tiled ? tile : null;
+      if (tiled) {
+        if (area !== (m.area ?? 'rect')) change.area = area === 'rect' ? null : area;
+        if (spreads !== !!m.spreads) change.spreads = spreads;
+        if (ragged !== !!m.ragged) change.ragged = ragged;
+        if (JSON.stringify(effect) !== JSON.stringify(m.effect ? effectOf(effectDraft(m.effect), m.effect.name) : null)) change.effect = effect;
+      }
       if (!token && layer !== (m.layer === 'over' ? 'over' : 'floor')) change.layer = layer;
       if (scenery !== !!m.scenery) change.scenery = scenery;
       if (hidden !== !!m.hidden) change.hidden = hidden;
@@ -160,11 +175,26 @@ export function PictureDialog({ open, submit, onClose }: Props) {
         aria-label={piece ? 'Picture properties' : 'Upload a picture'}
         onSubmit={(e) => {
           e.preventDefault();
-          if (sizeOk && lightOk && !busy) void save();
+          if (sizeOk && lightOk && effectOk && !busy) void save();
         }}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >
         <h2>{piece ? 'Picture properties' : 'Upload a picture'}</h2>
+        {piece?.source && (
+          <p className="picture-source small">
+            <span>
+              Laid by {piece.source.name}.{' '}
+              {piece.source.kept
+                ? 'Kept: it stays when the spell ends.'
+                : piece.source.effectId
+                  ? 'It goes when the spell ends; removing it ends the spell.'
+                  : 'It stays, but is not saved with the map unless you keep it.'}
+            </span>
+            <button type="button" disabled={!submit} onClick={() => void submit?.({ type: 'image.keep', id: piece.id, keep: !piece.source!.kept })}>
+              {piece.source.kept ? 'Don’t keep' : 'Keep'}
+            </button>
+          </p>
+        )}
         <div className="picture-dialog-body">
           <div className="picture-dialog-side">
             <div className="picture-preview" style={{ width: box, height: box }}>
@@ -310,6 +340,28 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                 )}
               </div>
             )}
+            {piece && tiled && (
+              <>
+                <div className="effect-field">
+                  Shape
+                  <Seg
+                    value={area}
+                    set={(v) => setArea(v as typeof area)}
+                    options={[
+                      ['rect', 'Rectangle', 'All its box: a narrow one is a line'],
+                      ['circle', 'Circle', 'Round, filling its box'],
+                      ['cone', 'Cone', 'From the middle of its lower side out to its upper one; turn it to point it'],
+                    ]}
+                  />
+                </div>
+                <label className="hud-check" title="It covers only the ground it can spread to from its middle (a cone, from its point), as Sleet Storm does">
+                  <input type="checkbox" checked={spreads} onChange={(e) => setSpreads(e.currentTarget.checked)} /> Stops at walls
+                </label>
+                <label className="hud-check">
+                  <input type="checkbox" checked={ragged} onChange={(e) => setRagged(e.currentTarget.checked)} /> Uneven edge
+                </label>
+              </>
+            )}
             {!token && (
               <div className="effect-field">
                 Lies
@@ -337,6 +389,19 @@ export function PictureDialog({ open, submit, onClose }: Props) {
                 ]}
               />
             </div>
+            {piece && tiled && (
+              <>
+                <label
+                  className="hud-check"
+                  title="The rules engine applies it to creatures whose middle is on it, in a fight or out of one; with the engine off it is only a picture"
+                >
+                  <input type="checkbox" checked={acts} onChange={(e) => setActs(e.currentTarget.checked)} /> Affects creatures on it
+                </label>
+                {acts && <EffectFields value={draft} set={setDraft} />}
+                {!effectOk && <p className="error small">It does nothing yet, or a number or dice (such as 2d6) can’t be read.</p>}
+                {hidden && acts && <p className="muted small">Hidden, it still harms creatures, but it slows no one: players would not know why.</p>}
+              </>
+            )}
             {piece && (
               <>
                 <label className="hud-check">
@@ -387,7 +452,7 @@ export function PictureDialog({ open, submit, onClose }: Props) {
           <button type="button" onClick={() => onClose()}>
             Cancel
           </button>
-          <button className="primary" disabled={!sizeOk || !lightOk || busy}>
+          <button className="primary" disabled={!sizeOk || !lightOk || !effectOk || busy}>
             {open.kind === 'upload' ? (busy ? 'Sending…' : 'Add to my pictures') : 'Save'}
           </button>
         </div>

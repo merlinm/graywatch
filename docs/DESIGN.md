@@ -466,12 +466,40 @@ and a list of steps built from a few primitives:
   pictures are floors and roofs in the `ground` category (migration 049)
   and terrain effects in `effects` (burning ground, ice, mud, webs; smoke,
   fog, poison gas and magical darkness overhead), most of them see-through
-  so the floor shows under them; all 5 ft. They are pictures only: no rule
-  reads them (difficult ground and the like are for area effects). The
+  so the floor shows under them; all 5 ft. The
   library index gives each `tile`, and an upload's Repeats sets it in
   `place`. The 1-ft
   "…, fine" tiles of the first build are out of the index; their files stay
   so that any already placed still draw.
+- **Ground that acts (overlays).** A repeating picture can carry an `effect`
+  (`AreaEffect`, `areas.ts`): what moving on it costs, a slip DC and thorns
+  per 5 ft moved, damage or a condition on coming onto it or starting a turn
+  on it, with or without a save. `AREA_PRESETS` gives each of Graywatch's own
+  tiles its effect; the client sends it with a newly laid one, so pictures
+  laid before are only pictures. Its shape is its box, the round in it
+  (`area: circle`) or a cone (its point the middle of the lower side,
+  unturned; turned with the picture); a line is a narrow box. `spreads` keeps
+  it to the ground it reaches from its middle (a cone, its point), stopping
+  at walls and shut doors like a spell; `ragged` draws an uneven edge, for
+  looks only. A creature is on it when its middle is (`inArea`).
+  - `boardOf` passes those with an effect to the rules as `Board.areas`.
+    Overlapping ground does not add up: the worst cost counts, slippery
+    ground is one sheet at its highest DC, and areas of one name act once.
+    `SceneState.areaStruck` marks who was caught in a turn (out of a fight,
+    until the clock moves). Webs hold with an effect that ends by its save, a
+    minute at most, or when the creature is off them or they are gone.
+  - A hidden one acts but costs no movement: a player's move is never refused
+    for something they cannot see. Nor does the path warn of it (`hazardOn`,
+    which marks where a path first comes onto harmful ground).
+  - Spike Growth, Plant Growth, Sleet Storm and Stinking Cloud lay such a
+    picture with a `source` (the spell, its caster and its concentration),
+    which only the engine sets. It goes when the spell ends and is never
+    saved with the map; removing it ends the spell. `image.keep` marks it to
+    stay: when the spell ends it loses its `source` and is like any other.
+    Spells cast before this keep their zones (`SpellZone`), and areas that
+    move or strike (Moonbeam, Spirit Guardians, Call Lightning) are zones.
+  - A round, ragged patch of ice, brambles, overgrowth or gas is drawn with
+    the spells' own art (`GroundArt.tsx`), whoever laid it, under the fog.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it

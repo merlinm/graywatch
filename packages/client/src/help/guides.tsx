@@ -749,9 +749,26 @@ const GM_GUIDE: HelpGuide = {
               to cover an area: it snaps to whole feet (Shift: tenths), so a 1-ft wall or a 3-ft path is as easy as a room. A click lays a single tile. Either
               way the new area is picked, ready to pull or move; click the tile in the picker again for another. Terrain effects that repeat (burning ground,
               ice, mud, bog, webs, smoke, fog, poison gas, magical darkness) are under <b>Marks and effects</b>; most let the floor show through, so lay them
-              over it. They are only pictures: the rules do not know they are there. The tiles line up with the map, so two areas side by side join without a
-              seam. Pull any side or corner of a placed one to cover more or less. Your own pictures repeat too: set <b>Repeats</b> in the Upload dialog or a
-              placed one's properties.
+              over it. The tiles line up with the map, so two areas side by side join without a seam. Pull any side or corner of a placed one to cover more or
+              less. Your own pictures repeat too: set <b>Repeats</b> in the Upload dialog or a placed one's properties.
+            </li>
+            <li>
+              <b>Ground that acts:</b> with the rules engine on, ice, mud, bog, snow, rubble, water, brambles, overgrowth, webs, burning ground, acid, lava and
+              poison gas do something to creatures whose middle is on them, in a fight or out of one: slow them, trip them, hurt or hold them. Fire, acid, lava,
+              webs and gas act on coming onto them or starting a turn there, at most once a turn; ice and brambles for every 5 ft moved. Change it, or turn it
+              off, under <b>Affects creatures on it</b> in the picture&apos;s properties. Smoke, fog and darkness are only pictures. Tiles laid before this came
+              in stay pictures until you turn it on. A move&apos;s path shows a warning where it first comes onto harmful ground; the path does not steer round
+              it. A hidden one still harms, as a trap does, but slows no one and gives no warning.
+            </li>
+            <li>
+              <b>Shapes:</b> with a tile picked, choose <b>Rectangle</b>, <b>Circle</b> (drag out from its middle), <b>Cone</b> (from its point) or <b>Line</b>{' '}
+              (from end to end, 5 ft wide). <b>Stops at walls</b> keeps it to the ground it can spread to from where it starts. Its properties change all of
+              these, and whether its edge is uneven.
+            </li>
+            <li>
+              <b>Spells on the ground:</b> Spike Growth, Plant Growth, Sleet Storm and Stinking Cloud lay the same kind of picture. It goes when the spell ends.
+              Right-click it and <b>Keep</b> it, and the ground stays after the spell has ended, and is saved with the map. Move it and its effect moves with
+              it; remove it and the spell ends.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and
@@ -1413,6 +1430,13 @@ const HOUSE_RULES: HelpGuide = {
           </li>
           <li>
             <b>Ice:</b> a creature crossing it makes a DC 10 Dexterity save for every 5 ft it moves, or falls prone.
+          </li>
+          <li>
+            <b>Harmful ground</b> the GM lays (fire, acid, lava, webs, poison gas) acts when a creature comes onto it or starts a turn on it, at most once a
+            turn. Lava deals 6d10 fire damage, burning ground 1d10, acid 2d6, unless the GM changes it.
+          </li>
+          <li>
+            <b>Ground that slows</b> does not add up: where two kinds overlap, the slower one counts.
           </li>
         </ul>
       ),

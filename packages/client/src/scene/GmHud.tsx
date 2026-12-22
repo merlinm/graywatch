@@ -27,6 +27,8 @@ import { isDead } from './Board';
 import { api } from '../api';
 import { artUrl } from '../art';
 import { PicturePicker } from '../pictures/PicturePicker';
+import { AreaChoice, drawHint } from '../pictures/AreaFields';
+import type { AreaDraw } from './MapImages';
 import type { Placeable } from '../pictures/pictures';
 import { ask } from '../dialog';
 import { StatusBadges, statusLine } from '../status';
@@ -104,7 +106,8 @@ export interface GmHudProps {
   setPickedImage(id: string | null): void;
   placingImage: string | null;
   /** The picture in hand repeats: it covers an area dragged out. */
-  placingTiled?: boolean;
+  placingArea?: { draw: AreaDraw; spreads: boolean } | null;
+  onPlacingArea(to: { draw?: AreaDraw; spreads?: boolean }): void;
   onPlaceImage(p: Placeable | null): void;
   /** Opens a placed picture's properties. */
   onOpenImage(id: string): void;
@@ -224,17 +227,12 @@ const imageName = (m: MapImage) => m.name ?? `Picture ${m.id.slice(2)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Pictures to put on the map: Graywatch's and the GM's own, and Upload… for more. */
-function PicturesPanel({ placingImage, placingTiled, onPlaceImage }: GmHudProps) {
+function PicturesPanel({ placingImage, placingArea, onPlacingArea, onPlaceImage }: GmHudProps) {
   return (
     <Panel title="Pictures" className="hud-mapbody">
       <PicturePicker armed={placingImage} onPick={onPlaceImage} />
-      {placingImage && (
-        <p className="hud-armed small">
-          {placingTiled
-            ? 'Drag on the map to cover an area with it, or click to lay one tile (it snaps to whole feet). Esc to stop.'
-            : 'Click the map where the picture goes. Esc to stop.'}
-        </p>
-      )}
+      {placingImage && placingArea && <AreaChoice {...placingArea} onChange={onPlacingArea} />}
+      {placingImage && <p className="hud-armed small">{placingArea ? drawHint(placingArea.draw) : 'Click the map where the picture goes. Esc to stop.'}</p>}
     </Panel>
   );
 }

@@ -275,6 +275,12 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'image.removed':
       s.images = (s.images ?? []).filter((x) => x.id !== e.id);
       break;
+    case 'area.struck': {
+      /* Only this turn's marks matter. */
+      const was = Object.entries(s.areaStruck?.[e.creatureId] ?? {}).filter(([, m]) => m === e.mark);
+      s.areaStruck = { ...s.areaStruck, [e.creatureId]: { ...Object.fromEntries(was), [e.name]: e.mark } };
+      break;
+    }
     case 'zone.added':
       s.zones = [...(s.zones ?? []), structuredClone(e.zone)];
       break;
@@ -399,6 +405,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       delete s.tokens[e.tokenId];
       delete s.monsters[e.tokenId];
       s.tokenOrder = s.tokenOrder.filter((id) => id !== e.tokenId);
+      if (s.areaStruck?.[e.tokenId] !== undefined) s.areaStruck = Object.fromEntries(Object.entries(s.areaStruck).filter(([id]) => id !== e.tokenId));
       if (s.helps?.some((h) => h.helperId === e.tokenId || h.targetId === e.tokenId))
         s.helps = s.helps.filter((h) => h.helperId !== e.tokenId && h.targetId !== e.tokenId);
       if (s.combat && e.combat) {
@@ -1409,6 +1416,7 @@ export function boardOf(w: World): Board {
     /* Lights placed of old, and the pieces that give light. */
     objects: w.scene.images?.some((m) => m.light) ? [...(w.scene.objects ?? []), ...pieceLights(map, w.scene.images)] : (w.scene.objects ?? []),
     zones: w.scene.zones ?? [],
+    areas: (w.scene.images ?? []).filter((m) => m.effect),
   };
 }
 

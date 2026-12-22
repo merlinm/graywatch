@@ -13,6 +13,7 @@ import {
   heightLetters,
   imageSteps,
   imagesIn,
+  placedImages,
   labelsOf,
   MAP_FILE_FORMAT,
   MAP_FILE_VERSION,
@@ -391,7 +392,8 @@ export async function rememberMap(db: Db, accountId: number, campaignId: number,
     images: [],
   };
   /* Its placed pictures, copied into the GM's own for the library map (Graywatch's stay as they are), in their order. */
-  const placed = (scene.images ?? []).filter((m) => /^c\d+$/.test(m.art));
+  const kept = placedImages(scene);
+  const placed = kept.filter((m) => /^c\d+$/.test(m.art));
   const copies = placed.length
     ? await db.query<{ asset_id: number; image_id: number }>('SELECT asset_id, image_id FROM gw.campaign_images_to_account($1, $2, $3)', [
         accountId,
@@ -400,7 +402,7 @@ export async function rememberMap(db: Db, accountId: number, campaignId: number,
       ])
     : { rows: [] };
   const image = new Map(copies.rows.map((x) => [x.asset_id, x.image_id]));
-  details.images = (scene.images ?? []).flatMap(({ id: _id, ...m }) => {
+  details.images = kept.flatMap((m) => {
     if (PROP_ART.test(m.art)) return [m];
     const n = /^c\d+$/.test(m.art) ? image.get(Number(m.art.slice(1))) : undefined;
     return n ? [{ ...m, art: `a${accountId}.${n}` }] : [];

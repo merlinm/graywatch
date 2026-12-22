@@ -17,13 +17,13 @@ import {
   type D20Roll,
   type RollMode,
 } from './dice';
+import { AREA_EVERY_FT, areaEffect, averageOf, crossed, inArea } from './areas';
 import { SRD_CONTENT, attackNotes, type FeatureData } from './character';
 import {
   checkPath,
   feetInside,
   footCells,
   groundCells,
-  feetOnIce,
   SLIP_DC,
   coveredCells,
   doorOpen,
@@ -110,6 +110,7 @@ import {
   RuleError,
   type Ability,
   type Actor,
+  type AreaEffect,
   type Attack,
   type BonusDie,
   type Board,
@@ -599,7 +600,9 @@ function labelOf(c: Ctx, was: MapLabel, ch: { pos?: Cell; text?: string; more?: 
 const tenth = (v: number) => Math.round(v * 10) / 10;
 
 /** A picture as `ch` leaves it: its middle on the map, its size, how far it is turned, its layer, name and whether players may see it. */
-type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign' | 'shape' | 'tile'>> & {
+type ImageChange = Partial<Omit<MapImage, 'id' | 'art' | 'light' | 'sign' | 'shape' | 'tile' | 'area' | 'effect' | 'source'>> & {
+  area?: MapImage['area'] | null;
+  effect?: AreaEffect | null;
   shape?: string | null;
   tile?: number | null;
   light?: { brightFt: number; dimFt: number; lit?: boolean } | null;
@@ -680,12 +683,28 @@ function imageOf(c: Ctx, was: MapImage, ch: ImageChange): MapImage {
     else if (Number.isInteger(ch.tile) && ch.tile >= TILE_FT.min && ch.tile <= TILE_FT.max) out.tile = ch.tile;
     else fail('invalid', `a picture repeats every ${TILE_FT.min} to ${TILE_FT.max} whole feet`);
   }
-  /* A repeating picture covers all its box. */
+  for (const k of ['spreads', 'ragged'] as const)
+    if (ch[k] !== undefined) {
+      if (typeof ch[k] !== 'boolean') fail('invalid', `${k} is true or false`);
+      if (ch[k]) out[k] = true;
+      else delete out[k];
+    }
+  if (ch.area !== undefined) {
+    if (ch.area === null) delete out.area;
+    else if (ch.area === 'circle' || ch.area === 'cone') out.area = ch.area;
+    else fail('invalid', 'an area is a circle or a cone, or null for all its box');
+  }
+  if (ch.effect !== undefined) {
+    if (ch.effect === null) delete out.effect;
+    else out.effect = areaEffect(ch.effect) ?? fail('invalid', 'that effect does nothing, or cannot be read');
+  }
+  /* A repeating picture covers all its box, or its own shape in it; only one can do anything to those on it. */
   if (out.tile) delete out.shape;
+  else for (const k of ['area', 'spreads', 'ragged', 'effect'] as const) delete out[k];
   if (out.sign && !out.name) fail('invalid', 'a sign needs some words on it: its name');
   if (out.look === 'token') {
     if (ch.tile) fail('invalid', 'a token does not repeat');
-    delete out.tile;
+    for (const k of ['tile', 'area', 'spreads', 'ragged', 'effect'] as const) delete out[k];
     /* A token: square in its sizes (TOKEN_SIDES), on the squares like a creature, never turned, on the floor. */
     const side = tokenSide(ch.w !== undefined || ch.h !== undefined ? Math.max(ch.w ?? 0, ch.h ?? 0) : Math.max(out.w, out.h));
     out.w = out.h = side;
@@ -1543,6 +1562,9 @@ function rollSave(
  * server roll, save at once; a player's creature otherwise gets a prompt and
  * the outcome waits for their roll.
  */
+/** The `spellId` of an effect from ground no spell laid (webs, poison gas). */
+const AREA_HOLD = 'area';
+
 /** What a save is against, from what failing it would do: some features give advantage against some things. */
 function threatsOf(c: Ctx, targetId: string, then: SaveOutcome, sourceId: string | null = null): SaveThreat[] {
   const out = new Set<SaveThreat>();
@@ -1550,12 +1572,13 @@ function threatsOf(c: Ctx, targetId: string, then: SaveOutcome, sourceId: string
   if (sourceId && sourceId !== targetId && creatureOf(c.w, sourceId)?.seenBy?.includes(targetId)) out.add('foreseen');
   const conditions: Condition[] = [];
   if (then.op === 'spell') {
-    out.add('magic');
+    if (!then.mundane) out.add('magic');
     if (then.damage.some((d) => d.type === 'poison')) out.add('poison');
     conditions.push(...(then.effect?.conditions ?? []));
   } else if (then.op === 'repeat') {
-    out.add('magic');
-    conditions.push(...(creatureOf(c.w, targetId)?.effects.find((f) => f.id === then.effectId)?.conditions ?? []));
+    const fx = creatureOf(c.w, targetId)?.effects.find((f) => f.id === then.effectId);
+    if (fx?.spellId !== AREA_HOLD) out.add('magic');
+    conditions.push(...(fx?.conditions ?? []));
   } else if (then.op === 'condition') conditions.push(then.condition);
   else if (then.op === 'turn') conditions.push(...then.effect.conditions);
   else if (then.op === 'reel') {
@@ -3601,6 +3624,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     scene(c, { type: 'turn.started', creatureId: id, round: r, turnIndex: i });
     recharge(c, who);
     zonesAtTurnStart(c, id);
+    areasAtTurnStart(c, id);
     heroismAtTurnStart(c, id);
     woundsAtTurnStart(c, id);
     bleedAtTurnStart(c, id);
@@ -3999,7 +4023,9 @@ function placeZone(
     ...(st.globe !== undefined ? { globe: st.globe + slot - sp.level } : {}),
     slot,
   };
-  scene(c, { type: 'zone.added', zone });
+  /* Ground that lies where it was cast is a picture that does something; the rest are zones. */
+  if (st.zone === 'growth' || st.zone === 'cloud') placeArea(c, sp, caster, st, zone);
+  else scene(c, { type: 'zone.added', zone });
   return zone;
 }
 
@@ -4110,6 +4136,8 @@ function zoneStrike(c: Ctx, z: SpellZone, point: Cell) {
 function zonesEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
   braceStrikes(c, id, from, path);
   slips(c, id, from, path);
+  areasEntered(c, id, from, path);
+  areasLetGo(c, id);
   for (const z of [...(c.w.scene.zones ?? [])]) {
     if (z.kind === 'growth') {
       thorns(c, z, id, from, path);
@@ -4154,9 +4182,7 @@ function braceStrikes(c: Ctx, moverId: string, from: Cell, path: Cell[]) {
  * centre crossed on it this move; a failure leaves it prone where it stopped.
  */
 function slips(c: Ctx, id: string, from: Cell, path: Cell[]) {
-  const ice: { feet: number; every: number; dc: number; label: string; source: string | null }[] = [
-    { feet: feetOnIce(board(c).map, from, path), every: 5, dc: SLIP_DC, label: 'Ice', source: null },
-  ];
+  const ice = [icyGround(c, from, path)];
   for (const z of c.w.scene.zones ?? [])
     if (z.kind === 'growth' && z.slipFt && z.at)
       ice.push({ feet: feetInside(board(c).map, from, path, z.at, z.radiusFt), every: z.slipFt, dc: z.save.dc, label: z.name, source: z.casterId });
@@ -4166,6 +4192,229 @@ function slips(c: Ctx, id: string, from: Cell, path: Cell[]) {
       if (!x || !isAlive(x) || x.death.dead || x.hp === 0 || x.conditions.includes('prone')) return;
       requestSave(c, x, 'dex', s.dc, s.label, s.source, { op: 'condition', condition: 'prone' });
     }
+}
+
+/** The feet of a move that crossed ice, painted or laid (AreaEffect.slipDc): one sheet however many lie over each other, the worst it touched counting. */
+function icyGround(c: Ctx, from: Cell, path: Cell[]): { feet: number; every: number; dc: number; label: string; source: string | null } {
+  const b = board(c);
+  const who = { every: AREA_EVERY_FT, dc: 0, label: 'Ice', source: null as string | null };
+  const laid = (b.areas ?? []).filter((m) => m.effect!.slipDc);
+  const { feet } = crossed(from, path, (p) => {
+    let on = !!terrainAt(b.map, p.x, p.y)?.slippery;
+    if (on && who.dc < SLIP_DC) Object.assign(who, { dc: SLIP_DC, label: 'Ice', source: null });
+    for (const m of laid) {
+      if (!inArea(b.map, m, p)) continue;
+      on = true;
+      if (who.dc < m.effect!.slipDc!) Object.assign(who, { dc: m.effect!.slipDc!, label: m.effect!.name, source: areaSource(c, m) });
+    }
+    return on;
+  });
+  return { ...who, feet };
+}
+
+/** Whose doing an area is: the caster's, while a spell of theirs holds it. */
+const areaSource = (c: Ctx, m: MapImage): string | null => (m.source && creatureOf(c.w, m.source.casterId) ? m.source.casterId : null);
+
+/** The areas, those of one name together, the worse first (what it deals, then its save). */
+function areasByName(areas: readonly MapImage[]): MapImage[][] {
+  const by = new Map<string, MapImage[]>();
+  for (const m of areas) by.set(m.effect!.name, [...(by.get(m.effect!.name) ?? []), m]);
+  const worth = (m: MapImage) => averageOf(m.effect!.thorns) * 1000 + averageOf(m.effect!.damage) * 100 + (m.effect!.save?.dc ?? 0);
+  return [...by.values()].map((g) => g.sort((a, b) => worth(b) - worth(a)));
+}
+
+/** What an area does to those who come onto it or start a turn on it. */
+const touches = (m: MapImage) => !!(m.effect!.damage || m.effect!.condition);
+
+/** A creature moved: brambles it crossed cut it for every 5 ft, and fire, webs or gas it came into catch it. */
+function areasEntered(c: Ctx, id: string, from: Cell, path: Cell[]) {
+  const b = board(c);
+  const groups = areasByName((b.areas ?? []).filter((m) => m.effect!.thorns || touches(m)));
+  for (const g of groups) {
+    const cuts = g.filter((m) => m.effect!.thorns);
+    let worst: MapImage | null = null;
+    const { feet } = crossed(from, path, (p) => {
+      const at = cuts.findIndex((m) => inArea(b.map, m, p));
+      if (at >= 0 && (!worst || cuts.indexOf(worst) > at)) worst = cuts[at]!;
+      return at >= 0;
+    });
+    const times = Math.floor(feet / AREA_EVERY_FT + 1e-9);
+    const x = creatureOf(c.w, id);
+    if (!x || !isAlive(x) || x.death.dead) return;
+    const cut = worst as MapImage | null;
+    if (times && cut) {
+      const parts = cut.effect!.thorns!.map((d) => ({ dice: scaleDice(d.dice, times), bonus: (d.bonus ?? 0) * times, type: d.type }));
+      dealDamage(c, areaSource(c, cut), id, rollDamage(c, x, parts, false), false);
+    }
+    for (const m of g.filter(touches))
+      if (crossed(from, path, (p) => inArea(b.map, m, p)).entered) {
+        areaTouch(c, m, id);
+        break;
+      }
+  }
+}
+
+/** A creature's turn starts on ground that acts then: fire, webs, gas. */
+function areasAtTurnStart(c: Ctx, id: string) {
+  const b = board(c);
+  for (const g of areasByName((b.areas ?? []).filter((m) => touches(m) || m.effect!.reel))) {
+    const x = creatureOf(c.w, id);
+    if (!x) return;
+    /* A foul cloud holds only those wholly inside it. */
+    const m = g.find((a) => (a.effect!.reel ? footCells(x.pos, x.sizeFt).every((p) => inArea(b.map, a, p)) : inArea(b.map, a, x.pos)));
+    if (m) areaTouch(c, m, id);
+  }
+}
+
+/** An area's hold on creatures it caught (webs), for as long as it lies there. */
+const areaHold = (c: Ctx, m: MapImage) => `${c.w.scene.id}/area-${m.id}`;
+
+/** An area acts on a creature, once a turn for each name. */
+function areaTouch(c: Ctx, m: MapImage, id: string) {
+  const e = m.effect!;
+  const x = creatureOf(c.w, id);
+  if (!x || x.ethereal || !isAlive(x) || x.death.dead) return;
+  const from = { x: Math.floor(m.x), y: Math.floor(m.y) };
+  if (m.source && warded(c, m.source.slot, from, x)) return;
+  const mark = zoneMark(c);
+  if (c.w.scene.areaStruck?.[id]?.[e.name] === mark) return;
+  const source = areaSource(c, m);
+  const spared = !!e.condition && x.conditionImmune.includes(e.condition);
+  if (e.reel) {
+    if (x.immune.includes('poison') || x.conditionImmune.includes('poisoned')) return;
+    scene(c, { type: 'area.struck', creatureId: id, name: e.name, mark });
+    requestSave(c, x, e.save!.ability, e.save!.dc, e.name, source, { op: 'reel' });
+    return;
+  }
+  const hold = areaHold(c, m);
+  /* Already held by it: its save comes at the end of its turn. */
+  const held = x.effects.some((fx) => fx.id === hold);
+  if (!e.damage && (spared || held)) return;
+  scene(c, { type: 'area.struck', creatureId: id, name: e.name, mark });
+  const effect: CreatureEffect | null =
+    e.condition && !spared && !held
+      ? {
+          id: hold,
+          spellId: m.source?.spellId ?? AREA_HOLD,
+          name: e.name,
+          caster: refOf(c, source ?? id),
+          concentration: false,
+          conditions: [e.condition],
+          mods: {},
+          repeatSave: e.lasts === 'save' && e.save ? { ability: e.save.ability, dc: e.save.dc } : null,
+          endsOnDamage: false,
+          endsAt: c.w.scene.clock + (e.lasts === 'save' ? 60 : 6),
+          tickOn: id,
+          ...(e.lasts === 'save' ? {} : { nextTurn: true }),
+        }
+      : null;
+  if (!e.save) {
+    if (e.damage)
+      dealDamage(
+        c,
+        source,
+        id,
+        rollDamage(
+          c,
+          x,
+          e.damage.map((d) => ({ dice: d.dice, bonus: d.bonus ?? 0, type: d.type })),
+          false,
+        ),
+        false,
+      );
+    const now = creatureOf(c.w, id);
+    if (effect && now && isAlive(now) && !now.death.dead) gainEffect(c, id, effect);
+    return;
+  }
+  const damage: RolledDamage[] = (e.damage ?? []).map((d) => {
+    const r = rollDice(d.dice, c.rng);
+    return { type: d.type, dice: d.dice, rolls: keptRolls(r), bonus: d.bonus ?? 0, raw: Math.max(0, r.total + (d.bonus ?? 0)) };
+  });
+  const school = m.source ? spellEntry(m.source.spellId)?.school : undefined;
+  requestSave(c, x, e.save.ability, e.save.dc, e.name, source, {
+    op: 'spell',
+    damage,
+    half: !!e.save.half,
+    effect,
+    ...(school ? { school } : {}),
+    ...(m.source ? {} : { mundane: true }),
+  });
+}
+
+/** Lets go of creatures held by ground (webs) that is gone, changed, or no longer under them. */
+function areasLetGo(c: Ctx, only?: string) {
+  const start = `${c.w.scene.id}/area-`;
+  for (const id of only ? [only] : loadedIds(c))
+    for (const fx of [...(vitalsOf(c, id)?.effects ?? [])]) {
+      if (!fx.id.startsWith(start)) continue;
+      const m = (c.w.scene.images ?? []).find((x) => areaHold(c, x) === fx.id);
+      const at = c.w.scene.tokens[id]?.pos;
+      const holds = !!m?.effect?.condition && fx.conditions.includes(m.effect.condition);
+      /* What wears off by itself at the next turn (gas) stays with one who has left it. */
+      if (holds && (!fx.repeatSave || !at || inArea(board(c).map, m!, at))) continue;
+      if (!m || !holds || fx.repeatSave) loseEffect(c, id, fx.id, m ? 'off it' : 'it is gone');
+    }
+}
+
+/**
+ * Ground a spell lays (Sleet Storm, Spike Growth, Plant Growth, Stinking
+ * Cloud): a round picture of it, spreading as far as walls let it, that does
+ * what the spell does with the caster's numbers, held by the caster's
+ * concentration if the spell needs that.
+ */
+function placeArea(c: Ctx, sp: SpellDef, caster: Creature, st: Extract<SpellStep, { op: 'zone' }>, zone: SpellZone) {
+  const at = zone.at!;
+  const damage = zone.damage.map(({ dice, bonus, type }) => ({ dice, type, ...(bonus ? { bonus } : {}) }));
+  const cloud = zone.kind === 'cloud';
+  const effect: AreaEffect = {
+    name: sp.name,
+    ...(st.costFt ? { costFt: st.costFt } : {}),
+    ...(st.slipFt ? { slipDc: zone.save.dc } : {}),
+    ...(st.everyFt && damage.length ? { thorns: damage } : {}),
+    ...(cloud ? { save: { ability: st.ability, dc: zone.save.dc }, reel: true } : {}),
+  };
+  const art = cloud ? 'tile-poison-gas' : st.slipFt ? 'tile-ice' : st.everyFt ? 'tile-brambles' : 'tile-overgrowth';
+  const image: MapImage = {
+    id: `im${(c.w.scene.imageSeq ?? 0) + 1}`,
+    art: `builtin/props/${art}.svg`,
+    /* The middle of the cell the point names. */
+    x: at.x + 0.5,
+    y: at.y + 0.5,
+    w: 2 * st.radiusFt,
+    h: 2 * st.radiusFt,
+    name: sp.name,
+    scenery: true,
+    tile: 5,
+    area: 'circle',
+    spreads: true,
+    ragged: true,
+    effect,
+    source: { spellId: sp.id, name: sp.name, casterId: caster.id, ...(sp.concentration ? { effectId: zone.id } : {}), slot: zone.slot! },
+  };
+  const images = c.w.scene.images ?? [];
+  const to = newImageAt(images, image);
+  scene(c, { type: 'image.added', image, ...(to < images.length ? { at: to } : {}) });
+}
+
+/** A concentration over: the ground it held goes, or stays as ground of its own if the GM keeps it. */
+function endAreas(c: Ctx, effectId: string) {
+  const held = (c.w.scene.images ?? []).filter((m) => m.source?.effectId === effectId);
+  for (const m of held) {
+    if (!m.source!.kept) scene(c, { type: 'image.removed', id: m.id });
+    else {
+      const { source: _source, ...own } = m;
+      scene(c, { type: 'image.set', id: m.id, image: own });
+    }
+  }
+  if (held.length) areasLetGo(c);
+}
+
+/** A picture taken off the map: whom it held go free, and a spell that laid it ends with it. */
+function dropImage(c: Ctx, m: MapImage) {
+  scene(c, { type: 'image.removed', id: m.id });
+  if (m.effect) areasLetGo(c);
+  const held = m.source?.effectId;
+  if (held && !(c.w.scene.images ?? []).some((x) => x.source?.effectId === held)) endEffect(c, held, 'the GM cleared it');
 }
 
 /**
@@ -4889,7 +5138,7 @@ function settleConcentration(c: Ctx, casterId: string) {
   const conc = vitalsOf(c, casterId)?.concentration;
   if (!conc || conc.targets.length || c.w.scene.prompts.some((p) => promptFor(p, conc.effectId))) return;
   /* A zone on the map is what it holds (Moonbeam). */
-  if ((c.w.scene.zones ?? []).some((z) => z.id === conc.effectId)) return;
+  if ((c.w.scene.zones ?? []).some((z) => z.id === conc.effectId) || (c.w.scene.images ?? []).some((m) => m.source?.effectId === conc.effectId)) return;
   /* A mark whose creature has gone waits to be moved (Hunter's Mark). */
   if (marking(conc.spellId)) return;
   endConcentration(c, casterId, 'no one is affected');
@@ -4901,6 +5150,7 @@ function endConcentration(c: Ctx, casterId: string, reason: string, broken = fal
   if (!conc) return;
   live(c, casterId, { type: 'concentration.ended', targetId: casterId, effectId: conc.effectId, reason });
   for (const z of c.w.scene.zones ?? []) if (z.id === conc.effectId) scene(c, { type: 'zone.removed', id: z.id, reason });
+  endAreas(c, conc.effectId);
   for (const p of [...c.w.scene.prompts]) if (promptFor(p, conc.effectId)) scene(c, { type: 'save.closed', promptId: p.id });
   for (const t of conc.targets) {
     const id = local(c, t);
@@ -6995,7 +7245,7 @@ const HANDLERS: Handlers = {
   'image.add'(c, i) {
     gmOnly(c);
     const images = c.w.scene.images ?? [];
-    if (images.length >= IMAGE_LIMITS.count) fail('invalid', `at most ${IMAGE_LIMITS.count} pictures on a map: take some away first`);
+    if (images.filter((m) => !m.source).length >= IMAGE_LIMITS.count) fail('invalid', `at most ${IMAGE_LIMITS.count} pictures on a map: take some away first`);
     if (typeof i.art !== 'string' || !(/^c\d{1,9}$/.test(i.art) || PROP_ART.test(i.art)))
       fail('invalid', "art is one of the campaign's pictures or Graywatch's own");
     const id = `im${(c.w.scene.imageSeq ?? 0) + 1}`;
@@ -7028,6 +7278,20 @@ const HANDLERS: Handlers = {
     const moved = at !== undefined && ids([...rest.slice(0, at), image, ...rest.slice(at)]) !== ids(images);
     if (JSON.stringify(image) === JSON.stringify(was) && !moved) fail('invalid', 'nothing to change');
     scene(c, { type: 'image.set', id: was.id, image, ...(moved ? { at } : {}) });
+    if (was.effect) areasLetGo(c);
+  },
+
+  'image.keep'(c, i) {
+    gmOnly(c);
+    const was = (c.w.scene.images ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such picture');
+    const { source, ...own } = was;
+    if (!source) fail('invalid', 'no spell holds it: it stays until it is taken away');
+    if (typeof i.keep !== 'boolean') fail('invalid', 'keep is true or false');
+    if (i.keep === !!source!.kept) fail('invalid', 'nothing to change');
+    const { kept: _kept, ...from } = source!;
+    /* Nothing ends a spell that needs no concentration: kept, its ground is its own at once. */
+    const image = i.keep && !from.effectId ? own : { ...own, source: { ...from, ...(i.keep ? { kept: true } : {}) } };
+    scene(c, { type: 'image.set', id: was.id, image });
   },
 
   'images.shift'(c, i) {
@@ -7045,6 +7309,7 @@ const HANDLERS: Handlers = {
       const image = imageOf(c, was, { x: was.x + dx, y: was.y + dy });
       if (image.x !== was.x || image.y !== was.y) scene(c, { type: 'image.set', id: was.id, image });
     }
+    if (moving.some((m) => m.effect)) areasLetGo(c);
   },
 
   'images.turn'(c, i) {
@@ -7068,6 +7333,7 @@ const HANDLERS: Handlers = {
       const image = imageOf(c, was, { ...to, ...(was.look === 'token' ? {} : { rot: tenth(((was.rot ?? 0) + deg) % 360) }) });
       if (JSON.stringify(image) !== JSON.stringify(was)) scene(c, { type: 'image.set', id: was.id, image });
     }
+    if (turning.some((m) => m.effect)) areasLetGo(c);
   },
 
   'image.lit'(c, i) {
@@ -7100,14 +7366,14 @@ const HANDLERS: Handlers = {
   'image.remove'(c, i) {
     gmOnly(c);
     const was = (c.w.scene.images ?? []).find((x) => x.id === i.id) ?? fail('invalid', 'no such picture');
-    scene(c, { type: 'image.removed', id: was.id });
+    dropImage(c, was);
   },
 
   'images.clear'(c) {
     gmOnly(c);
     const gone = c.w.scene.images ?? [];
     if (!gone.length) fail('invalid', 'there are no pictures on the map');
-    for (const m of gone) scene(c, { type: 'image.removed', id: m.id });
+    for (const m of gone) if ((c.w.scene.images ?? []).some((x) => x.id === m.id)) dropImage(c, m);
   },
 
   'object.remove'(c, i) {
@@ -10495,8 +10761,9 @@ const HANDLERS: Handlers = {
       for (const fx of [...(vitalsOf(c, id)?.effects ?? [])])
         if (fx.untilTurnEndOf === who.id && fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, id, fx.id, `${who.name}'s turn ended`);
     rageAtTurnEnd(c, who.id);
+    areasLetGo(c, who.id);
     /* End-of-turn saves against effects holding this creature (Hold Person). */
-    for (const fx of [...who.effects])
+    for (const fx of [...view(c, who.id).effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });
     zonesAtTurnEnd(c, who.id);
     const cb = c.w.scene.combat!;

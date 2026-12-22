@@ -227,6 +227,15 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
               ? `Thorns spring up hidden in the ground (${p.zone.name}): each 5 ft costs 10, and cuts`
               : `Plants grow thick and tangled (${p.zone.name}): each 5 ft costs 20`
           : null;
+    case 'image.added': {
+      /* Ground a spell lays. */
+      const { source, effect } = p.image;
+      if (!source || !effect) return null;
+      if (effect.reel) return `A foul yellow cloud billows out (${source.name}): start a turn inside and save, or retch`;
+      if (effect.slipDc) return `Sleet glazes the ground with ice (${source.name}): each 5 ft costs 10, and may bring a fall`;
+      if (effect.thorns) return `Thorns spring up hidden in the ground (${source.name}): each 5 ft costs 10, and cuts`;
+      return `Plants grow thick and tangled (${source.name}): each 5 ft costs ${5 * (1 + (effect.costFt ?? 0))}`;
+    }
     case 'zone.removed':
       return p.reason === 'the GM cleared it' ? 'GM: the overgrown ground is cleared' : null;
     case 'action.lost':
@@ -606,6 +615,7 @@ const KIND_OF: Record<string, LogKind> = {
   'effect.gained': 'spells',
   'effect.lost': 'spells',
   'concentration.ended': 'spells',
+  'image.added': 'spells',
   'zone.added': 'spells',
   'zone.removed': 'spells',
   'zone.moved': 'spells',

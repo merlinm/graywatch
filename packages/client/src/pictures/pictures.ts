@@ -5,10 +5,10 @@
  * its long side 10 ft.
  */
 
-import { PICTURE_CATEGORIES, type PictureCategory, type PicturePlace } from '@graywatch/engine';
+import { PICTURE_CATEGORIES, presetEffect, type MapImage, type PictureCategory, type PicturePlace } from '@graywatch/engine';
 import { api } from '../api';
 import { artUrl, upload } from '../art';
-import { startSize } from '../scene/MapImages';
+import { startSize, type AreaDraw } from '../scene/MapImages';
 
 export { PICTURE_CATEGORIES, type PictureCategory, type PicturePlace };
 
@@ -76,6 +76,23 @@ export interface Placeable {
   look?: 'token';
   /** It repeats in tiles this many feet a side: placed by covering an area with it. */
   tile?: number;
+  /** For one that repeats: how it is drawn out (missing: corner to corner), and whether walls stop it. */
+  draw?: AreaDraw;
+  spreads?: boolean;
+}
+
+/** A repeating picture as it is first laid: its shape, an uneven edge unless it is a plain box, and what ground of its kind does. */
+export function laidAs(p: Placeable): Partial<Pick<MapImage, 'tile' | 'area' | 'spreads' | 'ragged' | 'effect'>> {
+  if (!p.tile || p.look) return {};
+  const effect = presetEffect(p.art);
+  const shaped = (!!p.draw && p.draw !== 'rect') || !!p.spreads;
+  return {
+    tile: p.tile,
+    ...(p.draw === 'circle' || p.draw === 'cone' ? { area: p.draw } : {}),
+    ...(p.spreads ? { spreads: true } : {}),
+    ...(shaped ? { ragged: true } : {}),
+    ...(effect ? { effect } : {}),
+  };
 }
 
 /** The categories placed as scenery by default; the rest are loose, things the GM moves about in play. */

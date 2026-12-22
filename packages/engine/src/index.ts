@@ -2,6 +2,7 @@ export * from './types';
 export * from './rng';
 export * from './dice';
 export * from './grid';
+export * from './areas';
 export * from './rules';
 export * from './vitals';
 export * from './spells';

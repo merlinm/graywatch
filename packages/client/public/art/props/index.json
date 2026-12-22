@@ -534,6 +534,14 @@
    "tile": 5
   },
   {
+   "file": "tile-overgrowth.svg",
+   "name": "Overgrowth",
+   "category": "effects",
+   "w": 5,
+   "h": 5,
+   "tile": 5
+  },
+  {
    "file": "tile-webs.svg",
    "name": "Thick webs",
    "category": "effects",

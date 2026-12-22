@@ -1,4 +1,5 @@
-import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap, type Height, type Side } from './types';
+import { areaMask, inArea } from './areas';
+import { INCAPACITATING, RuleError, type Board, type Cell, type Creature, type GridMap, type Height, type MapImage, type Side } from './types';
 
 /*
  * Geometry. The map is a grid of 1 ft cells; cell (x, y) covers the square
@@ -599,9 +600,13 @@ function swarmsAgainst(board: Board, c: Creature): Creature[] {
   return Object.values(board.creatures).filter((o) => o.swarm && o.id !== c.id && isAlive(o) && isHostile(c, o));
 }
 
+/** What a foot of a picture's ground costs on top of itself. Hidden ground costs nothing: a player's move is never refused for what they cannot see. */
+const slowsBy = (m: MapImage): number => (m.hidden ? 0 : (m.effect?.costFt ?? 0));
+
 export function growthAt(board: Board, p: Cell): number {
   let n = 0;
   for (const z of board.zones ?? []) if (z.kind === 'growth' && z.at && z.costFt && onGround(board.map, z.at, z.radiusFt, p)) n = Math.max(n, z.costFt);
+  for (const m of board.areas ?? []) if (slowsBy(m) > n && inArea(board.map, m, p)) n = slowsBy(m);
   return n;
 }
 
@@ -613,19 +618,6 @@ export function feetInside(map: GridMap, from: Cell, path: Cell[], at: Cell, rad
     const pts = samples(a, b);
     const step = pts.length ? Math.hypot(b.x - a.x, b.y - a.y) / pts.length : 0;
     for (const p of pts) if (onGround(map, at, radiusFt, p)) feet += step;
-    a = b;
-  }
-  return feet;
-}
-
-/** How far, in feet, a move from `from` along `path` went with its centre on ice painted on the map. */
-export function feetOnIce(map: GridMap, from: Cell, path: Cell[]): number {
-  let feet = 0;
-  let a = from;
-  for (const b of path) {
-    const pts = samples(a, b);
-    const step = pts.length ? Math.hypot(b.x - a.x, b.y - a.y) / pts.length : 0;
-    for (const p of pts) if (terrainAt(map, p.x, p.y)?.slippery) feet += step;
     a = b;
   }
   return feet;
@@ -817,6 +809,10 @@ function climbs(board: Board, c: Creature): Board {
   let b = c.climbing && board.heights ? { ...board, heights: null } : board;
   const map = c.traits?.landsStride ? strideMap(b.map) : c.traits?.monk?.wallRun || c.swimming ? dryMap(b.map) : b.map;
   if (map !== b.map) b = { ...b, map };
+  /* Pictures of water, and for Land's Stride any ground no spell laid but ice, are as easy for it as those painted on the map. */
+  const [stride, water] = [!!c.traits?.landsStride, !!c.traits?.monk?.wallRun || !!c.swimming];
+  if ((stride || water) && b.areas?.length)
+    b = { ...b, areas: b.areas.filter((m) => !(m.effect?.water && (stride || water)) && !(stride && !m.source && !m.effect?.slipDc)) };
   return b;
 }
 
@@ -872,7 +868,7 @@ export function checkPath(board: Board, c: Creature, path: Cell[], opts: PathOpt
       if (leaves.length && !firstLeave) {
         const travelled = [...path.slice(0, w).map((q) => ({ x: q.x, y: q.y }))];
         if (k > 0) travelled.push({ x: prev.x, y: prev.y });
-        const partial = total + flat - climb + (segLen * (mults - (1 + extra(board, p) + crawl))) / pts.length;
+        const partial = total + flat - climb + (segLen * (mults - (1 + extra(ground, p) + crawl))) / pts.length;
         firstLeave = {
           leaves,
           travelled,
@@ -1091,6 +1087,17 @@ function walking(board: Board, c: Creature, ground = climbs(board, c)) {
     if (z.kind !== 'growth' || !z.at || !z.costFt) continue;
     if (slow === g.slow) slow = Uint8Array.from(g.slow);
     for (const i of groundCells(board.map, z.at, z.radiusFt)) slow[i] = Math.max(slow[i]!, z.costFt);
+  }
+  for (const m of ground.areas ?? []) {
+    const n = slowsBy(m);
+    if (!n) continue;
+    if (slow === g.slow) slow = Uint8Array.from(g.slow);
+    const k = areaMask(board.map, m);
+    for (let y = 0; y < k.h; y++)
+      for (let x = 0; x < k.w; x++) {
+        const i = (k.y0 + y) * width + k.x0 + x;
+        if (k.bits[y * k.w + x] && slow[i]! < n) slow[i] = n;
+      }
   }
   /* A hostile swarm's ground (Circle of the Hive): hard going. */
   for (const o of swarmsAgainst(board, c)) {

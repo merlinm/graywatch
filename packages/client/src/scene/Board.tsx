@@ -6,20 +6,22 @@
  */
 
 import { Gloom } from './Gloom';
+import { CloudMark, GrownMark, GroundClip, IceMark, isPatch, PatchMark, seeded, seedOf } from './GroundArt';
 import {
   carrier,
   carryAt,
   carryMs,
   dragImage,
+  drawnArea,
   imageAt,
   ImageHandles,
   ImageLayer,
   isToken,
   TileFill,
-  tileStep,
   turnedCell,
   underCover,
   type Carry,
+  type AreaDraw,
   type ImageHandle,
 } from './MapImages';
 import {
@@ -207,6 +209,8 @@ export interface BoardProps {
   path: Cell[] | null;
   /** Where the previewed move provokes an opportunity attack. */
   warn: Cell | null;
+  /** Where it first comes onto ground that harms. */
+  hazard?: Hazard | null;
   area: Set<number> | null;
   /** While a spell is aimed: its reach, in feet from the middle of `at`; the map beyond it is greyed out. */
   range?: { at: Cell; ft: number } | null;
@@ -336,7 +340,13 @@ export interface BoardProps {
    * A repeating picture the GM has armed: a drag on the map covers an area with it, its edges on the map's squares (its
    * whole feet; Shift: tenths); a click still places it (onPoint). Null: none armed.
    */
-  drawArea?: { tile: number; src: string; onArea(r: { x: number; y: number; w: number; h: number }): unknown } | null;
+  drawArea?: {
+    tile: number;
+    src: string;
+    shape: AreaDraw;
+    spreads?: boolean;
+    onArea(r: { x: number; y: number; w: number; h: number; rot?: number }): unknown;
+  } | null;
   /** What the shape tool draws: a box (Shift: a square) from corner to corner, or a circle out from its centre. */
   shapeKind: 'rect' | 'circle';
   shapeColor: string;
@@ -388,7 +398,8 @@ export interface BoardProps {
  * aim: where it leads is not plain: 'unclear', into ground never seen (it goes as far as it can); 'obstructed', walled or taken (as near as it
  * can); 'ledge', up or down a height with no ramp or ladder on the way (as near as it can); 'short', too far for this turn.
  */
-export type MovePlan = { path: Cell[]; warn: Cell | null; costFt?: number; aim?: 'unclear' | 'obstructed' | 'ledge' | 'short' };
+export type Hazard = { at: Cell; name: string };
+export type MovePlan = { path: Cell[]; warn: Cell | null; hazard?: Hazard | null; costFt?: number; aim?: 'unclear' | 'obstructed' | 'ledge' | 'short' };
 
 /** A creature walking its path (cells, from where it stood), from start (ms since the epoch) for duration ms. */
 export interface Walk {
@@ -701,6 +712,21 @@ function Art({ href, cx, cy, r, id, down, scale }: { href: string; cx: number; c
   );
 }
 
+/** A warning triangle, named: where a move first comes onto ground that harms (fire, ice, webs). */
+function HazardMark({ at, name }: { at: Cell; name: string }) {
+  return (
+    <g className="hazard-mark" transform={`translate(${cpx(at.x)} ${cpx(at.y)})`} pointerEvents="none">
+      <path d="M0 -13 L13 10 L-13 10 Z" />
+      <text className="hazard-bang" y={7}>
+        !
+      </text>
+      <text className="hazard-name" y={24}>
+        {name}
+      </text>
+    </g>
+  );
+}
+
 /** Crossed swords: a move that provokes an opportunity attack. */
 const cpx = (v: number) => (v + 0.5) * PX;
 
@@ -779,18 +805,6 @@ function Shot({ fx }: { fx: Extract<Fx, { kind: 'shot' }> }) {
       </g>
     </g>
   );
-}
-
-/** A small seeded random source, so a bolt keeps its shape while it is on screen. */
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** A jagged path from (x1, y1) to (x2, y2) in pixels, kinks every `step` px, each up to `amp` px off the straight line. */
@@ -1206,41 +1220,6 @@ function MarkFx({ fx }: { fx: Extract<Fx, { kind: 'mark' }> }) {
 }
 
 /**
- * Draws its children only on the ground a zone spread over (`groundCells`):
- * ice, overgrowth and gas stop at walls and closed doors, as they do in play.
- */
-function GroundClip({ map, at, radiusFt, children }: { map: GridMap; at: Cell; radiusFt: number; children: React.ReactNode }) {
-  const id = useId().replace(/:/g, '');
-  const d = useMemo(() => {
-    /* The cells, merged into runs along each row. */
-    const rows = new Map<number, number[]>();
-    for (const i of groundCells(map, at, radiusFt)) {
-      const y = Math.floor(i / map.width);
-      (rows.get(y) ?? rows.set(y, []).get(y)!).push(i % map.width);
-    }
-    let out = '';
-    for (const [y, xs] of rows) {
-      xs.sort((a, b) => a - b);
-      for (let k = 0; k < xs.length;) {
-        let e = k;
-        while (e + 1 < xs.length && xs[e + 1] === xs[e]! + 1) e++;
-        out += `M${xs[k]! * PX} ${y * PX}h${(e - k + 1) * PX}v${PX}h${-(e - k + 1) * PX}Z`;
-        k = e + 1;
-      }
-    }
-    return out;
-  }, [map, at.x, at.y, radiusFt]);
-  return (
-    <g clipPath={`url(#${id})`}>
-      <clipPath id={id}>
-        <path d={d} />
-      </clipPath>
-      {children}
-    </g>
-  );
-}
-
-/**
  * Ground overgrowing (Plant Growth, Spike Growth): a green flush runs out
  * to the edge as the ground spreads (GrowthMark), and shoots, or thorny
  * canes, spring up across it, the nearer first.
@@ -1273,9 +1252,6 @@ function Sprout({ fx }: { fx: Extract<Fx, { kind: 'sprout' }> }) {
     </g>
   );
 }
-
-/** A seed from a zone's id, so its ragged edge and tufts are the same on every screen and every load. */
-const seedOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 /**
  * The ground of the growth spells, as tiles: Plant Growth's leaves and
@@ -1413,173 +1389,6 @@ function RubbleMark({ zone, at, breaking }: { zone: SpellZone; at: Cell; breakin
             transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot})`}
           />
         ))}
-      </g>
-    </g>
-  );
-}
-
-/**
- * Ground glazed with ice (Sleet Storm): a pale sheet with a ragged rim,
- * cracks across it, glints that come and go, and sleet slanting down over
- * it. `spreading`: just cast, the glaze runs out from the point.
- */
-function IceMark({ zone, at, spreading }: { zone: SpellZone; at: Cell; spreading: boolean }) {
-  const [x, y] = [cpx(at.x), cpx(at.y)];
-  const r = zone.radiusFt * PX;
-  const { edge, cracks, glints, sleet } = useMemo(() => {
-    const rand = seeded(seedOf(zone.id));
-    const n = 64;
-    const pts = Array.from({ length: n }, (_, k) => {
-      const a = (k / n) * Math.PI * 2;
-      const d = r * (0.95 + rand() * 0.06);
-      return [Math.cos(a) * d, Math.sin(a) * d] as [number, number];
-    });
-    const edge = `M${pts.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join(' L')}Z`;
-    /* Cracks: short jagged runs, each forking once. */
-    const cracks = Array.from({ length: Math.min(40, Math.round(r / 9)) }, () => {
-      const a = rand() * Math.PI * 2;
-      const d = r * Math.sqrt(rand()) * 0.85;
-      let [cx, cy] = [Math.cos(a) * d, Math.sin(a) * d];
-      let dir = rand() * Math.PI * 2;
-      let path = `M${cx.toFixed(1)} ${cy.toFixed(1)}`;
-      let fork = '';
-      for (let k = 0; k < 4; k++) {
-        dir += (rand() - 0.5) * 1.2;
-        const len = 6 + rand() * 12;
-        cx += Math.cos(dir) * len;
-        cy += Math.sin(dir) * len;
-        path += ` L${cx.toFixed(1)} ${cy.toFixed(1)}`;
-        if (k === 1) fork = ` M${cx.toFixed(1)} ${cy.toFixed(1)} l${(Math.cos(dir + 1.1) * 9).toFixed(1)} ${(Math.sin(dir + 1.1) * 9).toFixed(1)}`;
-      }
-      return path + fork;
-    });
-    const glints = Array.from({ length: Math.min(36, Math.round(r / 10)) }, () => {
-      const a = rand() * Math.PI * 2;
-      const d = r * Math.sqrt(rand()) * 0.9;
-      return { x: Math.cos(a) * d, y: Math.sin(a) * d, lag: -Math.round(rand() * 4000), dur: Math.round(2600 + rand() * 2400) };
-    });
-    const sleet = Array.from({ length: Math.min(90, Math.round(r / 4)) }, () => {
-      const a = rand() * Math.PI * 2;
-      const d = r * Math.sqrt(rand());
-      return { x: Math.cos(a) * d, y: Math.sin(a) * d, lag: -Math.round(rand() * 1400), dur: Math.round(900 + rand() * 600) };
-    });
-    return { edge, cracks, glints, sleet };
-  }, [zone.id, r]);
-  return (
-    <g className="zone zone-ice" pointerEvents="none" transform={`translate(${x} ${y})`}>
-      <title>{zone.name}</title>
-      <g className={spreading ? 'ice-spread' : undefined}>
-        <path d={edge} className="ice-sheet" />
-        <path d={cracks.join(' ')} className="ice-cracks" />
-        {glints.map((g, i) => (
-          <path
-            key={i}
-            d={`M${(g.x - 4).toFixed(1)} ${g.y.toFixed(1)} L${(g.x + 4).toFixed(1)} ${g.y.toFixed(1)} M${g.x.toFixed(1)} ${(g.y - 4).toFixed(1)} L${g.x.toFixed(1)} ${(g.y + 4).toFixed(1)}`}
-            className="ice-glint"
-            style={{ animationDelay: `${g.lag}ms`, animationDuration: `${g.dur}ms` }}
-          />
-        ))}
-        {sleet.map((s, i) => (
-          <path
-            key={i}
-            d={`M${s.x.toFixed(1)} ${s.y.toFixed(1)} l-4 9`}
-            className="ice-sleet"
-            style={{ animationDelay: `${s.lag}ms`, animationDuration: `${s.dur}ms` }}
-          />
-        ))}
-      </g>
-    </g>
-  );
-}
-
-function GrownMark({ zone, at, growing }: { zone: SpellZone; at: Cell; growing: boolean }) {
-  const [x, y] = [cpx(at.x), cpx(at.y)];
-  const r = zone.radiusFt * PX;
-  const thorny = !!zone.everyFt;
-  const { edge, tufts } = useMemo(() => {
-    const rand = seeded(seedOf(zone.id));
-    const n = 56;
-    const radii = Array.from({ length: n }, () => r * (0.96 + rand() * 0.07));
-    const pts = radii.map((d, k) => {
-      const a = (k / n) * Math.PI * 2;
-      return [Math.cos(a) * d, Math.sin(a) * d] as [number, number];
-    });
-    const edge = `M${pts.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join(' L')}Z`;
-    const count = Math.min(140, Math.round((2 * Math.PI * r) / (2.2 * PX)));
-    const tufts = Array.from({ length: count }, (_, k) => {
-      const a = (k / count) * Math.PI * 2 + rand() * 0.05;
-      const d = r * (0.93 + rand() * 0.08);
-      return { x: Math.cos(a) * d, y: Math.sin(a) * d, rot: Math.round(rand() * 360), s: 0.7 + rand() * 0.6 };
-    });
-    return { edge, tufts };
-  }, [zone.id, r]);
-  return (
-    <g className={`zone zone-growth ${thorny ? 'zone-spike' : 'zone-plant'}`} pointerEvents="none" transform={`translate(${x} ${y})`}>
-      <title>{zone.name}</title>
-      <g className={growing ? 'growth-spread' : undefined}>
-        <path d={edge} className="growth-ground" />
-        <path d={edge} fill={`url(#${thorny ? 'growth-spike' : 'growth-plant'})`} className="growth-cover" />
-        {tufts.map((t, i) => (
-          <g key={i} transform={`translate(${t.x.toFixed(1)} ${t.y.toFixed(1)}) rotate(${t.rot}) scale(${t.s.toFixed(2)})`}>
-            {thorny ? (
-              <path d="M-6 2 Q0 -4 6 1 M-3 -1 L-2 -5 M2 -1 L3 -5 M0 0 L-1 4" className="growth-tuft-spike" />
-            ) : (
-              <path d="M0 0 Q4 -7 9 -3 Q4 -1 0 0Z M0 0 Q-6 -6 -9 0 Q-4 0 0 0Z M0 0 Q2 6 -2 9 Q-1 4 0 0Z" className="growth-tuft-plant" />
-            )}
-          </g>
-        ))}
-      </g>
-    </g>
-  );
-}
-
-/**
- * A foul cloud where it was cast (Stinking Cloud): a heap of yellow-green
- * puffs, blurred together, each slowly swelling and drifting, over a sickly
- * haze. `billowing`: just cast, it swells out from the point.
- */
-function CloudMark({ zone, at, billowing }: { zone: SpellZone; at: Cell; billowing: boolean }) {
-  const [x, y] = [cpx(at.x), cpx(at.y)];
-  const r = zone.radiusFt * PX;
-  const puffs = useMemo(() => {
-    const rand = seeded(seedOf(zone.id));
-    const n = Math.min(60, Math.round(14 + r / 8));
-    return Array.from({ length: n }, (_, k) => {
-      /* The first ring hugs the edge, so the cloud keeps its round shape; the rest fill it. */
-      const rim = k < n * 0.45;
-      const a = rand() * Math.PI * 2;
-      const d = rim ? r * (0.78 + rand() * 0.12) : r * Math.sqrt(rand()) * 0.75;
-      return {
-        x: Math.cos(a) * d,
-        y: Math.sin(a) * d,
-        s: r * (rim ? 0.16 + rand() * 0.1 : 0.2 + rand() * 0.16),
-        hue: Math.round(48 + rand() * 26),
-        light: Math.round(38 + rand() * 22),
-        dur: Math.round(5000 + rand() * 5000),
-        lag: -Math.round(rand() * 9000),
-        dx: Math.round((rand() - 0.5) * r * 0.16),
-        dy: Math.round((rand() - 0.5) * r * 0.16),
-      };
-    });
-  }, [zone.id, r]);
-  return (
-    <g className="zone zone-cloud" pointerEvents="none" transform={`translate(${x} ${y})`}>
-      <title>{zone.name}</title>
-      <g className={billowing ? 'cloud-billow' : undefined}>
-        <circle r={r} className="cloud-haze" />
-        <g className="cloud-puffs" style={{ filter: `blur(${Math.max(2.5, r * 0.03).toFixed(1)}px)` }}>
-          {puffs.map((p, i) => (
-            <circle
-              key={i}
-              cx={p.x.toFixed(1)}
-              cy={p.y.toFixed(1)}
-              r={p.s.toFixed(1)}
-              fill={`hsla(${p.hue}, 55%, ${p.light}%, 0.26)`}
-              className="cloud-puff"
-              style={{ '--dx': `${p.dx}px`, '--dy': `${p.dy}px`, animationDuration: `${p.dur}ms`, animationDelay: `${p.lag}ms` } as React.CSSProperties}
-            />
-          ))}
-        </g>
       </g>
     </g>
   );
@@ -2731,7 +2540,7 @@ const edgeCursor = (kind: 'strike' | 'shoot', edge: Edge) =>
 /* A Shift peek's end, badged as its cursor is. */
 const PEEK_BADGES = { unclear: ASK_BADGE, short: SHORT_BADGE, obstructed: CROSS_BADGE, ledge: LADDER_BADGE } as const;
 /* What a Shift peek shows: a walk (aim: how it falls short), or a cross where a right click would not move. */
-type Peek = { path: Cell[]; aim: keyof typeof PEEK_BADGES | null; warn: Cell | null } | { no: Cell };
+type Peek = { path: Cell[]; aim: keyof typeof PEEK_BADGES | null; warn: Cell | null; hazard?: Hazard | null } | { no: Cell };
 /* A red padlock: the GM has locked movement. */
 const PADLOCK_SVG =
   "<g transform='translate(29 2)'><path d='M5 11V7.5a5.5 5.5 0 0 1 11 0V11' fill='none' stroke='#111' stroke-width='4.6'/><path d='M5 11V7.5a5.5 5.5 0 0 1 11 0V11' fill='none' stroke='#e03131' stroke-width='2.2'/><rect x='1.5' y='10.5' width='18' height='13' rx='2.2' fill='#e03131' stroke='#111' stroke-width='1.6'/><circle cx='10.5' cy='15.8' r='1.9' fill='#111'/><path d='M10.5 16.5v3.4' stroke='#111' stroke-width='1.9' stroke-linecap='round'/></g>";
@@ -4264,7 +4073,7 @@ export function Board(props: BoardProps) {
       next =
         t.aim === 'unclear'
           ? { path: [feet(e!)], aim: 'unclear', warn: null }
-          : { path: t.path, aim: t.aim ?? null, warn: rightPlans.current?.move?.warn ?? null };
+          : { path: t.path, aim: t.aim ?? null, warn: rightPlans.current?.move?.warn ?? null, hazard: rightPlans.current?.move?.hazard };
     else if (t?.kind === 'strike' && t.plan.path.length) next = { path: t.plan.path, aim: null, warn: null };
     else if (t?.kind === 'blocked' || t?.kind === 'padlock') next = { no: feet(e!) };
     const key = (k: Peek | null) => (!k ? '' : 'no' in k ? `no:${k.no.x},${k.no.y}` : `${k.aim}:${k.path.map((q) => `${q.x},${q.y}`).join(';')}`);
@@ -4782,6 +4591,7 @@ export function Board(props: BoardProps) {
   const peekWalk = peek && 'path' in peek ? peek : null;
   const showPath = drag ? (drag.plan?.aim === 'unclear' ? undefined : drag.plan?.path) : peek ? peekWalk?.path : props.path;
   const warn = drag ? (drag.plan?.warn ?? null) : peek ? (peekWalk?.warn ?? null) : props.warn;
+  const hazard = drag ? drag.plan?.hazard : peek ? peekWalk?.hazard : props.hazard;
   /* A peek that goes only as near as it can: drawn in the warning yellow of its cursor. */
   /* A drag too, when what stops it is a height: the ladder at where it stops. */
   const peekAim = drag ? (drag.plan?.aim === 'ledge' ? 'ledge' : null) : peekWalk?.aim ? peekWalk.aim : null;
@@ -5274,6 +5084,8 @@ export function Board(props: BoardProps) {
    * pings and spell effects. Each raised top
    * draws them again over itself (clipped to it), as the board under it is hidden.
    */
+  /** Whether a picture's ground is spreading out, its spell just cast. */
+  const spreading = (id: string) => props.fx.some((f) => (f.kind === 'sprout' || f.kind === 'billow') && f.zoneId === id);
   /** Shapes drawn on the map, and spell zones (clouds, growth, light) lying on the ground. */
   const groundArt = () => (
     <>
@@ -5374,6 +5186,14 @@ export function Board(props: BoardProps) {
     );
   const topMarks = () => (
     <>
+      {(props.images ?? [])
+        .filter(isPatch)
+        .map(drawn)
+        .map((m) => (
+          <g key={`laid-${m.id}`} opacity={m.hidden ? 0.6 : undefined}>
+            <PatchMark m={m} map={props.board.map} growing={spreading(m.id)} />
+          </g>
+        ))}
       {groundArt()}
       {lightMarks()}
       {areaRects.map((r) => (
@@ -5382,6 +5202,7 @@ export function Board(props: BoardProps) {
       {pathMarks()}
       {carryMarks()}
       {doorMarks()}
+      {hazard && showPath && <HazardMark at={hazard.at} name={hazard.name} />}
       {swords && <Swords x={swords.x} y={swords.y} />}
       {ruler && <line x1={c(ruler.from.x)} y1={c(ruler.from.y)} x2={c(ruler.to.x)} y2={c(ruler.to.y)} stroke="#111" strokeWidth={2.5} strokeDasharray="8 4" />}
       {props.marks
@@ -5529,18 +5350,8 @@ export function Board(props: BoardProps) {
     return { from: { x: at(ax, map.width, false), y: at(ay, map.height, false) }, to: { x: at(bx, map.width, true), y: at(by, map.height, true) } };
   };
   /* The area the armed repeating picture covers, corner to corner: every foot the drag went over, on the map. */
-  const areaBox = (a: { from: { x: number; y: number }; to: { x: number; y: number }; free: boolean }) => {
-    if (!props.drawArea) return null;
-    const st = tileStep(a.free);
-    const span = (u: number, v: number, n: number) => {
-      const lo = Math.max(0, Math.floor(Math.min(u, v) / st) * st);
-      const hi = Math.min(n, Math.max(lo + st, Math.ceil(Math.max(u, v) / st) * st));
-      return [Math.round(lo * 10) / 10, Math.round((hi - lo) * 10) / 10] as const;
-    };
-    const [x, w] = span(a.from.x, a.to.x, map.width);
-    const [y, h] = span(a.from.y, a.to.y, map.height);
-    return w > 0 && h > 0 ? { x: x + w / 2, y: y + h / 2, w, h } : null;
-  };
+  const areaBox = (a: { from: { x: number; y: number }; to: { x: number; y: number }; free: boolean }) =>
+    props.drawArea ? drawnArea(props.drawArea.shape, a.from, a.to, { free: a.free, maxX: map.width, maxY: map.height }) : null;
   const areaRect = area && areaBox(area);
   const paintRect =
     paint &&
@@ -5682,6 +5493,8 @@ export function Board(props: BoardProps) {
             <ImageLayer
               className="map-images floor-images"
               images={(props.images ?? []).filter((m) => m.layer !== 'over' && !isToken(m)).map(drawn)}
+              map={map}
+              spreading={spreading}
               src={props.imageSrc}
               w={w}
               h={h}
@@ -5767,12 +5580,18 @@ export function Board(props: BoardProps) {
               ))}
             {areaRect && props.drawArea && (
               <g pointerEvents="none" data-testid="area-preview">
-                <TileFill m={{ id: 'area-preview', ...areaRect, tile: props.drawArea.tile }} src={props.drawArea.src} opacity={0.8} />
+                <TileFill
+                  m={{ id: 'area-preview', ...areaRect, tile: props.drawArea.tile, spreads: props.drawArea.spreads }}
+                  map={map}
+                  src={props.drawArea.src}
+                  opacity={0.8}
+                />
                 <rect
                   x={(areaRect.x - areaRect.w / 2) * PX}
                   y={(areaRect.y - areaRect.h / 2) * PX}
                   width={areaRect.w * PX}
                   height={areaRect.h * PX}
+                  transform={areaRect.rot ? `rotate(${areaRect.rot} ${areaRect.x * PX} ${areaRect.y * PX})` : undefined}
                   fill="none"
                   stroke="#7fd3ff"
                   strokeWidth={2 / zoom}
@@ -5784,7 +5603,11 @@ export function Board(props: BoardProps) {
                   y={(areaRect.y + areaRect.h / 2) * PX + 16 / zoom}
                   fontSize={14 / zoom}
                 >
-                  {areaRect.w} × {areaRect.h} ft
+                  {areaRect.area === 'circle'
+                    ? `${areaRect.w / 2} ft radius`
+                    : areaRect.area === 'cone'
+                      ? `${areaRect.h} ft`
+                      : `${areaRect.w} × ${areaRect.h} ft`}
                 </text>
               </g>
             )}
@@ -5967,6 +5790,7 @@ export function Board(props: BoardProps) {
                 )}
               </g>
             )}
+            {hazard && showPath && <HazardMark at={hazard.at} name={hazard.name} />}
             {swords && <Swords x={swords.x} y={swords.y} />}
             {!!props.dice?.length && (
               <foreignObject x={0} y={0} width={w} height={h} className="dice-layer">
@@ -6019,6 +5843,7 @@ export function Board(props: BoardProps) {
             <ImageLayer
               className="map-images over-images"
               images={groupDrag ? overImages.map(drawn) : overImages}
+              map={map}
               outlined={group}
               src={props.imageSrc}
               w={w}
