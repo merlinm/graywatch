@@ -439,6 +439,11 @@ function scrub(type: string, p: Record<string, unknown>, hidden: Set<string>): R
     }
     case 'combat.set':
       return hidden.has(p.targetId as string) ? null : { ...p, ...order(p.order, p.turnIndex) };
+    case 'attack.rolled': {
+      /* A hidden ally that earned a Sneak Attack: keep the attack, drop the reason. */
+      const { why, ...rest } = p;
+      return why && mentions(why, hidden) ? rest : p;
+    }
     case 'token.removed':
       return hidden.has(p.tokenId as string)
         ? null

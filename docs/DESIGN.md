@@ -785,7 +785,8 @@ item's rarity, or `none`). The item search filters by source and rarity.
     two-handed grip), and an `extra` die that can be `oncePerTurn` and need
     `when` advantage-or-an-ally-beside-the-target (Sneak Attack) or a
     wounded target (Colossus Slayer). The attack's event lists the extras
-    it earned; the turn remembers once-per-turn ones in `usedOnce`;
+    it earned, and `why` a Sneak Attack was (stealth, advantage, or which
+    ally), which the log shows; the turn remembers once-per-turn ones in `usedOnce`;
   - `saveAdvantage` by ability, against a threat (magic, poison, charmed,
     frightened), or unless blinded (Danger Sense, Gnome Cunning, Fey
     Ancestry, Brave, Dwarven Resilience); `lucky` (a natural 1 on an attack

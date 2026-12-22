@@ -14,6 +14,7 @@ import {
   type CreatureTraits,
   type Metamagic,
   type SceneLogEvent,
+  logLine,
 } from '../src';
 import { CLERIC, ev, player, sq, Table, WIZARD } from './helpers';
 
@@ -64,7 +65,11 @@ describe('weapon riders', () => {
     t.monster(mob('goblin', 'g', 40), 3, 1);
     t.start([15, 1, 10]);
     const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [15, 4, 6], ana);
-    expect(ev(r, 'attack.rolled')).toMatchObject({ extras: ['sneak-attack'] });
+    expect(ev(r, 'attack.rolled')).toMatchObject({ extras: ['sneak-attack'], why: { 'sneak-attack': { by: 'ally', allyId: 'bo' } } });
+    const rolled = ev(r, 'attack.rolled');
+    expect(logLine({ type: rolled.type, payload: rolled } as never, { name: (id) => id, who: () => '', exactHp: () => true })).toContain(
+      'with Sneak Attack (bo is beside the target)',
+    );
     expect(ev(r, 'damage.dealt').parts.map((p) => [p.type, p.raw])).toEqual([
       ['slashing', 7],
       ['slashing', 6],

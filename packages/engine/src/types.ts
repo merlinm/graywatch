@@ -151,6 +151,9 @@ export interface Attack {
   steady?: boolean;
 }
 
+/** What earned a hit its advantage-or-ally damage (Sneak Attack): stealth, advantage, or `allyId` beside the target. */
+export type EarnedBy = { by: 'stealth' | 'advantage' } | { by: 'ally'; allyId: string };
+
 /** Extra damage an attack deals only when its condition holds (Sneak Attack, Colossus Slayer, Divine Strike). */
 export interface ConditionalDamage {
   /** The feature it comes from: once a turn means once a turn for each such feature. */
@@ -3275,6 +3278,8 @@ export type SceneEvent =
       disadvantage: string[];
       /** Conditional damage the hit earned (Sneak Attack), by feature id: those that count once a turn are spent. */
       extras?: string[];
+      /** Why, for those that need advantage or an ally, by the same id. */
+      why?: Record<string, EarnedBy>;
       /**
        * Mirror Image: the d20 that decides whether the attack goes to a
        * duplicate (`needed` or more, by how many are left). `struck`: it did;

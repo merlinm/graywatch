@@ -142,6 +142,13 @@ describe('map intake and map files', () => {
     const events = (await gm.call('GET', `/api/scenes/1/${sceneId}/events?after=0`)).body;
     expect(JSON.stringify(events)).toContain('flagstone');
     expect(JSON.stringify(visibleEvents(events, new Set()))).not.toContain('flagstone');
+    /* An ally since hidden that earned a Sneak Attack: players keep the attack, without the reason. */
+    const hit = {
+      type: 'attack.rolled',
+      payload: { attackerId: '1', targetId: '2', extras: ['sneak-attack'], why: { 'sneak-attack': { by: 'ally', allyId: '3' } } },
+    };
+    expect(visibleEvents([hit], new Set())).toEqual([hit]);
+    expect(visibleEvents([hit], new Set(['3']))).toEqual([{ ...hit, payload: { attackerId: '1', targetId: '2', extras: ['sneak-attack'] } }]);
     expect((await alice.call('GET', `/api/scenes/1/${sceneId}/map-file`)).status).toBe(403);
     const res = await gm.raw('GET', `/api/scenes/1/${sceneId}/map-file`);
     expect(res.headers.get('content-disposition')).toBe('attachment; filename="Hall.graywatch-map.json"');

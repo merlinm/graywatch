@@ -185,6 +185,7 @@ import {
   type WizardSchool,
   SUBSTANCES,
   SUBSTANCE_NAMES,
+  type EarnedBy,
 } from './types';
 import { fogBits, fogLayout, fogPatch, revealSeen } from './fog';
 import { adoptedPieces, newImageAt, tokenAt, tokenSide } from './pieces';
@@ -1741,17 +1742,22 @@ function earns(c: Ctx, x: ConditionalDamage, attacker: Creature, target: Creatur
   if (x.natural20 && natural !== 20) return false;
   if (x.when === 'wounded') return target.hp < target.maxHp;
   if (x.when === 'bloodied') return target.hp < target.maxHp / 2;
-  if (x.when === 'advantage-or-ally') {
-    /* From stealth (the table's call): earned, whatever else cancels the advantage. */
-    if (stealth) return true;
-    if (hindered(mode)) return false;
-    if (favoured(mode)) return true;
-    /* Another creature hostile to the target, able to act, within 5 ft of it. */
-    return Object.values(board(c).creatures).some(
-      (o) => !o.ethereal && o.id !== attacker.id && o.id !== target.id && isHostile(o, target) && isAlive(o) && !isIncapacitated(o) && withinFt(o, target, 5),
-    );
-  }
+  if (x.when === 'advantage-or-ally') return !!earnedBy(c, attacker, target, mode, stealth);
   return true;
+}
+
+/** What earns a hit its advantage-or-ally damage (Sneak Attack), or null. */
+function earnedBy(c: Ctx, attacker: Creature, target: Creature, mode: RollMode, stealth: boolean): EarnedBy | null {
+  /* From stealth (the table's call): earned, whatever else cancels the advantage. */
+  if (stealth) return { by: 'stealth' };
+  if (hindered(mode)) return null;
+  if (favoured(mode)) return { by: 'advantage' };
+  /* Another creature hostile to the target, able to act, within 5 ft of it; one the players can see, if there is one, as the log names it. */
+  const beside = Object.values(board(c).creatures).filter(
+    (o) => !o.ethereal && o.id !== attacker.id && o.id !== target.id && isHostile(o, target) && isAlive(o) && !isIncapacitated(o) && withinFt(o, target, 5),
+  );
+  const ally = beside.find((o) => !c.w.scene.tokens[o.id]?.hidden) ?? beside[0];
+  return ally ? { by: 'ally', allyId: ally.id } : null;
 }
 
 /** Rolls one attack and its consequences. Turn order and action economy are the caller's business. */
@@ -2121,6 +2127,7 @@ function attackToHit(
   const hiding = attacker.effects.find((fx) => fx.mods.stealth);
   if (hiding) loseEffect(c, attackerId, hiding.id, 'attacked from stealth', true);
   const extras = outcome === 'miss' ? [] : (ctx.attack.conditional ?? []).filter((x) => earns(c, x, attacker, t, ctx.mode, used, roll.natural, !!hiding));
+  const reason = extras.some(stealthEarns) ? earnedBy(c, attacker, t, ctx.mode, !!hiding) : null;
   scene(c, {
     type: 'attack.rolled',
     attackerId,
@@ -2140,6 +2147,7 @@ function attackToHit(
     advantage: ctx.advantage,
     disadvantage: ctx.disadvantage,
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
+    ...(reason ? { why: Object.fromEntries(extras.filter(stealthEarns).map((x) => [x.id, reason])) } : {}),
     ...(mirror ? { mirror } : {}),
     ...(ctx.song ? { song: ctx.song } : {}),
     ...(natural !== undefined ? { entered: true } : {}),

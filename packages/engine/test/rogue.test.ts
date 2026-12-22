@@ -66,7 +66,7 @@ describe('Stealth', () => {
     const t = table();
     t.do({ type: 'stealth.set', creatureId: 'ana', on: true }, [], ana);
     const r = t.do({ type: 'attack', attackerId: 'ana', targetId: 'g', attackId: 'longsword' }, [3, 15, 4, 6], ana);
-    expect(ev(r, 'attack.rolled')).toMatchObject({ roll: { mode: 'advantage' }, extras: ['sneak-attack'] });
+    expect(ev(r, 'attack.rolled')).toMatchObject({ roll: { mode: 'advantage' }, extras: ['sneak-attack'], why: { 'sneak-attack': { by: 'stealth' } } });
     expect(ev(r, 'damage.dealt').parts.map((p) => p.raw)).toEqual([7, 6]);
     expect(hiding(t)).toBe(false);
   });

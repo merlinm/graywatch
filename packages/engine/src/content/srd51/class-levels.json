@@ -2391,7 +2391,7 @@
           {
             "id": "sneak-attack",
             "name": "Sneak Attack",
-            "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "summary": "Once per turn, +2d6 damage with a finesse or ranged weapon when you have advantage or an ally of yours is within 5 ft of the target.",
             "automated": true,
             "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "2d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           }
@@ -2436,7 +2436,7 @@
           {
             "id": "sneak-attack",
             "name": "Sneak Attack",
-            "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "summary": "Once per turn, +3d6 damage with a finesse or ranged weapon when you have advantage or an ally of yours is within 5 ft of the target.",
             "automated": true,
             "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "3d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           },
@@ -2468,7 +2468,7 @@
           {
             "id": "sneak-attack",
             "name": "Sneak Attack",
-            "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "summary": "Once per turn, +4d6 damage with a finesse or ranged weapon when you have advantage or an ally of yours is within 5 ft of the target.",
             "automated": true,
             "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "4d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           },
@@ -2490,7 +2490,7 @@
           {
             "id": "sneak-attack",
             "name": "Sneak Attack",
-            "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "summary": "Once per turn, +5d6 damage with a finesse or ranged weapon when you have advantage or an ally of yours is within 5 ft of the target.",
             "automated": true,
             "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "5d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           }
@@ -2519,7 +2519,7 @@
           {
             "id": "sneak-attack",
             "name": "Sneak Attack",
-            "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of the target is within 5 ft of it.",
+            "summary": "Once per turn, +6d6 damage with a finesse or ranged weapon when you have advantage or an ally of yours is within 5 ft of the target.",
             "automated": true,
             "data": { "weapon": { "needs": ["finesse", "ammunition"], "extra": { "dice": "6d6", "oncePerTurn": true, "when": "advantage-or-ally" } } }
           },
