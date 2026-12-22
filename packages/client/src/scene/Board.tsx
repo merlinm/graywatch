@@ -6,7 +6,7 @@
  */
 
 import { Gloom } from './Gloom';
-import { CloudMark, GrownMark, GroundClip, IceMark, isPatch, PatchMark, seeded, seedOf } from './GroundArt';
+import { CloudMark, GrownMark, GroundClip, IceMark, seeded, seedOf } from './GroundArt';
 import {
   carrier,
   carryAt,
@@ -17,6 +17,7 @@ import {
   ImageHandles,
   ImageLayer,
   isToken,
+  Picture,
   TileFill,
   turnedCell,
   underCover,
@@ -5187,12 +5188,17 @@ export function Board(props: BoardProps) {
   const topMarks = () => (
     <>
       {(props.images ?? [])
-        .filter(isPatch)
+        .filter((m) => m.tile && m.effect && m.layer !== 'over' && !isToken(m) && props.imageSrc)
         .map(drawn)
         .map((m) => (
-          <g key={`laid-${m.id}`} opacity={m.hidden ? 0.6 : undefined}>
-            <PatchMark m={m} map={props.board.map} growing={spreading(m.id)} />
-          </g>
+          <Picture
+            key={`laid-${m.id}`}
+            m={m}
+            map={props.board.map}
+            src={props.imageSrc!(m.art)}
+            growing={spreading(m.id)}
+            opacity={m.hidden ? 0.6 : undefined}
+          />
         ))}
       {groundArt()}
       {lightMarks()}

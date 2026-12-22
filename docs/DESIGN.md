@@ -498,8 +498,12 @@ and a list of steps built from a few primitives:
     stay: when the spell ends it loses its `source` and is like any other.
     Spells cast before this keep their zones (`SpellZone`), and areas that
     move or strike (Moonbeam, Spirit Guardians, Call Lightning) are zones.
-  - A round, ragged patch of ice, brambles, overgrowth or gas is drawn with
-    the spells' own art (`GroundArt.tsx`), whoever laid it, under the fog.
+  - The tile is the ground; the spell adds only what moves, while it lasts
+    (`GroundArt.tsx`). Sleet falls on Sleet Storm's ice until the spell ends;
+    the growth spells only spread out and shoot up as they are cast. Kept, it
+    is the plain tile. Gas is not ground: a round, ragged patch of it is a
+    drifting cloud, whoever laid it, and shows no tiles. All of it lies under
+    the fog.
 - **Linked characters.** A caster and the creatures their effect holds can be
   on different scenes (a blessed character walks on). The engine finds the
   characters elsewhere that a scene's effects link to it

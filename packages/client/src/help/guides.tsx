@@ -767,8 +767,8 @@ const GM_GUIDE: HelpGuide = {
             </li>
             <li>
               <b>Spells on the ground:</b> Spike Growth, Plant Growth, Sleet Storm and Stinking Cloud lay the same kind of picture. It goes when the spell ends.
-              Right-click it and <b>Keep</b> it, and the ground stays after the spell has ended, and is saved with the map. Move it and its effect moves with
-              it; remove it and the spell ends.
+              While Sleet Storm lasts, sleet falls on its ice; Stinking Cloud is drawn as drifting gas, not tiles. Right-click it and <b>Keep</b> it, and the
+              ground stays after the spell has ended, and is saved with the map. Move it and its effect moves with it; remove it and the spell ends.
             </li>
             <li>
               <b>Maps</b> in the Library (<a href="#/maps">Maps</a>) are kept apart from any campaign: edit their walls, doors, heights, lights, labels and

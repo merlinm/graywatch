@@ -10298,6 +10298,11 @@ button.lore-card-head {
   stroke-linecap: round;
   animation: ice-sleet linear infinite;
 }
+/* Over the ice tile, which is as pale as sleet: blue enough to show. */
+.ice-sleet.on-tile {
+  stroke: rgba(58, 104, 150, 0.85);
+  stroke-width: 1.8;
+}
 @keyframes ice-sleet {
   0% {
     opacity: 0;

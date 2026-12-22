@@ -6,7 +6,7 @@
  */
 
 import { carries, inShape, rideTo, tokenAt, tokenSide, turnBy, type GridMap, type MapImage, type Pose } from '@graywatch/engine';
-import { AreaClip, areaOutline, isPatch, PatchMark } from './GroundArt';
+import { AreaClip, areaOutline, CloudPatch, isCloud, isSleety, Sleet } from './GroundArt';
 
 /** Board pixels a foot (Board's PX). */
 const PX = 10;
@@ -277,17 +277,39 @@ export function TileFill({
   src,
   opacity,
   className,
+  growing,
 }: {
-  m: ImageShape & Pick<MapImage, 'spreads' | 'ragged'> & { id: string; tile: number };
+  m: ImageShape & Pick<MapImage, 'spreads' | 'ragged' | 'source' | 'effect'> & { id: string; tile: number };
   /** The map, for one that stops at walls. */
   map?: GridMap;
   src: string;
   opacity?: number;
   className?: string;
+  /** A spell just laid it: it spreads out from its middle. */
+  growing?: boolean;
 }) {
   const t = m.tile * PX;
   const id = `tile-${m.id.replace(/[^\w-]/g, '_')}`;
-  const fill = <path d={areaOutline(m, m.id)} fill={`url(#${id})`} transform={`translate(${m.x * PX} ${m.y * PX})${m.rot ? ` rotate(${m.rot})` : ''}`} />;
+  const tiles = <path d={areaOutline(m, m.id)} fill={`url(#${id})`} transform={`translate(${m.x * PX} ${m.y * PX})${m.rot ? ` rotate(${m.rot})` : ''}`} />;
+  const at = `translate(${m.x * PX} ${m.y * PX})`;
+  const fill = (
+    <>
+      {growing ? (
+        <g transform={at}>
+          <g className="growth-spread">
+            <g transform={`translate(${-m.x * PX} ${-m.y * PX})`}>{tiles}</g>
+          </g>
+        </g>
+      ) : (
+        tiles
+      )}
+      {isSleety(m) && !growing && (
+        <g transform={at}>
+          <Sleet id={m.id} r={(Math.min(m.w, m.h) * PX) / 2} />
+        </g>
+      )}
+    </>
+  );
   return (
     <g opacity={opacity} className={className} pointerEvents="none">
       <defs>
@@ -308,7 +330,7 @@ export function TileFill({
 }
 
 /** The picture drawn, turned about its middle; a token piece as a round token with its name under it; a repeating one in tiles. */
-function Picture({
+export function Picture({
   m,
   map,
   src,
@@ -326,15 +348,16 @@ function Picture({
   growing?: boolean;
 }) {
   if (isToken(m)) return <TokenPiece m={m} src={src} opacity={opacity ?? (ghost ? 0.55 : 1)} named={named} />;
-  if (isPatch(m))
+  if (isCloud(m))
     return (
       <g opacity={opacity} className={m.hidden ? 'map-image hidden' : 'map-image'}>
-        <PatchMark m={m} map={map} growing={!!growing} />
+        <CloudPatch m={m} map={map} growing={!!growing} />
       </g>
     );
   if (m.tile)
     return (
       <TileFill
+        growing={growing}
         m={{ ...m, tile: m.tile }}
         map={map}
         src={src}

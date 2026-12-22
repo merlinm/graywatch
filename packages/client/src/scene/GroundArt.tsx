@@ -1,8 +1,8 @@
 /*
  * Ground drawn on the map: a repeating picture's own shape and uneven edge,
- * stopping at walls as it does in play; and the round patches of ice,
- * brambles, overgrowth and gas that spells lay (drawn alike whoever laid
- * them), which spread out as they are cast.
+ * stopping at walls as it does in play; what moves on ground a spell laid
+ * (sleet) and round patches of gas; and the ice, growth and gas of spell
+ * zones cast before spells laid pictures.
  */
 
 import { areaMask, groundCells, masked, type AreaPlace, type Cell, type GridMap, type MapImage, type SpellZone } from '@graywatch/engine';
@@ -121,30 +121,20 @@ export function areaOutline(m: Pick<MapImage, 'w' | 'h' | 'area' | 'ragged'>, se
 /** What a mark needs of the spell zone, or the round patch, it draws. */
 export type PatchZone = Pick<SpellZone, 'id' | 'name' | 'radiusFt' | 'everyFt'>;
 
-/** The tiles drawn richer when they lie as a round, uneven patch on the floor, as the ground spells lay them. */
-const PATCHES: Record<string, 'ice' | 'spike' | 'plant' | 'cloud'> = {
-  'builtin/props/tile-ice.svg': 'ice',
-  'builtin/props/tile-brambles.svg': 'spike',
-  'builtin/props/tile-overgrowth.svg': 'plant',
-  'builtin/props/tile-poison-gas.svg': 'cloud',
-};
-export const isPatch = (m: MapImage) =>
-  !!m.tile && m.area === 'circle' && !!m.ragged && m.w === m.h && m.layer !== 'over' && m.look !== 'token' && PATCHES[m.art] !== undefined;
+/**
+ * A round patch of gas on the floor: drawn as a drifting cloud and not as
+ * tiles, whoever laid it, since gas hangs in the air. All other ground is
+ * its tile, and a spell adds only what moves while it lasts (Sleet).
+ */
+export const isCloud = (m: MapImage) =>
+  !!m.tile && m.area === 'circle' && !!m.ragged && m.w === m.h && m.layer !== 'over' && m.look !== 'token' && m.art === 'builtin/props/tile-poison-gas.svg';
 
-/** A round patch of ice, brambles, overgrowth or gas (isPatch). `growing`: just cast, it spreads out from its middle. */
-export function PatchMark({ m, map, growing }: { m: MapImage; map?: GridMap; growing: boolean }) {
-  const kind = PATCHES[m.art]!;
-  const zone: PatchZone = { id: m.id, name: m.name ?? m.effect?.name ?? '', radiusFt: m.w / 2, ...(kind === 'spike' ? { everyFt: 5 } : {}) };
+/** The drifting cloud (isCloud). `growing`: just cast, it billows out from its middle. */
+export function CloudPatch({ m, map, growing }: { m: MapImage; map?: GridMap; growing: boolean }) {
   /* Marks are drawn about the middle of a cell. */
-  const at = { x: m.x - 0.5, y: m.y - 0.5 };
-  const mark =
-    kind === 'cloud' ? (
-      <CloudMark zone={zone} at={at} billowing={growing} />
-    ) : kind === 'ice' ? (
-      <IceMark zone={zone} at={at} spreading={growing} still={!m.source} />
-    ) : (
-      <GrownMark zone={zone} at={at} growing={growing} />
-    );
+  const mark = (
+    <CloudMark zone={{ id: m.id, name: m.name ?? m.effect?.name ?? '', radiusFt: m.w / 2 }} at={{ x: m.x - 0.5, y: m.y - 0.5 }} billowing={growing} />
+  );
   return m.spreads && map ? (
     <AreaClip map={map} m={m}>
       {mark}
@@ -154,12 +144,39 @@ export function PatchMark({ m, map, growing }: { m: MapImage; map?: GridMap; gro
   );
 }
 
+/** Whether sleet falls on it: ice a spell laid, for as long as the spell lasts. */
+export const isSleety = (m: Pick<MapImage, 'source' | 'effect'>) => !!m.source && !!m.effect?.slipDc;
+
+/** Sleet slanting down over a round patch, in board pixels about its middle. */
+export function Sleet({ id, r }: { id: string; r: number }) {
+  const drops = useMemo(() => {
+    const rand = seeded(seedOf(id));
+    return Array.from({ length: Math.min(70, Math.round(r / 5)) }, () => {
+      const a = rand() * Math.PI * 2;
+      const d = r * Math.sqrt(rand()) * 0.95;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, lag: -Math.round(rand() * 1400), dur: Math.round(900 + rand() * 600) };
+    });
+  }, [id, r]);
+  return (
+    <g pointerEvents="none">
+      {drops.map((s, i) => (
+        <path
+          key={i}
+          d={`M${s.x.toFixed(1)} ${s.y.toFixed(1)} l-4 9`}
+          className="ice-sleet on-tile"
+          style={{ animationDelay: `${s.lag}ms`, animationDuration: `${s.dur}ms` }}
+        />
+      ))}
+    </g>
+  );
+}
+
 /**
  * Ground glazed with ice (Sleet Storm): a pale sheet with a ragged rim,
  * cracks across it, glints that come and go, and sleet slanting down over
  * it. `spreading`: just cast, the glaze runs out from the point.
  */
-export function IceMark({ zone, at, spreading, still }: { zone: PatchZone; at: Cell; spreading: boolean; still?: boolean }) {
+export function IceMark({ zone, at, spreading }: { zone: PatchZone; at: Cell; spreading: boolean }) {
   const [x, y] = [cpx(at.x), cpx(at.y)];
   const r = zone.radiusFt * PX;
   const { edge, cracks, glints, sleet } = useMemo(() => {
@@ -215,7 +232,7 @@ export function IceMark({ zone, at, spreading, still }: { zone: PatchZone; at: C
             style={{ animationDelay: `${g.lag}ms`, animationDuration: `${g.dur}ms` }}
           />
         ))}
-        {(still ? [] : sleet).map((s, i) => (
+        {sleet.map((s, i) => (
           <path
             key={i}
             d={`M${s.x.toFixed(1)} ${s.y.toFixed(1)} l-4 9`}
