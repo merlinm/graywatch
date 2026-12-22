@@ -313,7 +313,7 @@ const PLAYER_CONTROLS: Part[] = [
     key: 'p-name',
     sel: '.topbar .who-box',
     title: 'You, and the menu',
-    what: "your initials, which open the menu (and GM, at your own table): your account (your name at the table, your settings), the Library of the game's rules, Help with the guides, the welcome window and a demo battle, About, and Sign out.",
+    what: "your initials, which open the menu: your account (your name at the table, your settings), the Library of the game's rules, Help with the guides, the welcome window and a demo battle, About, and Sign out.",
     why: 'look a spell or an item up without leaving the map: it opens in a new tab.',
   },
 ];

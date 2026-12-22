@@ -172,7 +172,7 @@ export function initials(name: string): string {
  * Who is signed in (a token of their initials), which opens the one menu
  * for everything but where you are: your account, the Library, Help and (where this browser has unlocked
  * it) Admin, these three opening to the side, then About, and signing out
- * last, under a rule. `gm`: the map adds a GM mark; `newTab`: its pages open
+ * last, under a rule. `gm`: its tip says they are the GM here; `newTab`: its pages open
  * beside this one (from the map, so the table stays where it is); `admin`: the
  * Admin rows, given a way to close the menu.
  */
@@ -252,11 +252,6 @@ export function NameMenu({
           </button>
         </div>
       </details>
-      {gm && (
-        <span className="who-gm" title="You are the GM of this map">
-          GM
-        </span>
-      )}
     </div>
   );
 }

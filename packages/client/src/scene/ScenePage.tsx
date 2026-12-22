@@ -3257,10 +3257,15 @@ export function ScenePage({
           </>
         )}
         <span className="spacer" />
-        <NameMenu me={me} gm={gm} newTab onSignOut={onSignOut} admin={admin} />
+        {gm && (
+          <span className="who-gm" title="You are the GM of this map">
+            GM
+          </span>
+        )}
         <button className="help-link" title="What the map's controls are for" aria-label="Help on the map's controls" onClick={openHelp}>
           ?
         </button>
+        <NameMenu me={me} gm={gm} newTab onSignOut={onSignOut} admin={admin} />
         <button
           className="icon"
           aria-label={rightOpen ? 'Hide the log panel' : 'Show the log panel'}
