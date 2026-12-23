@@ -82,6 +82,12 @@ export function guideProblems(): string[] {
     const onMap = (what: string, scene: string) => {
       if (scene && !scenes.has(scene)) out.push(`${p.id}: guide: ${what}: no scene called ${scene}`);
     };
+    /* Building a map takes a moment, and one holds many places: each once. */
+    const maps = new Map<string, ReturnType<typeof libraryMap>>();
+    const mapOf = (library: string) => {
+      if (!maps.has(library)) maps.set(library, libraryMap(library));
+      return maps.get(library);
+    };
     for (const a of g.areas) {
       const what = `place ${a.name}`;
       if (!a.scene) {
@@ -89,7 +95,7 @@ export function guideProblems(): string[] {
         continue;
       }
       onMap(what, a.scene);
-      const lib = scenes.get(a.scene) && libraryMap(scenes.get(a.scene)!.library);
+      const lib = scenes.get(a.scene) && mapOf(scenes.get(a.scene)!.library);
       if (lib && (a.x + a.w > lib.map.width || a.y + a.h > lib.map.height || a.w <= 0 || a.h <= 0))
         out.push(`${p.id}: guide: ${what}: not inside ${a.scene} (${lib.map.width}×${lib.map.height} ft)`);
     }

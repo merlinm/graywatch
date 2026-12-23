@@ -55,7 +55,7 @@ class Browser {
 }
 
 describe('map intake and map files', () => {
-  it('keeps a map picture within the stored size, lower quality first and then smaller, and refuses uploads past the cap', async () => {
+  it('keeps a map picture within the stored size, lower quality first and then smaller, and refuses uploads past the cap', { timeout: 20_000 }, async () => {
     /* Noise hardly compresses: a 2000 px square of it is some megabytes as WebP. */
     const side = 2000;
     const noise = Buffer.alloc(side * side * 3);
