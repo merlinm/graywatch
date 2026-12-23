@@ -12,6 +12,7 @@ import {
   creatureOf,
   decideScene,
   distanceFt,
+  withinFt,
   findPath,
   isAlive,
   isHostile,
@@ -262,6 +263,15 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
     if (!t.actionUsed && !t.dashed && distanceFt(me, target) > budget + best.rangeFt) {
       const dash: SceneIntent = { type: 'action', creatureId: me.id, action: 'dash' };
       if (fine(dash)) return dash;
+    }
+  }
+
+  /* Its turn done: a guard (Guardian's Instinct, Protection) picks the ally beside it, the worst hurt first; none beside: as before. */
+  if (me.traits?.guard) {
+    const beside = allies.filter((a) => a.id !== me.id && a.hp > 0 && withinFt(me, a, 5)).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    if (beside && me.guarding?.id !== beside.id) {
+      const guard: SceneIntent = { type: 'guard.set', creatureId: me.id, allyId: beside.id };
+      if (fine(guard)) return guard;
     }
   }
   return end;

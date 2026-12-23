@@ -25,9 +25,11 @@ import {
   type SpellEntry,
   attackNotes,
   stealthEarns,
+  type ReactionKind,
+  type StandingOrder,
 } from '@graywatch/engine';
 import { castStart, castable } from './MetaChips';
-import type { Action } from './actions';
+import { guardPick, type Action } from './actions';
 import type { Special } from './specials';
 import { NamedBook } from '../AttackBook';
 import { ATK_ICONS, AtkIcon, damage, fmt, fxAttack, fxInstant, fxLine, RollBar } from './Sheet';
@@ -59,6 +61,8 @@ interface StartMenuProps {
   action: Action | null;
   onAction: (a: Action | null) => void;
   submit: (intent: object) => unknown;
+  /** Switching its automatic reactions on and off (missing: not this viewer's to do). */
+  onOrders?: (orders: Partial<Record<ReactionKind, StandingOrder>>) => void;
   /** The rules engine is off: a dice roller, always its turn. */
   engineOff?: boolean;
   /** At the menu's foot, shown and hidden with it: what is in hand. */
@@ -83,6 +87,7 @@ export function StartMenu({
   action,
   onAction,
   submit,
+  onOrders,
   engineOff = false,
   footer,
   specials = [],
@@ -306,12 +311,28 @@ export function StartMenu({
       ];
     return [];
   });
+  const orders: Partial<Record<ReactionKind, StandingOrder>> = character?.reactionOrders ?? {};
+  const titleOf = (name: string) => (character?.sheet?.features ?? []).find((f) => f.name === name || f.name.endsWith(`: ${name}`))?.summary ?? name;
+  /* Guardian's Instinct, Protection: picked, then the ally to guard; its row says who that is. */
+  const guard = engineOff ? null : guardPick(c);
+  const guardTiles: Tile[] = guard
+    ? [
+        {
+          key: 'guard',
+          name: c.traits!.guard!.name,
+          tag: c.guarding ? `guarding ${c.guarding.name}` : 'pick an ally',
+          why: !inCombat ? 'in a fight' : null,
+          on: same(guard),
+          go: () => pick(guard),
+          title: titleOf(c.traits!.guard!.name),
+        },
+      ]
+    : [];
   const autoReactions = (
     engineOff
       ? []
       : [
           ...(c.traits?.uncannyDodge ? [{ kind: 'uncanny-dodge', name: 'Uncanny Dodge' }] : []),
-          ...(c.traits?.guard ? [{ kind: 'guard', name: c.traits.guard.name }] : []),
           ...(c.traits?.cuttingWords ? [{ kind: 'cutting-words', name: 'Cutting Words' }] : []),
           ...(c.traits?.dances ? [{ kind: 'riposte', name: 'Riposte' }] : []),
           ...(c.traits?.bearWounds ? [{ kind: 'bear-wounds', name: 'Bear Their Wounds' }] : []),
@@ -326,12 +347,23 @@ export function StartMenu({
   ).map((r): Tile => ({
     key: r.kind,
     name: r.name,
-    tag: character?.reactionOrders?.[r.kind as 'guard'] === 'never' ? 'off' : 'any',
+    tag: orders[r.kind as ReactionKind] === 'never' ? 'off' : 'auto',
     /* Battering Ram rides on a hit and Indomitable on a failed save, not on the reaction. */
-    why: t.reactionUsed && r.kind !== 'battering-ram' && r.kind !== 'indomitable' ? 'Reaction used' : null,
-    go: () => {},
+    why:
+      orders.auto === 'never'
+        ? 'automatic reactions are switched off on the sheet'
+        : t.reactionUsed && r.kind !== 'battering-ram' && r.kind !== 'indomitable'
+          ? 'Reaction used'
+          : null,
+    /* A switch: on, it happens by itself. */
+    go: () => {
+      const next = { ...orders };
+      if (next[r.kind as ReactionKind] === 'never') delete next[r.kind as ReactionKind];
+      else next[r.kind as ReactionKind] = 'never';
+      onOrders?.(next);
+    },
     /* What it does, as the sheet tells it. */
-    title: (character?.sheet?.features ?? []).find((f) => f.name === r.name || f.name.endsWith(`: ${r.name}`))?.summary ?? r.name,
+    title: `${titleOf(r.name)}${onOrders ? ` (Click to switch it ${orders[r.kind as ReactionKind] === 'never' ? 'on' : 'off'}.)` : ''}`,
   }));
 
   /* Spells by level: a tile a level (its slots left), its spells in a submenu. */
@@ -387,7 +419,7 @@ export function StartMenu({
           .map(spellTile)
           .filter((x) => !x.why)
       : [];
-  const reactions = [...known.filter((s) => s.castingTime === 'reaction').map(spellTile), ...autoReactions];
+  const reactions = [...known.filter((s) => s.castingTime === 'reaction').map(spellTile), ...guardTiles, ...autoReactions];
   const groups: Group[] = offTurn
     ? [{ name: 'Reactions', kind: 'reaction', tiles: reactions }]
     : [

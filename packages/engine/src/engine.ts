@@ -235,6 +235,7 @@ const PRIMEVAL_TYPES = ['aberration', 'celestial', 'dragon', 'elemental', 'fey',
 /** Actions the GM can take back (within the current turn). */
 /** What the rules engine plays for the table, refused while the GM has it off. */
 const ENGINE_ONLY = new Set<SceneIntent['type']>([
+  'guard.set',
   'help',
   'action.surge',
   'fast.hands',
@@ -373,6 +374,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'sun.flare',
   'smite.ready',
   'stealth.set',
+  'guard.set',
   'stun.ready',
   'stillness',
   'wholeness',
@@ -1803,7 +1805,7 @@ function prepareAttack(
       toHit: ctx.attack.toHit + brace!.toHit,
       damage: ctx.attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + brace!.damage } : d)),
     };
-  /* Someone guarding the target (Protection, Hold the Line): disadvantage, for their reaction. Not on an attack already at it. */
+  /* Someone who picked the target to guard (Protection, Guardian's Instinct): disadvantage, for their reaction. Not on an attack already at it. */
   let guard: Creature | undefined;
   if (!ruled && !hindered(ctx.mode) && isHostile(attacker, t)) {
     const b = board(c);
@@ -1812,12 +1814,13 @@ function prepareAttack(
       .find(
         (g): g is Creature =>
           !!g?.traits?.guard &&
+          g.guarding?.id === t.id &&
           g.id !== t.id &&
           g.id !== attacker.id &&
           !isHostile(g, t) &&
           isHostile(g, attacker) &&
           withinFt(g, g.traits.guard.near === 'target' ? t : attacker, 5) &&
-          autoReady(c, g, 'guard'),
+          canReact(g),
       );
     if (guard) {
       ctx.disadvantage = [...ctx.disadvantage, `${guard.name}'s ${guard.traits!.guard!.name}`];
@@ -2047,7 +2050,7 @@ function attackToHit(
       damage: own ? [...ctx.attack.damage, { dice: own.dice, bonus: 0, type: own.type }] : ctx.attack.damage,
     };
   }
-  if (guard) scene(c, { type: 'reaction.used', creatureId: guard.id, name: guard.traits!.guard!.name, forId: t.id });
+  if (guard) scene(c, { type: 'reaction.used', creatureId: guard.id, name: guard.traits!.guard!.name, forId: t.id, guard: true });
   /* Mirror Image: first a d20 for whether the attack goes to a duplicate, by how many are left. An attacker that can't see is not fooled. */
   const mirrorFx = t.effects.find((fx) => (fx.mods.images ?? 0) > 0 && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
   let mirror: { natural: number; needed: number; images: number; struck: boolean } | undefined;
@@ -9316,6 +9319,25 @@ const HANDLERS: Handlers = {
   },
 
   /* Stealth (house rule): on or off, at any time, by its controller or the GM; on only for a creature with something that stealth earns. */
+  /* Protection, Guardian's Instinct: the ally it steps in for, picked at any moment of a fight. */
+  'guard.set'(c, i) {
+    inMode(c, 'combat');
+    noPending(c);
+    const who = view(c, i.creatureId);
+    control(c, who);
+    const name = who.traits?.guard?.name ?? fail('invalid', `${who.name} has nothing to guard an ally with`);
+    if (!who.inCombat) fail('invalid', `${who.name} is not in the fight`);
+    if (i.allyId === null) {
+      if (!who.guarding) fail('invalid', `${who.name} is guarding no one`);
+    } else {
+      const ally = view(c, i.allyId);
+      if (ally.id === who.id) fail('invalid', `${who.name} cannot guard itself`);
+      if (isHostile(ally, who)) fail('invalid', `${ally.name} is not an ally`);
+      if (ally.death.dead) fail('invalid', `${ally.name} is dead`);
+    }
+    scene(c, { type: 'guard.set', creatureId: who.id, allyId: i.allyId, name });
+  },
+
   'stealth.set'(c, i) {
     noPending(c);
     const who = view(c, i.creatureId);

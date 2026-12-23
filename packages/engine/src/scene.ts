@@ -74,6 +74,12 @@ export const UNDO_DEPTH = 10;
 const LIVE = new Set<string>(LIVE_EVENT_TYPES);
 const isLive = (e: SceneLogEvent): e is LiveEvent => LIVE.has(e.type);
 
+/** A creature gone from the fight guards no one, and no one guards it. */
+function unguard(c: NonNullable<SceneState['combat']>, id: string) {
+  if (!c.guarding) return;
+  c.guarding = Object.fromEntries(Object.entries(c.guarding).filter(([g, a]) => g !== id && a !== id));
+}
+
 export function applyScene(state: SceneState, event: SceneLogEvent): SceneState {
   const next = structuredClone(state);
   applySceneInPlace(next, event);
@@ -415,6 +421,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
         delete s.combat.turns[e.tokenId];
         s.combat.surprised = s.combat.surprised.filter((id) => id !== e.tokenId);
       }
+      if (s.combat) unguard(s.combat, e.tokenId);
       if (s.encounters)
         s.encounters = s.encounters.map((x) => ({
           ...x,
@@ -480,6 +487,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       delete c.initiative[e.creatureId];
       delete c.turns[e.creatureId];
       c.surprised = c.surprised.filter((id) => id !== e.creatureId);
+      unguard(c, e.creatureId);
       break;
     }
     case 'combat.reordered': {
@@ -751,6 +759,14 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
     case 'reaction.used': {
       const turn = s.combat?.turns[e.creatureId];
       if (turn) turn.reactionUsed = true;
+      break;
+    }
+    case 'guard.set': {
+      if (!s.combat) break;
+      const guarding = { ...s.combat.guarding };
+      if (e.allyId === null) delete guarding[e.creatureId];
+      else guarding[e.creatureId] = e.allyId;
+      s.combat.guarding = guarding;
       break;
     }
     case 'spell.cast': {
@@ -1335,6 +1351,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.lantern) ? { lanternLit: true } : {}),
     ...(mods.some((m) => m.drawnTo) ? { drawnTo: mods.find((m) => m.drawnTo)!.drawnTo } : {}),
     ...(mods.some((m) => m.tumbling) ? { tumbling: true } : {}),
+    ...guards(w, id),
     ...((w.scene.helps ?? []).some((h) => h.targetId === id) ? { helps: (w.scene.helps ?? []).filter((h) => h.targetId === id) } : {}),
   };
 }
@@ -1349,6 +1366,34 @@ function breachHolds(w: World, t: Token, sizeFt: number): boolean {
     if (ch.live.hp <= 0 || ch.live.conditions.includes('unconscious') || !ch.live.effects.some((fx) => fx.mods.rage !== undefined)) return false;
     return withinFt({ pos: p.pos, sizeFt: SIZE_FT[ch.sheet.size] }, { pos: t.pos, sizeFt }, 10);
   });
+}
+
+/** Whom it guards, and who guards it (guard.set), each with whether the guard stands close enough to step in. */
+function guards(w: World, id: string): Pick<Creature, 'guarding' | 'guardedBy'> {
+  const picks = w.scene.combat?.guarding;
+  if (!picks) return {};
+  const at = (who: string) => {
+    const t = w.scene.tokens[who];
+    if (!t) return null;
+    const ch = t.kind === 'character' ? w.characters[who] : undefined;
+    return { pos: t.pos, sizeFt: ch?.sheet ? SIZE_FT[ch.sheet.size] : (w.scene.monsters[who]?.sizeFt ?? 5), ch };
+  };
+  const near = (guard: string, ally: string) => {
+    const g = at(guard);
+    const a = at(ally);
+    return !!g && !!a && !!g.ch?.live && g.ch.live.hp > 0 && withinFt(g, a, 5);
+  };
+  const by = Object.keys(picks)
+    .filter((g) => picks[g] === id && !!w.scene.tokens[g])
+    .map((g) => ({ id: g, name: w.characters[g]?.sheet?.traits?.guard?.name ?? 'Guard', near: near(g, id) }));
+  const ally = picks[id];
+  const kept = ally !== undefined ? w.scene.tokens[ally] : undefined;
+  return {
+    ...(kept && ally !== undefined
+      ? { guarding: { id: ally, name: w.characters[ally]?.sheet?.name ?? w.scene.monsters[ally]?.name ?? 'an ally', near: near(id, ally) } }
+      : {}),
+    ...(by.length ? { guardedBy: by } : {}),
+  };
 }
 
 /**

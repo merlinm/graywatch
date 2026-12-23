@@ -115,7 +115,7 @@ const BUILTINS: Record<string, { id: string; data?: FeatureData; how: string }> 
   'style-defense': { id: 'style-defense', how: '+1 AC in armor' },
   'style-dueling': { id: 'style-dueling', how: '+2 damage with a one-handed melee weapon' },
   'style-two-weapon': { id: 'style-two-weapon', how: 'ability modifier on the off-hand attack' },
-  'style-protection': { id: 'style-protection', how: 'protects an ally with a shield (a reaction)' },
+  'style-protection': { id: 'style-protection', how: 'protects an ally you pick, with a shield (a reaction)' },
 };
 
 /**

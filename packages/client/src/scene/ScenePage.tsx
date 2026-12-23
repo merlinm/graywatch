@@ -1825,7 +1825,9 @@ export function ScenePage({
     /* Placing or moving a label or sign (or moving a light): a token in the way counts as its square. */
     if ((movingObj || placingImage) && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
     if (action?.kind === 'target' && actor && id !== actor.id) {
-      if (await submit(targetIntent(action, actor.id, id))) setAction(null);
+      /* The ally already guarded, clicked again: guarded no more. */
+      const stop = action.intent === 'guard.set' && actor.guarding?.id === id;
+      if (await submit(stop ? { type: 'guard.set', creatureId: actor.id, allyId: null } : targetIntent(action, actor.id, id))) setAction(null);
       return;
     }
     if (action?.kind === 'help' && actor && id !== actor.id) {
@@ -1947,6 +1949,13 @@ export function ScenePage({
   };
 
   /* A spell on oneself (Spirit Guardians), or on every enemy in sight (Falling Stars), has nothing to aim: picking it casts it. */
+  /** A character's standing orders: which of its reactions happen by themselves. */
+  const setOrders = (id: string, orders: Partial<Record<ReactionKind, StandingOrder>>) =>
+    void session.submit(me.accountId, { characterId: Number(id) }, { type: 'character.setReactionOrders', orders }).then((r) => {
+      if (!r.ok) setError(r.message);
+      else void reload();
+    });
+
   const chooseAction = (a: Action | null, who: Creature | null = actor) => {
     const sp = a?.kind === 'cast' ? spell(a.spellId) : undefined;
     if (
@@ -2838,6 +2847,8 @@ export function ScenePage({
     if (action.kind === 'pet') return `${action.name}: click where it comes (within 30 ft).`;
     if (action.kind === 'link') return `${action.name}: click ${action.from ? 'the second waymark (within 30 ft of the first)' : 'the first waymark'}.`;
     if (action.kind === 'spot') return `${action.name}: click where you land (within ${action.rangeFt} ft).`;
+    if (action.kind === 'target' && action.intent === 'guard.set')
+      return `${action.name}: click the ally to guard${actor?.guarding ? `, or ${actor.guarding.name} again to stop` : ''}.`;
     if (action.kind === 'target') return targetList.length ? `${action.name}: click a creature.` : `${action.name}: no creature to pick now.`;
     if (action.kind === 'summon') {
       const w = board.creatures[action.summonId];
@@ -2924,12 +2935,7 @@ export function ScenePage({
         ? {
             onHp: () => setHpFor(actor.id),
             onWield: (hand: Wield) => wieldHand(actor.id, hand),
-            onOrders: (orders: Partial<Record<ReactionKind, StandingOrder>>) => {
-              void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.setReactionOrders', orders }).then((r) => {
-                if (!r.ok) setError(r.message);
-                else void reload();
-              });
-            },
+            onOrders: (orders: Partial<Record<ReactionKind, StandingOrder>>) => setOrders(actor.id, orders),
             onDual: (on: boolean) => dualHands(actor.id, on),
             onResource: (resource: ResourceKey, used: number) => {
               void session.submit(me.accountId, { characterId: Number(actor.id) }, { type: 'character.resource', resource, used }).then((r) => {
@@ -3880,6 +3886,9 @@ export function ScenePage({
                 chooseAction(a, menuC);
               }}
               submit={submit}
+              {...(mine(menuC.id) && view.characters[menuC.id]?.live
+                ? { onOrders: (o: Partial<Record<ReactionKind, StandingOrder>>) => setOrders(menuC.id, o) }
+                : {})}
               engineOff={shownOff}
               specials={specialActs(menuC, {
                 inCombat: !!combat && menuC.inCombat,

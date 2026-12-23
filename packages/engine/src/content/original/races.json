@@ -189,7 +189,7 @@
             {
               "id": "guardians-instinct",
               "name": "Guardian's Instinct",
-              "summary": "When a creature you can see attacks an ally within 5 feet of you, you can use your reaction to put yourself in the way: the attack roll has disadvantage.",
+              "summary": "Choose an ally to guard. When a foe attacks them within 5 feet of you, you put yourself in the way: the attack has disadvantage, and your reaction is spent.",
               "automated": true
             }
           ]

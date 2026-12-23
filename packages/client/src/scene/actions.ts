@@ -1,4 +1,4 @@
-import type { Cell, Metamagic, RollMode, SceneIntent } from '@graywatch/engine';
+import type { Cell, Creature, Metamagic, RollMode, SceneIntent } from '@graywatch/engine';
 
 /* An action chosen on the sheet, waiting for its target on the map. */
 
@@ -68,12 +68,17 @@ export type Action =
         | 'school'
         | 'crossing'
         | 'horde.break'
-        | 'hunt.volley';
+        | 'hunt.volley'
+        | 'guard.set';
       name: string;
       send?: object;
       /** The field the creature clicked goes in, when not targetId (Puppet's String's victim). */
       as?: string;
     };
+
+/** Picking the ally a guard steps in for (Guardian's Instinct, Protection). */
+export const guardPick = (c: Creature): Action | null =>
+  c.traits?.guard ? { kind: 'target', intent: 'guard.set', name: c.traits.guard.name, send: { type: 'guard.set', creatureId: c.id }, as: 'allyId' } : null;
 
 /** The intent a target pick sends for the creature clicked. */
 export const targetIntent = (a: Extract<Action, { kind: 'target' }>, actorId: string, targetId: string): SceneIntent =>

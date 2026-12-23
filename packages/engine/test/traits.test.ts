@@ -604,23 +604,55 @@ describe('automatic reactions (switched on or off by standing order)', () => {
     expect(u.c('ana').turn.reactionUsed).toBe(false);
   });
 
-  it('a guard beside an ally puts the attack on it at disadvantage; the master switch off skips it', () => {
+  it('a guard steps in for the ally it picked, for its reaction, when that ally is within 5 ft', () => {
+    const bo = player('bo');
+    const guard = traits({ guard: { name: 'Protection', near: 'target' } });
     const t = new Table();
     t.monster(mob('goblin', 'g'), 3, 1);
     t.hero('ana', 2, 1);
-    t.hero('bo', 2, 2, traits({ guard: { name: 'Protection', near: 'target' } }));
+    t.hero('bo', 2, 2, guard);
     t.start([15, 10, 5]);
     const g = t.c('g').attacks[0]!.id;
-    const r = ev(t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [3, 2]), 'attack.rolled');
-    expect(r.disadvantage).toContain("bo's Protection");
+    const hit = { type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g } as const;
+    /* Not a foe, itself, or by someone else's say. */
+    expect(t.refuse({ type: 'guard.set', creatureId: 'bo', allyId: 'g' }, bo)).toBe('invalid');
+    expect(t.refuse({ type: 'guard.set', creatureId: 'bo', allyId: 'bo' }, bo)).toBe('invalid');
+    expect(t.refuse({ type: 'guard.set', creatureId: 'bo', allyId: null }, bo)).toBe('invalid');
+    expect(t.refuse({ type: 'guard.set', creatureId: 'bo', allyId: 'ana' }, ana)).toBe('forbidden');
+    expect(t.refuse({ type: 'guard.set', creatureId: 'ana', allyId: 'bo' }, ana)).toBe('invalid');
+    /* Picked on another's turn: free, and nothing is spent until it steps in. */
+    t.do({ type: 'guard.set', creatureId: 'bo', allyId: 'ana' }, [], bo);
+    expect(t.c('bo').turn.reactionUsed).toBe(false);
+    expect(t.c('bo').guarding).toMatchObject({ id: 'ana', near: true });
+    expect(t.c('ana').guardedBy).toEqual([{ id: 'bo', name: 'Protection', near: true }]);
+    const evs = t.do(hit, [3, 2]);
+    expect(ev(evs, 'attack.rolled').disadvantage).toContain("bo's Protection");
     expect(t.c('bo').turn.reactionUsed).toBe(true);
-    const u = new Table();
-    u.monster(mob('goblin', 'g'), 3, 1);
-    u.hero('ana', 2, 1);
-    u.hero('bo', 2, 2, { ...traits({ guard: { name: 'Protection', near: 'target' } }), reactionOrders: { auto: 'never' } });
-    u.start([15, 10, 5]);
-    const r2 = ev(u.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [3]), 'attack.rolled');
-    expect(r2.disadvantage).toEqual([]);
+    const step = evs.find((e) => e.event.type === 'reaction.used')!;
+    const names = { name: (id: string) => id, who: () => 'x', exactHp: () => true } as never;
+    expect(logLine({ type: 'reaction.used', payload: step.event } as never, names)).toBe('bo steps in for ana (Protection, reaction)');
+    /* Still its ward afterwards; stood down, no one's. */
+    expect(t.c('bo').guarding?.id).toBe('ana');
+    t.do({ type: 'guard.set', creatureId: 'bo', allyId: null }, [], bo);
+    expect(t.c('ana').guardedBy).toBeUndefined();
+  });
+
+  it('a guard does nothing with no one picked, or its ally out of reach', () => {
+    const guard = traits({ guard: { name: 'Protection', near: 'target' } });
+    const attack = (x: number, y: number, pick: boolean) => {
+      const t = new Table();
+      t.monster(mob('goblin', 'g'), 3, 1);
+      t.hero('ana', 2, 1);
+      t.hero('bo', x, y, guard);
+      t.start([15, 10, 5]);
+      if (pick) t.do({ type: 'guard.set', creatureId: 'bo', allyId: 'ana' }, [], player('bo'));
+      if (pick) expect(t.c('bo').guarding?.near).toBe(false);
+      const g = t.c('g').attacks[0]!.id;
+      expect(ev(t.do({ type: 'attack', attackerId: 'g', targetId: 'ana', attackId: g }, [3]), 'attack.rolled').disadvantage).toEqual([]);
+      expect(t.c('bo').turn.reactionUsed).toBe(false);
+    };
+    attack(2, 2, false);
+    attack(4, 1, true);
   });
 });
 

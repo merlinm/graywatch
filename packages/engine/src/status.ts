@@ -6,7 +6,7 @@
  * they agree.
  */
 
-import type { Condition, CreatureEffect, CreatureRef, CreatureTraits, EffectMods, Help, Vitals } from './types';
+import type { Condition, Creature, CreatureEffect, CreatureRef, CreatureTraits, EffectMods, Help, Vitals } from './types';
 
 /** The badge an entry wears: a condition's own, or one for a kind of effect. */
 export type StatusIcon =
@@ -29,6 +29,8 @@ export interface StatusEntry {
   left: string | null;
   /** The effect to end (`effect.end`): an effect, or the one concentration holds. */
   effectId: string | null;
+  /** Not doing anything just now (a guard out of reach): its badge is drawn faint. */
+  dim?: boolean;
   /** For concentration: whom it holds. */
   holds?: CreatureRef[];
 }
@@ -183,7 +185,12 @@ export function gearStatus(traits: CreatureTraits | undefined): StatusEntry[] {
 }
 
 export function statusOf(
-  v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'> & { helps?: Help[]; traits?: CreatureTraits; usesSpent?: Record<string, number> },
+  v: Pick<Vitals, 'conditions' | 'effects' | 'concentration'> & {
+    helps?: Help[];
+    guardedBy?: Creature['guardedBy'];
+    traits?: CreatureTraits;
+    usesSpent?: Record<string, number>;
+  },
   clock: number | null,
   inCombat = false,
 ): StatusEntry[] {
@@ -217,6 +224,22 @@ export function statusOf(
       source: { id: h.helperId, sceneId: null },
       left: inCombat ? "until the helper's next turn" : null,
       effectId: null,
+    });
+  /* An ally watching over it (Protection, Guardian's Instinct). */
+  for (const g of v.guardedBy ?? [])
+    out.push({
+      key: `guard:${g.id}`,
+      kind: 'effect',
+      icon: 'ward',
+      label: `Guarded: ${g.name}`,
+      detail: g.near
+        ? 'When a foe attacks it, its guard steps in, if their reaction is free: the attack has disadvantage.'
+        : 'Its guard is too far away to step in: they must be within 5 ft of it.',
+      bad: false,
+      source: { id: g.id, sceneId: null },
+      left: null,
+      effectId: null,
+      ...(g.near ? {} : { dim: true }),
     });
   if (v.concentration) {
     const k = v.concentration;

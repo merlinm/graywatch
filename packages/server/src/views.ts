@@ -346,6 +346,7 @@ export function redactScene(scene: SceneState): SceneState {
     initiative: omit(scene.combat.initiative, hidden),
     turns: omit(scene.combat.turns, hidden),
     surprised: scene.combat.surprised.filter((id) => !hidden.has(id)),
+    ...(scene.combat.guarding ? { guarding: Object.fromEntries(Object.entries(scene.combat.guarding).filter((g) => !g.some((id) => hidden.has(id)))) } : {}),
   };
   const pending = scene.pending && (hidden.has(scene.pending.moverId) || scene.pending.reactors.some((id) => hidden.has(id))) ? null : scene.pending;
   return {

@@ -570,8 +570,8 @@ export interface CreatureTraits {
    */
   chaosChanneler?: boolean;
   /**
-   * Its reaction puts an attack on an ally at disadvantage (automatic, unless
-   * switched off): Protection and Guardian's Instinct when the ally is within
+   * Its reaction puts an attack on the ally it has picked (guard.set) at
+   * disadvantage: Protection and Guardian's Instinct when the ally is within
    * 5 ft of it ('target'), Hold the Line when the attacker is ('attacker').
    */
   guard?: { name: string; near: 'target' | 'attacker' };
@@ -1266,6 +1266,8 @@ export interface CombatState {
   fury?: string[];
   /** By creature: the crossbows that fired their two bolts this fight ("<attack id>", "<attack id>:off" for the off hand's), until reloaded. */
   singleLoaded?: Record<string, string[]>;
+  /** By guard (CreatureTraits.guard): the ally it has picked to guard. Missing: no one. */
+  guarding?: Record<string, string>;
 }
 
 /**
@@ -2178,6 +2180,10 @@ export interface Creature extends CreatureStats, Vitals {
   waltzing?: boolean;
   /** Its Inner Lantern is open (EffectMods.lantern): it sheds the lantern's light, and lures the foes in its bright light. */
   lanternLit?: boolean;
+  /** The ally it has picked to guard (CombatState.guarding); `near`: close enough to step in. */
+  guarding?: { id: string; name: string; near: boolean };
+  /** Those guarding it, each by its feature. */
+  guardedBy?: { id: string; name: string; near: boolean }[];
   /** Drawn by a Flare (EffectMods.drawnTo): disadvantage on attacks against anyone but that creature. */
   drawnTo?: string;
   /** Tarantella is on it: it moves through enemies' spaces. */
@@ -2530,6 +2536,8 @@ export type SceneIntent =
   | { type: 'bring.ready'; creatureId: string; on: boolean }
   /** Stealth (house rule): on, the next thing conditioned on stealth takes it as so, and spends it; the table agrees when it may be on. */
   | { type: 'stealth.set'; creatureId: string; on: boolean }
+  /** Protection, Guardian's Instinct: the ally it guards from now on (null: no one). Free, at any moment of a fight; the reaction goes when it steps in. */
+  | { type: 'guard.set'; creatureId: string; allyId: string | null }
   | { type: 'mistwalk'; creatureId: string; point: Cell }
   /** Guarded Stance (Sellsword): a bonus action, +2 AC until the start of its next turn. */
   | { type: 'guard.stance'; creatureId: string }
@@ -3385,7 +3393,9 @@ export type SceneEvent =
   | { type: 'spell.shared'; by: string; creatureId: string | null; spellId: string }
   /** A character's feature posted to the chat: its words as the sheet had them then. */
   /** An automatic reaction taken (Uncanny Dodge, Protection): the reaction is spent. */
-  | { type: 'reaction.used'; creatureId: string; name: string; forId: string | null }
+  | { type: 'reaction.used'; creatureId: string; name: string; forId: string | null; guard?: true }
+  /** `name`: the feature it guards by. */
+  | { type: 'guard.set'; creatureId: string; allyId: string | null; name: string }
   | { type: 'feature.shared'; by: string; creatureId: string; featureId: string; name: string; summary: string }
   /** `spent`: the uses it took, and of what (a resource's name, or its own). */
   | {

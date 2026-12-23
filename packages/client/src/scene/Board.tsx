@@ -4768,7 +4768,15 @@ export function Board(props: BoardProps) {
           return (
             <g pointerEvents="none">
               {list.slice(0, 3).map((e, i) => (
-                <image key={e.key} href={statusIconUrl(e.icon)} x={at(i).x - b / 2} y={at(i).y - b / 2} width={b} height={b} />
+                <image
+                  key={e.key}
+                  href={statusIconUrl(e.icon)}
+                  x={at(i).x - b / 2}
+                  y={at(i).y - b / 2}
+                  width={b}
+                  height={b}
+                  opacity={e.dim ? 0.45 : undefined}
+                />
               ))}
               {list.length > 3 && (
                 <text className="token-more" x={at(3).x} y={at(3).y + b * 0.3} fontSize={b * 0.8}>
@@ -4846,7 +4854,13 @@ export function Board(props: BoardProps) {
                 className="standee-badge"
                 src={statusIconUrl(e.icon)}
                 alt=""
-                style={{ width: b, height: b, left: r + Math.cos(a) * (r + 1) - b / 2, top: r + Math.sin(a) * (r + 1) - b / 2 }}
+                style={{
+                  width: b,
+                  height: b,
+                  left: r + Math.cos(a) * (r + 1) - b / 2,
+                  top: r + Math.sin(a) * (r + 1) - b / 2,
+                  opacity: e.dim ? 0.45 : undefined,
+                }}
               />
             );
           })}
@@ -4937,7 +4951,13 @@ export function Board(props: BoardProps) {
                 className="standee-badge"
                 src={statusIconUrl(e.icon)}
                 alt=""
-                style={{ width: b, height: b, left: r + Math.cos(a) * (r + 1) - b / 2, top: r + Math.sin(a) * (r + 1) - b / 2 }}
+                style={{
+                  width: b,
+                  height: b,
+                  left: r + Math.cos(a) * (r + 1) - b / 2,
+                  top: r + Math.sin(a) * (r + 1) - b / 2,
+                  opacity: e.dim ? 0.45 : undefined,
+                }}
               />
             );
           })}

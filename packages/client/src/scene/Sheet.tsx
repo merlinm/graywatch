@@ -47,7 +47,7 @@ import { StatShape } from '../character/StatShape';
 import { artUrl } from '../art';
 import { ConcBadge, ShareFeature, ShareSpell } from '../spellText';
 import { NamedBook } from '../AttackBook';
-import type { Action } from './actions';
+import { guardPick, type Action } from './actions';
 import { NoProf } from '../character/NoProf';
 import { GLYPH } from '../character/EquipSlots';
 
@@ -469,18 +469,6 @@ export function Sheet({
   };
   const autoReactions: { kind: ReactionKind; name: string; title: string }[] = [
     ...(c.traits?.uncannyDodge ? [{ kind: 'uncanny-dodge' as const, name: 'Uncanny Dodge', title: 'Halves the damage of a hit, for your reaction' }] : []),
-    ...(c.traits?.guard
-      ? [
-          {
-            kind: 'guard' as const,
-            name: c.traits.guard.name,
-            title:
-              c.traits.guard.near === 'target'
-                ? 'An attack on an ally within 5 ft of you has disadvantage, for your reaction'
-                : 'An attack by a creature within 5 ft of you on an ally has disadvantage, for your reaction',
-          },
-        ]
-      : []),
     ...(c.traits?.cuttingWords
       ? [
           {
@@ -770,6 +758,17 @@ export function Sheet({
                       <option value="never">never</option>
                     </select>
                   </li>
+                  {c.traits?.guard && inCombat && !engineOff && (
+                    <li title="When a foe attacks the ally you guard within 5 ft of you, the attack has disadvantage, for your reaction">
+                      <span>
+                        {c.traits.guard.name}
+                        {c.guarding && <small className="muted"> guarding {c.guarding.name}</small>}
+                      </span>
+                      <button className="link" disabled={!canAct} onClick={() => onAction(guardPick(c))}>
+                        {c.guarding ? 'change' : 'pick an ally'}
+                      </button>
+                    </li>
+                  )}
                   {autoReactions.map((r) => (
                     <li key={r.kind} className={orders.auto === 'never' ? 'muted' : ''} title={r.title}>
                       <span>{r.name}</span>

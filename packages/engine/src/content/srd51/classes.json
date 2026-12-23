@@ -498,7 +498,7 @@
                     {
                       "id": "style-protection",
                       "name": "Protection",
-                      "summary": "With a shield, use your reaction to impose disadvantage on an attack against an adjacent ally.",
+                      "summary": "With a shield, choose an ally to guard: when a foe attacks them within 5 ft of you, the attack has disadvantage and your reaction is spent.",
                       "automated": true
                     }
                   ]

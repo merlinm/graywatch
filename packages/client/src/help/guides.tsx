@@ -207,7 +207,13 @@ const PLAYER_GUIDE: HelpGuide = {
             always or never instead.
           </li>
           <li>
-            <b>Automatic reactions</b> (Uncanny Dodge and the like) happen by themselves; the same section turns them off, each or all.
+            <b>Automatic reactions</b> (Uncanny Dodge and the like) happen by themselves; the same section turns them off, each or all, and so does a click on
+            one in the Quick action menu.
+          </li>
+          <li>
+            <b>Guarding an ally</b> (Guardian's Instinct, the Protection fighting style): pick it under Reactions, then click the ally, on anyone's turn. The
+            ally wears a shield, faint while you are more than 5 ft away. When a foe attacks them, you step in and your reaction is spent. You keep guarding
+            them until you pick someone else, click them again to stop, or the fight ends.
           </li>
           <li>
             <b>Reaction spells</b> such as Shield are in the Quick action menu's Reactions, to cast whenever you choose. See{' '}
@@ -593,8 +599,8 @@ const GM_GUIDE: HelpGuide = {
               character to always or never strike instead, in the Reactions section of the sheet. For monsters, you are asked.
             </li>
             <li>
-              <b>Automatic reactions</b> (Uncanny Dodge, the Protection fighting style and the like) happen by themselves when the reaction is free and the
-              switch for them is on; monsters always use theirs. See{' '}
+              <b>Automatic reactions</b> (Uncanny Dodge, Slow Fall and the like) happen by themselves when the reaction is free and the switch for them is on;
+              monsters always use theirs. See{' '}
               <See guide="house-rules" section="reactions">
                 House rules
               </See>
@@ -882,9 +888,13 @@ const HOUSE_RULES: HelpGuide = {
         <ul>
           <li>
             <b>Automatic reactions.</b> Defensive reactions that would otherwise stop play to ask happen by themselves, when the creature's reaction is free:
-            Uncanny Dodge halves the damage of a hit, the Protection fighting style (with a shield) puts an attack on an ally within 5 ft at disadvantage, and
-            Graywatch's own guard features do the like. Each costs the reaction. The sheet's Reactions section has a master switch and one per feature: turn
-            them off to keep your reaction for an opportunity attack.
+            Uncanny Dodge halves the damage of a hit, for one. Each costs the reaction. The sheet's Reactions section has a master switch and one per feature:
+            turn them off to keep your reaction for an opportunity attack.
+          </li>
+          <li>
+            <b>Guarding an ally.</b> The Protection fighting style (with a shield) and Guardian's Instinct are not chosen attack by attack: you pick the ally to
+            guard beforehand, free and on anyone's turn, and the next attack on them within 5 ft of you has disadvantage, for your reaction. An attack that has
+            disadvantage already does not use it up.
           </li>
           <li>
             <b>Indomitable</b> (fighter, 9th level) is listed with them, though it costs no reaction: the first saving throw the fighter fails is rolled again

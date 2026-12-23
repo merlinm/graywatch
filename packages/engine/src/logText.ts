@@ -61,6 +61,9 @@ const titled = (id: string) => id.replace(/(^|-)(\w)/g, (_, dash: string, c: str
 const because = (why: EarnedBy | undefined, name: Names) =>
   !why ? '' : why.by === 'ally' ? ` (${name(why.allyId)} is beside the target)` : why.by === 'stealth' ? ' (from stealth)' : ' (advantage)';
 
+/** Automatic reactions that the line of the attack they answer (or make) already tells. */
+const IN_THE_ROLL = new Set(['Cutting Words', 'Guiding Star', 'Deflect Missiles', 'Riposte']);
+
 /** One line, or null for bookkeeping events that people need not read. */
 export function logLine(e: LogEvent, ctx: LogContext): string | null {
   const { name, who } = ctx;
@@ -297,6 +300,13 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `GM reveals${p.roll.label ? ` ${p.roll.label}` : ' a roll'}${p.roll.creatureId ? ` (${name(p.roll.creatureId)})` : ''}: ${rolled(p.roll)}`;
     case 'spell.shared':
       return `${p.creatureId ? name(p.creatureId) : who(p.by)} shares ${spellEntry(p.spellId)?.name ?? p.spellId}`;
+    case 'guard.set':
+      return p.allyId === null ? `${name(p.creatureId)} stops guarding (${p.name})` : `${name(p.creatureId)} guards ${name(p.allyId)} (${p.name})`;
+    case 'reaction.used':
+      if (p.guard) return `${name(p.creatureId)} steps in for ${name(p.forId)} (${p.name}, reaction)`;
+      /* Told in the attack's own line. */
+      if (IN_THE_ROLL.has(p.name)) return null;
+      return `${name(p.creatureId)} reacts: ${p.name}${p.forId ? ` for ${name(p.forId)}` : ''}`;
     case 'feature.shared':
       return `${name(p.creatureId)} shares ${p.name}`;
     case 'feature.used': {
@@ -634,6 +644,8 @@ const KIND_OF: Record<string, LogKind> = {
   'combat.left': 'combat',
   'combat.ended': 'combat',
   'combat.reordered': 'combat',
+  'reaction.used': 'attacks',
+  'guard.set': 'attacks',
   'creature.downed': 'combat',
   'death.outcome': 'combat',
 };
