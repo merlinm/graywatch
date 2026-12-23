@@ -57,7 +57,7 @@ describe('the demo battle', () => {
     const asPlayer = (await bob('POST', '/demo', { side: 'player', pick: 3 })).body;
     expect(asPlayer.side).toBe('player');
     const s = (await loadScene(pool, asPlayer.campaignId, asPlayer.sceneId))!;
-    expect(s.combat?.order.length).toBe(12);
+    expect(s.combat?.order.length).toBe(14);
     /* The newcomer's character has the first turn. */
     const tansy = s.combat!.order[s.combat!.turnIndex]!;
     expect(s.combat!.turnIndex).toBe(0);

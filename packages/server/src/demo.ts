@@ -161,7 +161,7 @@ export interface DemoMonster {
   at: [number, number];
 }
 
-/** The raiders: a howler leading young lupren and a raider, with a pardin scout. */
+/** The raiders: a howler leading lupren raiders and whelps, with a pardin scout. */
 export const DEMO_MONSTERS: DemoMonster[] = [
   { monster: 'original:monster:lupren-howler', name: 'Grask the Howler', at: [9, 7] },
   { monster: 'original:monster:lupren-raider', at: [10, 8] },
@@ -171,4 +171,7 @@ export const DEMO_MONSTERS: DemoMonster[] = [
   { monster: 'original:monster:pardin-prowler', name: 'Pardin scout', at: [16, 12] },
   /* Lying in wait behind the fallen tree, close to where the party comes in. */
   { monster: 'original:monster:lupren-raider', at: [6, 12] },
+  /* Guards before the ruin, one at each side of the gap in its wall. */
+  { monster: 'original:monster:lupren-raider', at: [8, 9] },
+  { monster: 'original:monster:lupren-raider', at: [12, 9] },
 ];
