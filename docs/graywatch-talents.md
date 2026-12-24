@@ -5,7 +5,8 @@ All 16 trees as drawn in the last mocks. They follow the rules in
 **proposed**: names, effects and numbers will change in testing.
 
 - **WIS attack**: add WIS to hit and to damage. The same for any other stat.
-- **Melee attack**: a normal attack, with the weapon's own stat.
+- **Melee attack**, **ranged attack**: a normal attack, with the weapon's own
+  stat. A **weapon attack** can be either.
 - **Save against WIS**: the target saves against your WIS.
 - **Up or down a step**: on the dice ladder.
 - **With a partner**: the number of ranks needed in that other tree, and what
@@ -17,19 +18,19 @@ Mobile and quick. Make them bleed, make them miss, never stand still. Main stat:
 
 | Tier | Branch | Talent | Kind | Effect |
 |---|---|---|---|---|
-| 1 | shared | **Feint** | At will | DEX attack, damage down 1 step. Save against DEX, or Open for a round. |
-| 1 | shared | **Lunge** | Free, for −1 AC for a round | DEX attack, 5 ft beyond your reach. |
-| 2 | Edge: damage | **Opening Cut** | Activated | DEX attack. Save against DEX, or Bleeding for 2 rounds. |
-| 3 | Edge: damage | **Deep Cut** | At will | DEX attack. An Open foe is Bleeding for a round. |
-| 4 | Edge: damage | **Dancing Blade** | Activated | DEX attacks on two foes, moving 5 ft freely between them. |
-| 2 | Maneuver: defence | **Parry** | Activated | DEX attack. The next hit on you does DEX less damage. |
-| 3 | Maneuver: defence | **Riposte** | At will | DEX attack on a foe who missed you since your last turn, damage up 1 step. |
-| 4 | Maneuver: defence | **Slip Away** | Activated | DEX attack, then move 20 ft. No opportunity attacks. |
-| 2 | Guile: utility | **Disarm** | Activated | STR attack. Save against STR, or drop their weapon. |
-| 3 | Guile: utility | **Beat Aside** | At will | DEX attack, damage down 1 step. The next ally has +2 to hit them. |
-| 4 | Guile: utility | **Turn About** | Activated | STR attack. Save against STR, or trade places with you. |
+| 1 | shared | **Feint** | At will | Melee attack, damage down 1 step. Save against DEX, or Open for a round. |
+| 1 | shared | **Lunge** | Free, for −1 AC for a round | Melee attack, 5 ft beyond your reach. |
+| 2 | Edge: damage | **Opening Cut** | Activated | Melee attack. Save against DEX, or Bleeding for 2 rounds. |
+| 3 | Edge: damage | **Deep Cut** | At will | Melee attack. An Open foe is Bleeding for a round. |
+| 4 | Edge: damage | **Dancing Blade** | Activated | Melee attacks on two foes, moving 5 ft freely between them. |
+| 2 | Maneuver: defence | **Parry** | Activated | Melee attack. The next hit on you does DEX less damage. |
+| 3 | Maneuver: defence | **Riposte** | At will | Melee attack on a foe who missed you since your last turn, damage up 1 step. |
+| 4 | Maneuver: defence | **Slip Away** | Activated | Melee attack, then move 20 ft. No opportunity attacks. |
+| 2 | Guile: utility | **Disarm** | Activated | Melee attack. Save against STR, or drop their weapon. |
+| 3 | Guile: utility | **Beat Aside** | At will | Melee attack, damage down 1 step. The next ally has +2 to hit them. |
+| 4 | Guile: utility | **Turn About** | Activated | Melee attack. Save against STR, or trade places with you. |
 | 5 | shared | **Answering Steel** | Passive | +2 to hit a foe who missed you since your last turn. |
-| 5 | shared | **Final Cut** | Activated | DEX attack. All the Bleeding they have left happens now. |
+| 5 | shared | **Final Cut** | Activated | Melee attack. All the Bleeding they have left happens now. |
 
 ## Polearms
 
@@ -37,19 +38,19 @@ Static. Choose your ground, line them up, and stand together. Main stat: STR, wi
 
 | Tier | Branch | Talent | Kind | Effect |
 |---|---|---|---|---|
-| 1 | shared | **Drive Back** | At will | STR attack, damage down 1 step. Save against STR, or pushed 5 ft. |
-| 1 | shared | **Trip** | Free, for half your damage | STR attack. Save against STR, or fall Prone. |
-| 2 | Reach: damage | **Receive Charge** | Activated | Don't move. STR attack, damage up 2 steps, on a foe who came into reach since your last turn. |
-| 3 | Reach: damage | **Sweep** | At will | STR attack on every foe in an arc, damage down 2 steps. |
-| 4 | Reach: damage | **Pinning Thrust** | Activated | STR attack. Save against STR, or can't move for 2 rounds. |
-| 2 | Hold: defence | **Keep Away** | Activated | STR attack. Save against STR, or can't come next to you for a round. |
-| 3 | Hold: defence | **Hedge of Points** | At will | STR attack, damage down 1 step. For a round, foes pay double to move in your reach. |
-| 4 | Hold: defence | **Great Shove** | Activated | STR attack. Save against STR, or pushed 20 ft. |
+| 1 | shared | **Drive Back** | At will | Melee attack, damage down 1 step. Save against STR, or pushed 5 ft. |
+| 1 | shared | **Trip** | Free, for half your damage | Melee attack. Save against STR, or fall Prone. |
+| 2 | Reach: damage | **Receive Charge** | Activated | Don't move. Melee attack, damage up 2 steps, on a foe who came into reach since your last turn. |
+| 3 | Reach: damage | **Sweep** | At will | Melee attack on every foe in an arc, damage down 2 steps. |
+| 4 | Reach: damage | **Pinning Thrust** | Activated | Melee attack. Save against STR, or can't move for 2 rounds. |
+| 2 | Hold: defence | **Keep Away** | Activated | Melee attack. Save against STR, or can't come next to you for a round. |
+| 3 | Hold: defence | **Hedge of Points** | At will | Melee attack, damage down 1 step. For a round, foes pay double to move in your reach. |
+| 4 | Hold: defence | **Great Shove** | Activated | Melee attack. Save against STR, or pushed 20 ft. |
 | 2 | Tactics: team | **Formation** | Passive | +1 AC and +1 damage beside an ally with a polearm or shield. |
-| 3 | Tactics: team | **Press as One** | At will | STR attack. Damage up 1 step if an ally in formation is next to them too. |
-| 4 | Tactics: team | **Close Ranks** | Activated | DEX attack. Hits on allies in formation do DEX less damage for a round. |
+| 3 | Tactics: team | **Press as One** | At will | Melee attack. Damage up 1 step if an ally in formation is next to them too. |
+| 4 | Tactics: team | **Close Ranks** | Activated | Melee attack. Hits on allies in formation do DEX less damage for a round. |
 | 5 | shared | **Run Through** | Passive | When you hit a foe, one right behind them takes half the damage. |
-| 5 | shared | **Long Reach** | Activated | DEX attack. Your reach is 5 ft longer for 3 rounds, this attack included. |
+| 5 | shared | **Long Reach** | Activated | Melee attack. Your reach is 5 ft longer for 3 rounds, this attack included. |
 
 ## Heavy Weapons
 
@@ -57,19 +58,19 @@ Bursts of force. Close in, plant your feet, and break what they hide behind. Mai
 
 | Tier | Branch | Talent | Kind | Effect |
 |---|---|---|---|---|
-| 1 | shared | **Dent** | At will | STR attack. Medium or heavy armour is down 1 step for this hit. |
-| 1 | shared | **Wild Swing** | Free, for −2 AC for a round | STR attack, damage up 1 step. |
-| 2 | Sunder: damage | **Crack Plate** | Activated | STR attack. Any armour is down 3 steps for this hit. |
-| 3 | Sunder: damage | **Crushing Blow** | At will | STR attack. Medium or heavy armour is down 2 steps for this hit. |
-| 4 | Sunder: damage | **Split Open** | Activated | STR attack. Their armour is down 2 steps for 2 rounds, for everyone. |
-| 2 | Stagger: defence | **Shoulder In** | Activated | STR attack. Push them 5 ft and step after them. |
-| 3 | Stagger: defence | **Rattle** | At will | STR attack, damage down 1 step. Their hits do STR less damage for a round. |
-| 4 | Stagger: defence | **Ring the Bell** | Activated | STR attack. Save against STR, or Jolted for a round. |
-| 2 | Break: utility | **Break Guard** | Activated | STR attack. Save against STR, or lose the use of their shield for 2 rounds. |
+| 1 | shared | **Dent** | At will | Melee attack. Medium or heavy armour is down 1 step for this hit. |
+| 1 | shared | **Wild Swing** | Free, for −2 AC for a round | Melee attack, damage up 1 step. |
+| 2 | Sunder: damage | **Crack Plate** | Activated | Melee attack. Any armour is down 3 steps for this hit. |
+| 3 | Sunder: damage | **Crushing Blow** | At will | Melee attack. Medium or heavy armour is down 2 steps for this hit. |
+| 4 | Sunder: damage | **Split Open** | Activated | Melee attack. Their armour is down 2 steps for 2 rounds, for everyone. |
+| 2 | Stagger: defence | **Shoulder In** | Activated | Melee attack. Push them 5 ft and step after them. |
+| 3 | Stagger: defence | **Rattle** | At will | Melee attack, damage down 1 step. Their hits do STR less damage for a round. |
+| 4 | Stagger: defence | **Ring the Bell** | Activated | Melee attack. Save against STR, or Jolted for a round. |
+| 2 | Break: utility | **Break Guard** | Activated | Melee attack. Save against STR, or lose the use of their shield for 2 rounds. |
 | 3 | Break: utility | **Ground Slam** | At will | Everyone next to you saves against STR, or falls Prone. |
-| 4 | Break: utility | **Demolish** | Activated | STR attack on a door, a wall or a construct. Double damage. |
+| 4 | Break: utility | **Demolish** | Activated | Melee attack on a door, a wall or a construct. Double damage. |
 | 5 | shared | **Ruin** | Passive | A foe you hit has armour down 1 step for a round. |
-| 5 | shared | **Follow Through** | Activated | STR attack. If they drop, attack another in reach, with CON more damage. |
+| 5 | shared | **Follow Through** | Activated | Melee attack. If they drop, attack another in reach, with CON more damage. |
 
 ## Ranged
 
@@ -77,19 +78,19 @@ Distance and patience. Pick the target, pick the moment. Main stat: DEX, with a 
 
 | Tier | Branch | Talent | Kind | Effect |
 |---|---|---|---|---|
-| 1 | shared | **Snap Shot** | At will | DEX shot, damage down 1 step, and move 10 ft further this turn. |
-| 1 | shared | **Aim** | Free, for your move | DEX shot, +2 to hit. |
-| 2 | Marksman: damage | **Find the Gap** | Activated | DEX shot. Their armour is down 2 steps for this hit. |
-| 3 | Marksman: damage | **Perfect Shot** | At will | If you don't move this turn: DEX shot, damage up 1 step. |
-| 4 | Marksman: damage | **Volley** | Activated | DEX shots at up to three foes close together, damage down 1 step. |
-| 2 | Skirmish: defence | **Fall Back** | Activated | DEX shot, then move 10 ft. No opportunity attacks. |
-| 3 | Skirmish: defence | **Covering Fire** | At will | DEX shot, damage down 1 step. They have −2 to hit for a round. |
-| 4 | Skirmish: defence | **Point Blank** | Activated | DEX shot at a foe next to you, no penalty. Save against DEX, or pushed 10 ft. |
-| 2 | Trick Shots: utility | **Leg Shot** | Activated | DEX shot. Save against DEX, or half speed for 2 rounds. |
-| 3 | Trick Shots: utility | **Called Shot** | At will | DEX shot, half damage. Save against DEX, or drop what they hold. |
+| 1 | shared | **Snap Shot** | At will | Ranged attack, damage down 1 step, and move 10 ft further this turn. |
+| 1 | shared | **Aim** | Free, for your move | Ranged attack, +2 to hit. |
+| 2 | Marksman: damage | **Find the Gap** | Activated | Ranged attack. Their armour is down 2 steps for this hit. |
+| 3 | Marksman: damage | **Perfect Shot** | At will | If you don't move this turn: ranged attack, damage up 1 step. |
+| 4 | Marksman: damage | **Volley** | Activated | Ranged attacks at up to three foes close together, damage down 1 step. |
+| 2 | Skirmish: defence | **Fall Back** | Activated | Ranged attack, then move 10 ft. No opportunity attacks. |
+| 3 | Skirmish: defence | **Covering Fire** | At will | Ranged attack, damage down 1 step. They have −2 to hit for a round. |
+| 4 | Skirmish: defence | **Point Blank** | Activated | Ranged attack at a foe next to you, no penalty. Save against DEX, or pushed 10 ft. |
+| 2 | Trick Shots: utility | **Leg Shot** | Activated | Ranged attack. Save against DEX, or half speed for 2 rounds. |
+| 3 | Trick Shots: utility | **Called Shot** | At will | Ranged attack, half damage. Save against DEX, or drop what they hold. |
 | 4 | Trick Shots: utility | **Mark the Target** | Activated | Save against WIS, or your allies have +2 to hit them for 2 rounds. |
 | 5 | shared | **Lone Target** | Passive | WIS more damage to a foe with nobody next to them. |
-| 5 | shared | **Quick Hands** | Activated | Two DEX shots, each with damage down 2 steps. |
+| 5 | shared | **Quick Hands** | Activated | Two ranged attacks, each with damage down 2 steps. |
 
 ## Grip
 
@@ -97,19 +98,19 @@ What your other hand is doing. Each branch works only with its own grip. Main st
 
 | Tier | Branch | Talent | Kind | Effect | With a partner |
 |---|---|---|---|---|---|
-| 1 | shared | **On Guard** | Free, for −2 to hit | STR attack. Your armour is up 1 step until your next turn. |  |
-| 1 | shared | **Cover** | At will | STR attack, damage down 1 step. An ally next to you has +1 AC for a round. |  |
+| 1 | shared | **On Guard** | Free, for −2 to hit | Melee attack. Your armour is up 1 step until your next turn. |  |
+| 1 | shared | **Cover** | At will | Melee attack, damage down 1 step. An ally next to you has +1 AC for a round. |  |
 | 2 | Shield | **Shield Training** | Passive | +1 AC while you carry a shield. |  |
-| 3 | Shield | **Shield Bash** | At will | Bonus action, after you attack: STR attack, 1d4. Save against STR, or fall Prone. |  |
+| 3 | Shield | **Shield Bash** | At will | Bonus action, after you attack: melee attack, 1d4. Save against STR, or fall Prone. |  |
 | 4 | Shield | **Share the Blow** | Activated | Hits on an ally next to you do STR less damage for a round. | Mending 2: Every ally next to you. |
 | 2 | Both hands | **Firm Grip** | Passive | +1 damage with both hands on your weapon. |  |
-| 3 | Both hands | **Shove Through** | At will | STR attack, damage down 1 step. Save against STR, or pushed 10 ft. |  |
-| 4 | Both hands | **Full Weight** | Activated | STR attack, damage up 2 steps. | Endurance 2: Save against STR, or fall Prone. |
+| 3 | Both hands | **Shove Through** | At will | Melee attack, damage down 1 step. Save against STR, or pushed 10 ft. |  |
+| 4 | Both hands | **Full Weight** | Activated | Melee attack, damage up 2 steps. | Endurance 2: Save against STR, or fall Prone. |
 | 2 | Light hand | **Light Hand** | Passive | Two light weapons: add your stat to the bonus attack's damage. Empty hand: +2 to hit with thrown weapons. |  |
-| 3 | Light hand | **Tie Up** | At will | DEX attack, damage down 1 step. Save against DEX, or can't leave your side for a round. |  |
-| 4 | Light hand | **Disarm** | Activated | DEX attack. Save against DEX, or drop their weapon. | Veiling 2: It lands out of reach, or in your empty hand. |
+| 3 | Light hand | **Tie Up** | At will | Melee attack, damage down 1 step. Save against DEX, or can't leave your side for a round. |  |
+| 4 | Light hand | **Disarm** | Activated | Melee attack. Save against DEX, or drop their weapon. | Veiling 2: It lands out of reach, or in your empty hand. |
 | 5 | shared | **Master Stance** | Passive | Shield: allies next to you share the +1 AC. Both hands: +2 damage. Second weapon: its die grows too. Empty hand: +2 AC. |  |
-| 5 | shared | **Change Grip** | Activated | STR attack. For 3 rounds, you have two of the grip passives at once. | Warding 3: All three. |
+| 5 | shared | **Change Grip** | Activated | Melee attack. For 3 rounds, you have two of the grip passives at once. | Warding 3: All three. |
 
 ## Armour
 
@@ -122,7 +123,7 @@ Wear the weight well: turn blows, keep moving, or cast through it. Main stat: CO
 | 2 | Iron: protection | **Iron Shell** | Activated | Weapon attack. Hits on you do CON less damage for a round. | Grip 1: 2 rounds. |
 | 3 | Iron: protection | **Iron Fist** | At will | CON attack with the armour itself, 1d10. Medium or heavy only. |  |
 | 4 | Iron: protection | **Shrug Off** | Activated | End Burning or Bleeding on yourself. 1d8 + CON temporary HP. | Endurance 2: Any one condition. |
-| 2 | Stride: movement | **Rolling Step** | Activated | STR attack. Your armour doesn't slow you for 3 rounds. | Motion 1: And 5 ft more speed. |
+| 2 | Stride: movement | **Rolling Step** | Activated | Melee attack. Your armour doesn't slow you for 3 rounds. | Motion 1: And 5 ft more speed. |
 | 3 | Stride: movement | **Dead Weight** | At will | Weapon attack, damage down 1 step. Save against CON, or half speed for a round. |  |
 | 4 | Stride: movement | **Avalanche** | Activated | Run 30 ft in a line. Foes in the way save against STR, or fall Prone. | Elements 2: And take 1d8 + STR. |
 | 2 | Spellmail: casting | **Loose Straps** | Activated | Cast a spell with your Burden 3 lower. | Warding 1: 6 lower. |
@@ -159,7 +160,7 @@ Speed as a weapon, a shield and a way through. Main stat: DEX, with a little STR
 |---|---|---|---|---|---|
 | 1 | shared | **Sidestep** | At will | Melee attack. On a hit: damage up 1 step, then move 5 ft, no opportunity attack. |  |
 | 1 | shared | **Sprint** | Free, for your attack | Move twice your speed. |  |
-| 2 | Momentum: damage | **Running Strike** | Activated | After a 20 ft run: melee attack, damage up 1 step. | Armour 1: Save against STR, or fall Prone. |
+| 2 | Momentum: damage | **Running Strike** | Activated | After a 20 ft run: melee attack, damage up 3 steps. | Armour 1: Save against STR, or fall Prone. |
 | 3 | Momentum: damage | **Leaping Strike** | At will | Jump up to 15 ft over anything, no opportunity attacks. Melee attack. On a hit: damage up 2 steps. |  |
 | 4 | Momentum: damage | **Two Places** | Activated | Melee attacks on two foes, moving up to 20 ft between them. | Elements 2: Storm at level 1 on both. |
 | 2 | Evasion: defence | **Evasive** | Passive | +2 AC in light or no armour. |  |
@@ -177,15 +178,15 @@ Be where they aren't looking. Main stat: DEX, with a little CHA.
 
 | Tier | Branch | Talent | Kind | Effect | With a partner |
 |---|---|---|---|---|---|
-| 1 | shared | **Low Blow** | At will | DEX attack. Damage up 1 step on an Open foe. |  |
-| 1 | shared | **Hit and Hide** | Free, for half your damage | DEX attack, then hide if there is anything to hide behind. |  |
-| 2 | Ambush: damage | **From Behind** | Activated | From hiding: DEX attack, their armour is down 2 steps. | Armour 1: 3 steps. |
-| 3 | Ambush: damage | **Killing Stroke** | At will | From hiding: DEX attack, damage up 2 steps. |  |
-| 4 | Ambush: damage | **Coated Blade** | Activated | DEX attack. Venom at level 1. | Artifice 2: Level 3. |
+| 1 | shared | **Low Blow** | At will | Weapon attack. Damage up 1 step on an Open foe. |  |
+| 1 | shared | **Hit and Hide** | Free, for half your damage | Weapon attack, then hide if there is anything to hide behind. |  |
+| 2 | Ambush: damage | **From Behind** | Activated | From hiding: weapon attack, their armour is down 2 steps. | Armour 1: 3 steps. |
+| 3 | Ambush: damage | **Killing Stroke** | At will | From hiding: weapon attack, damage up 2 steps. |  |
+| 4 | Ambush: damage | **Coated Blade** | Activated | Weapon attack. Venom at level 1. | Artifice 2: Level 3. |
 | 2 | Vanish: defence | **Smoke** | Activated | A 10 ft cloud for 2 rounds. Foes in it save against DEX, or can't see out. | Elements 1: 20 ft, 3 rounds. |
-| 3 | Vanish: defence | **Duck Down** | At will | DEX attack, damage down 1 step. Then hide, even behind an ally. |  |
+| 3 | Vanish: defence | **Duck Down** | At will | Weapon attack, damage down 1 step. Then hide, even behind an ally. |  |
 | 4 | Vanish: defence | **Decoy** | Activated | For a round, foes who attack you save against CHA, or hit your decoy. | Veiling 2: 2 rounds. |
-| 2 | Trickery: utility | **Light Fingers** | Activated | DEX attack. Save against DEX, or lose something small. | Calling 1: A small spirit carries it off. |
+| 2 | Trickery: utility | **Light Fingers** | Activated | Melee attack. Save against DEX, or lose something small. | Calling 1: A small spirit carries it off. |
 | 3 | Trickery: utility | **Sand in the Eyes** | At will | Save against DEX, or can't see past 5 ft for a round. |  |
 | 4 | Trickery: utility | **Borrowed Face** | Long rest | Pass for someone for 10 minutes. Doubters save against CHA. | Command 2: An hour, voice and all. |
 | 5 | shared | **Unseen** | Passive | If you miss from hiding, foes must save against DEX to notice you. |  |
@@ -339,11 +340,11 @@ finds a new home.
 
 | Talent | Kind | Effect |
 |---|---|---|
-| **Blur of Motion** | Activated | DEX attack, then move 20 ft. +1 AC for a round. |
+| **Blur of Motion** | Activated | Melee attack, then move 20 ft. +1 AC for a round. |
 | **Taunt** | Activated | Save against STR, or −2 to hit anyone but you for a round. |
 | **Eyes on Me** | Activated | Foes within 15 ft save against STR, or are Taunted for a round. |
-| **Rescue** | Activated | Run 30 ft to an ally, trade places, and make a STR attack. |
-| **Shield Wall** | At will | STR attack, damage down 1 step. Allies next to you have armour up 1 step for a round. |
+| **Rescue** | Activated | Run 30 ft to an ally, trade places, and make a melee attack. |
+| **Shield Wall** | At will | Melee attack, damage down 1 step. Allies next to you have armour up 1 step for a round. |
 | **Dig In** | Activated | Stand still. Hits on you do CON less damage for a round. |
 | **Weather It** | Activated | +2 to all your saves for 2 rounds. |
-| **Wall of One** | Activated | STR attack. For 3 rounds, Cover and Raise Shield cost you nothing. |
+| **Wall of One** | Activated | Melee attack. For 3 rounds, Cover and Raise Shield cost you nothing. |

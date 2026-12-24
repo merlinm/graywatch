@@ -95,8 +95,11 @@ Recoveries instead. Whether any talent raises the maximum is open.
 - Proposed: "damage" includes making a hit do less. Healing, temporary hit
   points, the hit points of walls and constructs, and three checks (*Bind Your
   Own*, *Surgery*, *Unravel*) use the stat as well.
-- 30 of the 208 talents have no stat: mostly passives, movement and flat
-  bonuses.
+- Decided: attacks in the martial trees are plain **melee or ranged attacks**,
+  which use the weapon's own stat. Those talents name a stat only for a save or
+  an amount.
+- 80 of the 208 talents name no stat: mostly those attacks, passives, movement
+  and flat bonuses.
 
 ### Mastery
 
@@ -171,8 +174,6 @@ specialist is about right.
 - Decided: **Motion's at will attacks add damage on a hit** instead of costing
   it, and their effect needs the hit too. This is special to Motion; at will
   attacks in other trees keep their costs.
-- Decided: Motion's attacks are plain **melee attacks**, which use the weapon's
-  own stat. A stat is named only where it sets a save.
 - Proposed: one passive in Armour, moving the armour die up 1 step for each
   tier reached there, never above 2d8.
 - With one of the two, about half of all damage is stopped, a little less at
