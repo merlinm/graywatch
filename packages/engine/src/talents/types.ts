@@ -76,7 +76,7 @@ export interface TalentStats {
   penalty: number;
   /** Feet of speed the penalty costs. */
   slowFt: number;
-  armour: { name: string; dice: string; weight: ArmourWeight; metal: boolean } | null;
+  armour: { name: string; dice: string; weight: ArmourWeight; metal: boolean; noisy?: boolean } | null;
   grip: Grip;
   /** The weapon trees of what is in the hands. */
   wields: TreeId[];

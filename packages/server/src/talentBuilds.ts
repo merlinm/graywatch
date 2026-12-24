@@ -92,6 +92,8 @@ export function talentCharacter(id: string, plan: Plan, level: number, rng: Rng)
     talents: [],
   });
   const focuses = talents.focusesOf(classId, plan.focus);
+  /* Two of the same light weapon: one in each hand, as a player would ready them. */
+  const pair = plan.weapons[0] === plan.weapons[1] ? plan.weapons.map((w) => `srd51:weapon:${w}`) : undefined;
   return madeCharacter(
     id,
     build,
@@ -99,11 +101,16 @@ export function talentCharacter(id: string, plan: Plan, level: number, rng: Rng)
     rng,
     [
       { type: 'character.talents', talents: buy(plan.wants, focuses, level) },
-      ...(plan.hand
+      ...(plan.hand || pair
         ? [
             {
               type: 'character.edit' as const,
-              equipped: { armor: plan.armour === 'none' ? null : `srd51:armor:${plan.armour}`, shield: !!plan.shield, hand: plan.hand },
+              equipped: {
+                armor: plan.armour === 'none' ? null : `srd51:armor:${plan.armour}`,
+                shield: !!plan.shield,
+                ...(plan.hand ? { hand: plan.hand } : {}),
+                ...(pair ? { weapons: pair } : {}),
+              },
             },
           ]
         : []),

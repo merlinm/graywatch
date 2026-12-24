@@ -226,7 +226,7 @@ export function GwFacts({ sheet }: { sheet: CharacterSheet }): ReactNode {
   const armour = t.armour;
   return (
     <p className="small gw-facts">
-      <b>Armour:</b> {armour ? `${armour.name}, stops ${armour.dice} of each hit` : 'none'}
+      <b>Armour:</b> {armour ? `${armour.name}, stops ${armour.dice} of each hit${armour.noisy ? '; noisy, so Stealth has disadvantage' : ''}` : 'none'}
       <br />
       <b>Burden:</b> {t.burden}
       {t.penalty > 0

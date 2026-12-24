@@ -92,9 +92,11 @@ const PlayDot = ({ map }: { map: boolean }) => (
 );
 
 /** What a piece of armour does by the Graywatch ruleset. */
-function wornLine(id: string, mod: number): string {
+function wornLine(id: string, mod: number, noisy: boolean): string {
   const a = talents.ARMOUR[id.split(':').pop()!];
-  return a ? `stops ${a.dice} of each hit · Burden ${a.burden} · ${a.weight}` : `+${talents.SHIELD.ac + mod} AC · Burden ${talents.SHIELD.burden} · shield`;
+  return a
+    ? `stops ${a.dice} of each hit · Burden ${a.burden} · ${a.weight}${a.metal ? ' · metal' : ''}${noisy ? ' · stealth disadvantage' : ''}`
+    : `+${talents.SHIELD.ac + mod} AC · Burden ${talents.SHIELD.burden} · shield`;
 }
 
 export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: number }) {
@@ -1080,7 +1082,7 @@ function Sheet({
                           {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
                         </div>
                       )}
-                      {a && sheet.talents && <div className="cs-sub">{wornLine(a.id, i.mod?.ac ?? 0)}</div>}
+                      {a && sheet.talents && <div className="cs-sub">{wornLine(a.id, i.mod?.ac ?? 0, a.stealthDisadvantage)}</div>}
                       {a && !sheet.talents && (
                         <div className="cs-sub">
                           {a.category === 'shield'

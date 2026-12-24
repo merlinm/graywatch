@@ -49,6 +49,7 @@ export function deriveTalentSheet(
   const { mods, level } = base;
 
   /* Armour, and what it weighs on its wearer. */
+  const wornDef = base.armorWorn ? content.armor.find((x) => x.id === base.armorWorn) : undefined;
   const piece = base.armorWorn ? ARMOUR[nameOf(base.armorWorn)] : undefined;
   const burden = (piece?.burden ?? 0) + (base.shield ? SHIELD.burden : 0);
   const training = Object.entries(TRAINING).reduce((n, [id, by]) => n + (has(id) ? by : 0), 0);
@@ -66,13 +67,12 @@ export function deriveTalentSheet(
   const grip: Grip = base.shield ? 'shield' : pair ? 'two' : twoHanded ? 'both' : w?.hand === 'ranged' ? 'none' : 'empty';
   const master = has('grip/master-stance');
 
-  /* Defence: 10 + DEX less the penalty, never below 10 for wearing armour; then the shield, and talents. */
+  /* Defence: 10 + DEX less the penalty, however low that goes; then the shield, and talents. */
   const parts: string[] = [`10 + Dex ${mods.dex}`];
   let ac = BASE_AC + mods.dex;
   if (penalty) {
-    const lost = Math.min(penalty, Math.max(0, mods.dex));
-    ac -= lost;
-    if (lost) parts.push(`Burden -${lost}`);
+    ac -= penalty;
+    parts.push(`Burden -${penalty}`);
   }
   const more = (n: number, why: string) => {
     ac += n;
@@ -132,6 +132,8 @@ export function deriveTalentSheet(
           dice: piece.dice,
           weight: piece.weight,
           metal: piece.metal,
+          /* Mithral makes no noise. */
+          noisy: piece.noisy && wornDef?.stealthDisadvantage !== false,
         }
       : null,
     grip,
@@ -167,7 +169,6 @@ export function deriveTalentSheet(
   ];
 
   /* 5e takes 10 ft off for heavy armour without the Strength for it; here the penalty says what is lost. */
-  const wornDef = base.armorWorn ? content.armor.find((x) => x.id === base.armorWorn) : undefined;
   const given = wornDef && wornDef.strength > base.abilities.str && !base.features.some((f) => f.id === 'dwarf-speed') ? 10 : 0;
   const skills = { ...base.skills };
   if (skills.stealth && penalty) skills.stealth = { ...skills.stealth, bonus: skills.stealth.bonus - penalty };

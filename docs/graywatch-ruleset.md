@@ -157,8 +157,8 @@ Decided: both work **as in 5e**.
 | Greatsword | 2d6 | 2d8 | 4d4 | 2d10 | 2d12 | 3d10 |
 
 A fighter at tier 5 with a stat of +4, against 30 hit points in plate with
-an AC of 10, needs about 3.2 rounds with a greatsword, 3.9 with a greataxe and
-6.3 with a longsword, using plain attacks. Three to four rounds for the
+an AC of 10, needs about 2.7 rounds with a greatsword, 3.2 with a greataxe and
+4.7 with a longsword, using plain attacks. Three to four rounds for the
 specialist is about right.
 
 - Decided: a critical hit works **as in 5e**, doubling the damage dice. Armour
@@ -216,33 +216,33 @@ Decided:
 - **AC means evasion**: how hard you are to hit.
 - **Armour reduces damage by a roll** on each hit, and can stop a hit
   completely.
-- Light armour rolls 1d4, medium 1d8 to 1d12, plate 2d8. Each weight has lighter
-  pieces with less protection and less Burden, so that training in a weight is
-  never wasted.
+- Light armour rolls 1d4 or 1d6, medium 1d6 or 1d8, heavy 2d4 to 2d6.
+- Decided: **no piece is simply worse than another.** Burden pays for a bigger
+  die. Of two pieces with the same die, a **quiet** one costs 1 more Burden, and
+  so does one with **no metal**.
+- **Noisy** armour gives disadvantage on Stealth, on top of its Burden: the same
+  pieces as in 5e. **Metal** is weaker against storm.
+- Decided: armour is no better or worse against slashing, piercing or
+  bludgeoning. That was considered, and is more complexity than wanted.
 
-| Weight | Piece | Armour die | Burden |
-|---|---|---|---|
-| Light | Leather | 1d4 | 1 |
-| Light | Padded | 1d4 | 3 |
-| Light | Studded leather | 1d6 | 4 |
-| Medium | Chain shirt | 1d8 | 5 |
-| Medium | Hide | 1d8 | 6 |
-| Medium | Breastplate | 1d10 | 6 |
-| Medium | Scale mail | 1d10 | 7 |
-| Medium | Half plate | 1d12 | 7 |
-| Heavy | Ring mail | 1d10 | 7 |
-| Heavy | Splint | 2d6 | 8 |
-| Heavy | Chain mail | 2d6 | 9 |
-| Heavy | Plate | 2d8 | 12 |
-| – | Shield | none, +2 AC as in 5e | 1 |
+| Weight | Piece | Armour die | Burden | Quiet | No metal |
+|---|---|---|---|---|---|
+| Light | Leather | 1d4 | 1 | yes | yes |
+| Light | Padded | 1d6 | 3 | | yes |
+| Light | Studded leather | 1d6 | 4 | yes | yes |
+| Medium | Scale mail | 1d6 | 2 | | |
+| Medium | Chain shirt | 1d6 | 3 | yes | |
+| Medium | Half plate | 1d8 | 4 | | |
+| Medium | Breastplate | 1d8 | 5 | yes | |
+| Medium | Hide | 1d8 | 6 | yes | yes |
+| Heavy | Ring mail | 2d4 | 5 | | |
+| Heavy | Chain mail | 1d10 | 7 | | |
+| Heavy | Splint | 1d12 | 9 | | |
+| Heavy | Plate | 2d6 | 11 | | |
+| – | Shield | none, +2 AC as in 5e | 1 | | |
 
-Decided: the dice of all medium armour, leather, studded leather and plate, and
-the Burden of leather and studded leather. The rest is proposed.
-
-With +4 STR, +2 DEX and no training, against an equal greatsword fighter, the
-share of damage stopped rises with weight (tier 1, tier 5): studded leather
-49% and 25%, breastplate 54% and 30%, half plate 59% and 35%, plate 72% and
-46%.
+Decided after the first test battles, in which armour stopped too much and plate
+was best at every level.
 
 ### Burden
 
@@ -256,8 +256,8 @@ Decided: one number drives every armour penalty.
 - Decided: it also affects AC, speed, stealth and some talents. No armour at
   all is the only way to be entirely free of it, so light armour has some too.
 - Decided: talents reduce it (the Armour tree).
-- Decided: AC = 10 + DEX − penalty, and **armour never takes AC below 10**. The
-  same rule covers every weight. There are no DEX limits by weight as in 5e.
+- Decided: AC = 10 + DEX − penalty, **with no floor**: a beginner in plate is
+  easy to hit. The same rule covers every weight. There are no DEX limits by weight as in 5e.
 - Proposed: stealth loses 1 for each point, and speed 5 ft for every 3 full
   points.
 
@@ -596,7 +596,8 @@ Settled while building, and open to change:
 - A **long rest** gives back all hit points, talents and Recoveries. Wounds stay
   until a Recovery treats them.
 - Areas catch foes only, never friends.
-- Hiding is d20 + Stealth against the sharpest foe's passive Perception.
+- Hiding is d20 + Stealth against the sharpest foe's passive Perception, with
+  disadvantage in noisy armour.
 - Talents on several targets, and magic, roll at once, with no roll prompts.
 - **26 talents are only text**, for the GM to rule on: 7 of Artifice, 5 of
   Calling, 3 of Veiling, 2 each of Shadow, Mending, Warding and Elements, and 1
@@ -616,63 +617,74 @@ All have the standard array, so the best stat is +3 or +4. The bot plays
 simply, so small differences mean nothing. It backs off with a bow or a spell,
 runs after those who do, walks round walls and disarms, but doesn't plan ahead.
 
-**The targets**, in duels of all 12 characters (20 fights a pair):
+**The targets**, in duels of all 12 characters (12 fights a pair):
 
 | Level | Rounds | Attacks that hit | Of a hit, armour stops | Blocked in all |
 |---|---|---|---|---|
-| 2 | 8.5 | 64% | 49% | 67% |
-| 6 | 5.6 | 68% | 37% | 57% |
-| 12 | 4.3 | 76% | 31% | 48% |
+| 2 | 6.9 | 74% | 46% | 60% |
+| 6 | 4.9 | 79% | 36% | 49% |
+| 12 | 3.9 | 82% | 29% | 42% |
 
 **Duels won**, against the other 11:
 
 | Character | Level 2 | Level 6 | Level 12 |
 |---|---|---|---|
-| Breaker: greatsword, half plate | 99% | 96% | 94% |
-| Knight: longsword, shield, plate | 87% | 80% | 93% |
-| Captain: halberd, breastplate | 79% | 58% | 54% |
-| Spellguard: longsword and spells | 69% | 75% | 60% |
-| Duelist: rapier, no armour | 63% | 51% | 66% |
-| Archer: longbow, studded leather | 57% | 74% | 53% |
-| Dancer: two short swords | 41% | 36% | 42% |
-| Caller | 34% | 17% | 16% |
-| Assassin: short sword, leather | 31% | 16% | 4% |
-| Mender: mace, shield, chain shirt | 23% | 14% | 33% |
-| Enchanter | 6% | 25% | 25% |
-| Elementalist, no armour | 0% | 55% | 60% |
+| Breaker: greatsword, half plate | 95% | 95% | 94% |
+| Knight: longsword, shield, plate | 73% | 69% | 90% |
+| Captain: halberd, breastplate | 71% | 47% | 49% |
+| Spellguard: longsword and spells | 73% | 63% | 57% |
+| Dancer: two short swords | 70% | 63% | 55% |
+| Duelist: rapier, no armour | 65% | 57% | 67% |
+| Archer: longbow, studded leather | 52% | 74% | 51% |
+| Assassin: short sword, leather | 36% | 12% | 5% |
+| Caller | 34% | 20% | 18% |
+| Mender: mace, shield, chain shirt | 17% | 10% | 27% |
+| Enchanter | 6% | 32% | 29% |
+| Elementalist, no armour | 5% | 59% | 58% |
 
-**The same swordsman in each armour**, against himself in the others:
+**The same swordsman in each armour**, against himself in the others (4 fights a
+pair):
 
-| Level | None | Leather | Studded | Chain shirt | Breastplate | Half plate | Splint | Plate |
-|---|---|---|---|---|---|---|---|---|
-| 2 | 12% | 34% | 38% | 44% | 54% | 59% | 64% | 89% |
-| 6 | 23% | 39% | 34% | 47% | 53% | 51% | 56% | 69% |
-| 12 | 29% | 44% | 45% | 49% | 56% | 54% | 50% | 64% |
+| Armour | Level 2 | Level 6 | Level 12 |
+|---|---|---|---|
+| None | 19% | 40% | 23% |
+| Leather | 33% | 46% | 40% |
+| Padded | 44% | 33% | 54% |
+| Studded leather | 40% | 44% | 46% |
+| Scale mail | 42% | 54% | 58% |
+| Chain shirt | 40% | 48% | 52% |
+| Half plate | 52% | 63% | 60% |
+| Breastplate | 54% | 58% | 44% |
+| Hide | 50% | 38% | 50% |
+| Ring mail | 58% | 54% | 58% |
+| Chain mail | 71% | 50% | 54% |
+| Splint | 52% | 44% | 44% |
+| Plate | 65% | 58% | 52% |
 
 **The same human with each weapon**, in half plate (breastplate for the quick
 ones), against the others:
 
 | Weapon | Level 2 | Level 6 | Level 12 |
 |---|---|---|---|
-| Greatsword | 94% | 86% | 88% |
-| Halberd | 66% | 76% | 67% |
-| Longsword, both hands | 67% | 46% | 76% |
-| Mace and shield | 51% | 63% | 53% |
-| Longsword and shield | 53% | 32% | 56% |
-| Longbow | 31% | 49% | 38% |
-| Spear and shield | 39% | 51% | 33% |
-| Rapier, hand free | 35% | 17% | 32% |
-| Two short swords | 28% | 9% | 14% |
+| Greatsword | 91% | 91% | 83% |
+| Halberd | 61% | 66% | 58% |
+| Longsword, both hands | 66% | 55% | 61% |
+| Mace and shield | 51% | 71% | 57% |
+| Longbow | 31% | 66% | 40% |
+| Longsword and shield | 50% | 25% | 58% |
+| Spear and shield | 27% | 45% | 29% |
+| Two short swords | 41% | 14% | 39% |
+| Rapier, hand free | 29% | 17% | 46% |
 
-**Teams** on the broken lookout (30 fights each), first side's wins at levels 3,
+**Teams** on the broken lookout (20 fights each), first side's wins at levels 3,
 8 and 12:
 
 | Battle | Level 3 | Level 8 | Level 12 |
 |---|---|---|---|
-| Knight, breaker, archer and **mender** v the same with a **duelist** | 47% | 67% | 77% |
-| Knight, mender, archer, elementalist v breaker, duelist, dancer, assassin | 37% | 70% | 100% |
-| Knight, mender, archer, breaker v four casters | 77% | 83% | 100% |
-| One knight v dancer, archer and assassin | 40% | 0% | 37% |
+| Knight, breaker, archer and **mender** v the same with a **duelist** | 45% | 70% | 70% |
+| Knight, mender, archer, elementalist v breaker, duelist, dancer, assassin | 30% | 50% | 100% |
+| Knight, mender, archer, breaker v four casters | 60% | 75% | 100% |
+| One knight v dancer, archer and assassin | 0% | 0% | 0% |
 
 What they say:
 
@@ -680,14 +692,17 @@ What they say:
    counters, not lower numbers. *Parry*, *Rattle* and *Riposte* were changed for
    that: they work in steps, which cost big dice the most, and *Parry* and
    *Riposte* count for more against a weapon swung with both hands. The breaker
-   loses about a third of its duels with the knight at level 12, but still wins
+   loses about a quarter of its duels with the knight at level 12, but still wins
    nearly all the others.
-2. **One-handed quick weapons are weak.** Armour takes off a flat roll, so big
-   dice get through where small ones don't.
-3. **Plate is best at every level**, by a lot early on. AC never falls under 10,
-   so a character with little DEX pays little for its Burden but speed.
-4. **Low levels are slow** (8.5 rounds, two thirds of the damage blocked). Level
-   6 is near the target, and level 12 is a little fast.
+2. **The rapier is weak**, and so are two short swords in half the tests. Armour
+   takes off a flat roll, so big dice get through where small ones don't.
+3. **Plate is no longer best at every level.** With the smaller dice and no
+   floor under AC, it won 65%, 58% and 52% here, where it had won 89%, 69% and
+   64%. With about 50 fights for each armour, differences under 10 points or so
+   mean little.
+4. **Low levels are quicker** than they were (6.9 rounds, from 8.5), and level 6
+   blocks about half. Level 12 is a little fast (3.9 rounds), and blocks less
+   than half.
 5. **A mender earns its place** in a team from the middle levels on, though it
    loses duels.
 6. The assassin, the caller and the enchanter need a closer look. Part of it
@@ -697,17 +712,15 @@ What they say:
 
 The [test battles](#test-battles) now say something about numbers 1 and 4.
 
-1. **Is attack too strong at the top?** Only plate and a maxed Motion stop
-   nearly half the damage of a tier 5 greatsword; medium stops about a third.
+1. **Is attack too strong at the top?** Of a plain hit from a tier 5
+   greatsword, plate stops about a third and a breastplate about a quarter.
    To be judged in testing.
 2. **Which stat does each talent's target save with?** The rule is decided, as
    in 5e, but the cards don't say yet.
 3. **How does armour work against magic?** Put off: it depends on the effect, as
    with storm against metal armour, so it is settled talent by talent.
-4. **Is plate too strong against beginners?** A tier 1 longsword needs about
-   21 rounds for 30 hit points in plate, though a greatsword needs 7.6. Between
-   equals with longswords, about 40% of damage gets through at tier 1, under
-   the 50% target.
+4. **Is plate too strong against beginners?** Much less since armour's dice
+   came down and its Burden lowers AC in full. To be judged in play.
 5. Which classes are there, and what are their focuses?
 6. Does any talent raise maximum hit points?
 7. Is helping an ally worth less than attacking, and how do bonuses stack?

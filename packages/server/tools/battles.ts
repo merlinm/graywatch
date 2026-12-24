@@ -155,7 +155,7 @@ function armour() {
   const base = ROSTER.knight!;
   for (const level of [2, 6, 12]) {
     console.log(`\nThe same swordsman, both hands on the sword, in each armour, level ${level}, against all the others:`);
-    const kinds = ['none', 'leather', 'studded-leather', 'chain-shirt', 'breastplate', 'half-plate', 'splint', 'plate'];
+    const kinds = ['none', ...Object.keys(talents.ARMOUR)];
     const plans = kinds.map((k): Plan => ({
       ...base,
       name: k,

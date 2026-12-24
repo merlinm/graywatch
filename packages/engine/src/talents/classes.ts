@@ -117,7 +117,7 @@ export const FOCUS_CHOICE = 'class/focus';
 const worn = (id: string) => {
   const a = ARMOUR[id];
   return a
-    ? `Stops ${a.dice} of each hit; Burden ${a.burden}; ${a.weight}${a.metal ? ', metal' : ''}.`
+    ? `Stops ${a.dice} of each hit; Burden ${a.burden}; ${a.weight}${a.metal ? ', metal' : ''}${a.noisy ? ', noisy' : ''}.`
     : `+${SHIELD.ac} AC; Burden ${SHIELD.burden}; a hand taken.`;
 };
 const armour = (id: string, label: string): OptionDef => ({ id, label, summary: worn(id), grants: { items: [{ id: `srd51:armor:${id}` }] } });

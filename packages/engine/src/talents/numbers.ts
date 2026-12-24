@@ -55,19 +55,25 @@ export const MOST_WOUNDS = 3;
 export const WOUND_SAVE_BASE = 10;
 export const MOST_DOSES = 5;
 
-export const ARMOUR: Record<string, { dice: string; burden: number; weight: ArmourWeight; metal: boolean }> = {
-  leather: { dice: '1d4', burden: 1, weight: 'light', metal: false },
-  padded: { dice: '1d4', burden: 3, weight: 'light', metal: false },
-  'studded-leather': { dice: '1d6', burden: 4, weight: 'light', metal: false },
-  'chain-shirt': { dice: '1d8', burden: 5, weight: 'medium', metal: true },
-  hide: { dice: '1d8', burden: 6, weight: 'medium', metal: false },
-  breastplate: { dice: '1d10', burden: 6, weight: 'medium', metal: true },
-  'scale-mail': { dice: '1d10', burden: 7, weight: 'medium', metal: true },
-  'half-plate': { dice: '1d12', burden: 7, weight: 'medium', metal: true },
-  'ring-mail': { dice: '1d10', burden: 7, weight: 'heavy', metal: true },
-  splint: { dice: '2d6', burden: 8, weight: 'heavy', metal: true },
-  'chain-mail': { dice: '2d6', burden: 9, weight: 'heavy', metal: true },
-  plate: { dice: '2d8', burden: 12, weight: 'heavy', metal: true },
+/**
+ * Armour pays for a bigger die with Burden. Of two with the same die, the one
+ * with no noise costs 1 more Burden, and so does the one with no metal, so no
+ * piece is simply worse than another. Heavy armour always stops more than
+ * medium. Noisy armour hides with disadvantage.
+ */
+export const ARMOUR: Record<string, { dice: string; burden: number; weight: ArmourWeight; metal: boolean; noisy: boolean }> = {
+  leather: { dice: '1d4', burden: 1, weight: 'light', metal: false, noisy: false },
+  padded: { dice: '1d6', burden: 3, weight: 'light', metal: false, noisy: true },
+  'studded-leather': { dice: '1d6', burden: 4, weight: 'light', metal: false, noisy: false },
+  'scale-mail': { dice: '1d6', burden: 2, weight: 'medium', metal: true, noisy: true },
+  'chain-shirt': { dice: '1d6', burden: 3, weight: 'medium', metal: true, noisy: false },
+  'half-plate': { dice: '1d8', burden: 4, weight: 'medium', metal: true, noisy: true },
+  breastplate: { dice: '1d8', burden: 5, weight: 'medium', metal: true, noisy: false },
+  hide: { dice: '1d8', burden: 6, weight: 'medium', metal: false, noisy: false },
+  'ring-mail': { dice: '2d4', burden: 5, weight: 'heavy', metal: true, noisy: true },
+  'chain-mail': { dice: '1d10', burden: 7, weight: 'heavy', metal: true, noisy: true },
+  splint: { dice: '1d12', burden: 9, weight: 'heavy', metal: true, noisy: true },
+  plate: { dice: '2d6', burden: 11, weight: 'heavy', metal: true, noisy: true },
 };
 export const SHIELD = { ac: 2, burden: 1 };
 /** What the Armour tree's passives take off Burden. */

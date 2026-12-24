@@ -435,7 +435,7 @@ function hide(t: Table, id: string, how: 'cover' | 'anywhere') {
   if (how === 'cover' && foes.some((o) => withinFt(o, me, 5))) return;
   if (underCondition(me, 'exposed')) return;
   const eyes = Math.max(0, ...foes.filter((o) => lineOfEffect(b.map, o.pos, me.pos)).map((o) => o.talents?.perception ?? 10 + statMod(o, 'wis')));
-  const r = rollDice('1d20', t.rng);
+  const r = rollDice(me.talents?.armour?.noisy ? '2d20kl1' : '1d20', t.rng);
   const { wounds, poison } = hurtRolls(b, me);
   const total = r.total + (me.talents?.stealth ?? statMod(me, 'dex')) - wounds - poison;
   t.scene({

@@ -46,10 +46,38 @@ describe('making a character', () => {
     expect(s.level).toBe(6);
     expect(s.talents!.points).toMatchObject({ all: 18 });
     expect(s.talents!.points.spent).toBeLessThanOrEqual(18);
-    expect(s.talents!.armour).toMatchObject({ dice: '2d8', weight: 'heavy', metal: true });
+    expect(s.talents!.armour).toMatchObject({ dice: '2d6', weight: 'heavy', metal: true, noisy: true });
     expect(s.maxHp).toBe(talents.RACE_HP['srd51:race:human']! + 3 * 2 + 5);
     expect(s.attacks[0]!.toHit).toBe(3 + s.talents!.mastery.swords!);
     expect(c.live!.hitDice).toBe(0);
+  });
+
+  it('has no armour that is simply worse than another', () => {
+    const all = Object.entries(talents.ARMOUR);
+    const size = (d: string) => talents.LADDER.indexOf(d);
+    for (const [x, a] of all)
+      for (const [y, b] of all) {
+        if (x === y) continue;
+        const asGood = size(b.dice) >= size(a.dice) && b.burden <= a.burden && Number(b.metal) <= Number(a.metal) && Number(b.noisy) <= Number(a.noisy);
+        expect(asGood, `${y} is as good as ${x} in everything`).toBe(false);
+      }
+  });
+
+  it('takes all of what Burden leaves over off AC, even below 10', () => {
+    const knight = make('knight', 2);
+    const worn = (armor: string, taken: string[] = []) =>
+      changed(knight, 'x', { choices: { ...knight.build.choices, 'class/armour': [armor], 'class/shield': ['none'] }, talents: taken }).sheet!;
+    /* STR +3 and DEX +1. */
+    expect(worn('leather').ac.value).toBe(11);
+    expect(worn('breastplate').ac.value).toBe(9);
+    expect(worn('plate').ac.value).toBe(3);
+    expect(worn('plate', ['armour/broken-in']).ac.value).toBe(5);
+    expect(worn('scale-mail').talents!.armour!.noisy).toBe(true);
+    expect(worn('breastplate').talents!.armour!.noisy).toBe(false);
+  });
+
+  it('readies both of two short swords', () => {
+    expect(make('dancer', 2).sheet!.talents!.grip).toBe('two');
   });
 
   it('buys only what the points and the tiers below allow', () => {
