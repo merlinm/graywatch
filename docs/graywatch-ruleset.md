@@ -22,6 +22,9 @@ Decided.
 
 Principles that came out of the design, all decided:
 
+- **Stay with 5e wherever it already works.** Saves, skills and other simple
+  mechanics don't need fixing.
+- **The character sheet stays more or less as it is.**
 - **Offence beats defence**, except across a large gap in skill. At equal
   skill about half of all damage is blocked, counting misses and armour.
 - **No straight cancels.** Nothing "ignores armour"; it moves the armour die
@@ -97,29 +100,41 @@ Recoveries instead. Whether any talent raises the maximum is open.
 
 ### Mastery
 
-Mastery is this ruleset's counterpart of 5e's proficiency bonus, and replaces
-it.
+Mastery takes the place of 5e's proficiency bonus in **attacks and save
+difficulties**. The proficiency bonus itself stays for saves and skills.
 
 - Decided: there is **one for each tree**, and it comes from the talents taken
-  there. Character level itself adds nothing.
+  there. Character level itself adds nothing to it.
 - Decided: an attack is **d20 + stat + Mastery**, against AC.
 - Decided: a weapon attack always uses the **weapon's own tree**, even when
   the talent that makes it is in another tree, such as Guard. Every fighter
   therefore wants a weapon tree.
-- Proposed: Mastery is 2 + the highest tier taken in the tree. Without a
+- Decided: Mastery is the **highest tier taken in the tree**, 1 to 5. Without a
   talent there it is 0, so an untrained attack adds only the stat.
 
 | Highest tier | none | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
-| Mastery | 0 | 3 | 4 | 5 | 6 | 7 |
+| Mastery | 0 | 1 | 2 | 3 | 4 | 5 |
 
 - Decided: it is **not added to damage**. Damage has its own rule, below.
-- Proposed: a save's difficulty is 8 + stat + Mastery of the **talent's own
-  tree**. *Taunt* gets harder to resist with Guard.
+- A save's difficulty also uses it, see below.
 - Proposed: magic uses its school's Mastery, including weapon attacks made by
   a spell, such as *Firebrand*. The Burden penalty comes off.
 - Proposed: daggers belong to Swords and maces to Heavy Weapons. Fists have no
   tree yet.
+
+### Saves and skills
+
+Decided: both work **as in 5e**.
+
+- A save is d20 + the target's stat, plus the proficiency bonus if proficient,
+  against a fixed difficulty.
+- Proposed: the difficulty is 8 + stat + Mastery of the **talent's own tree**.
+  *Taunt* gets harder to resist with Guard.
+- Skills are 5e's list with its proficiency bonus (Athletics, Stealth,
+  Perception and so on), in and out of combat.
+- Open: where save and skill proficiencies come from, now that a class gives
+  only focuses (question 3).
 
 ### Damage by tier
 
@@ -387,7 +402,7 @@ version of *Receive Charge* is on the idea board.
     so blocks can be added a few at a time.
 - Decided: **convert sparingly.** Only creatures that are already Graywatch
   originals may get a Graywatch block. For the SRD ones a block stays a
-  hypothetical, since the world itself may change (see open question 13).
+  hypothetical, since the world itself may change (see open question 12).
 - Proposed: a Graywatch block has evasion and an armour die in place of AC,
   and its specials are **talents from the same trees players use**. A monster
   is then a short character sheet and needs no code of its own.
@@ -518,15 +533,14 @@ It stays hidden from players until it is ready.
 
 The first five block step 1 or 2.
 
-1. **Is Mastery too high now that evasion doesn't grow with it?** At 2 + the
-   highest tier, a tier 5 attacker hits light armour 90% of the time and heavy
-   95%. Mastery equal to the tier alone (1 to 5) would give 60% at tier 1 and
-   80% at tier 5 against light armour.
+1. **Is attack too strong at the top?** Evasion doesn't grow by itself, so at
+   tier 5 only about 30% of damage is stopped by light or medium armour. The
+   target is half. Defensive talents would have to make up the rest.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
-3. **How does a save work?** The cards say "their roll against yours", while
-   the agreed term is a save difficulty. The cards also don't say which stat
-   the target saves with.
+3. **Where do proficiencies come from?** Proposed: as in 5e, the class gives two
+   saves and some skills, and the background gives skills. The cards also need
+   to say which stat the target saves with.
 4. **Does armour reduce spell damage, and what does a critical hit do to
    armour?** Both once skipped it, which "no straight cancels" now rules out.
 5. **Is plate too strong against beginners?** A tier 1 longsword needs about
@@ -537,13 +551,11 @@ The first five block step 1 or 2.
 7. Does any talent raise maximum hit points?
 8. Is helping an ally worth less than attacking, and how do bonuses stack?
 9. How do magic items carry over?
-10. How do everyday skills, such as Stealth and Perception, work? The simplest
-    start is 5e's list with its proficiency bonus, used outside combat only.
-11. How should the weapon trees grow? They will probably be expanded or
+10. How should the weapon trees grow? They will probably be expanded or
     enhanced, since they take no part in links.
-12. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
+11. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
     Stroke* are the first to test. *Spirit Claws* may be too weak.
-13. Is the world **mouse-sized**? An idea so far. It would decide the races,
+12. Is the world **mouse-sized**? An idea so far. It would decide the races,
     the monsters, the campaigns and what the distances on the map mean.
 
 ## Backlog
