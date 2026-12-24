@@ -1,0 +1,407 @@
+# The Graywatch ruleset
+
+A second ruleset for Graywatch beside 5e, with its own classes, talents and
+combat numbers. This is a design: **none of it is built yet.** The 208 talents
+are listed in [graywatch-talents.md](graywatch-talents.md).
+
+Every rule here has a status:
+
+- **Decided**: agreed. Change it only on purpose.
+- **Proposed**: a working suggestion or number, not agreed yet.
+- **Open**: needs an answer. All of them are gathered under
+  [Open questions](#open-questions).
+
+## Goals
+
+Decided.
+
+1. **Power grows ever more slowly**, not ever faster. A veteran is better and
+   broader than a beginner, not in another league.
+2. **Levelling up is a real choice**, from trees any character may use.
+3. **Magic is useful** before it is destructive.
+
+Principles that came out of the design, all decided:
+
+- **Offence beats defence**, except across a large gap in skill. At equal
+  skill about half of all damage is blocked, counting misses and armour.
+- **No straight cancels.** Nothing "ignores armour"; it moves the armour die
+  down the ladder instead.
+- **Few and careful passives**, and restraint with anything that adds damage.
+- **Limits refresh between fights.** The main limit on strong talents is a
+  short rest, so the length of the day matters less.
+- **More situational effects**, in the spirit of rock, paper, scissors.
+- **Extra rules must earn their place.** If more talents solve a problem, add
+  talents. An energy pool and a cooldown were both tried and dropped.
+
+## Characters
+
+### Classes and focuses
+
+- Decided: a class gives **three focuses and nothing else**: two set by the
+  class, one picked by the player. A focus is a talent tree whose talents cost
+  less.
+- Decided: there is no multiclassing. Any character may take talents from any
+  tree, at the higher price.
+- Open: which classes there are, and their focuses.
+
+### Points and prices
+
+Decided: talents and spells are the same thing, with one format, one price
+table and one shared pool of points. At level 12 a character can fill **two
+trees** along one branch each, in focus.
+
+| Tier | Opens at level | Price in focus | Price outside |
+|---|---|---|---|
+| 1 | 1 | 1 | 3 |
+| 2 | 2 | 2 | 5 |
+| 3 | 5 | 4 | 6 |
+| 4 | 9 | 3 | 4 |
+| 5 | 9 | 3 | 4 |
+
+The first three prices follow the agreed steps (1-2-4-8 in focus, 3-5-6-10
+outside). Proposed: 3 points a level up to a cap of level 12, so 36 in all;
+the levels at which tiers open; and the last step split over tiers 4 and 5, at
+3 or 4 points for each talent. A full path is seven talents (both of tier 1,
+one branch, both of tier 5) and costs 17 in focus.
+
+Decided: power in a tree is a **hump**. Early talents are minor but set the
+theme, the strongest sit in the middle, and the end is for those going all in.
+
+### Hit points
+
+Decided: hit points come from **race, then CON, then level**, in that order of
+weight, with some way to buy more.
+
+Proposed: race (16 to 32) + 3 × CON modifier + 1 for each level after the
+first. The way to buy more was "+3 for each Toughness rank"; since then it has
+become talents in Endurance, which now give temporary hit points and better
+Recoveries instead. Whether any talent raises the maximum is open.
+
+### Stats
+
+- Decided: each talent has at most one stat. Its modifier is added to a
+  **roll**: an attack, a spell's save difficulty, or damage. It never sets a
+  count, such as rounds, feet or number of foes.
+- Decided: it is the stat's modifier alone, with nothing added for level.
+- Decided: magic trees use INT, WIS and CHA only, and nearly always the same
+  one through a tree.
+- Proposed: "damage" includes making a hit do less. Healing, temporary hit
+  points, the hit points of walls and constructs, and three checks (*Bind Your
+  Own*, *Surgery*, *Unravel*) use the stat as well.
+- 30 of the 208 talents have no stat: mostly passives, movement and flat
+  bonuses.
+
+## Combat
+
+### Evasion and armour
+
+Decided:
+
+- **AC means evasion**: how hard you are to hit.
+- **Armour reduces damage by a roll** on each hit, and can stop a hit
+  completely.
+- Light armour rolls 1d4, medium 1d8, plate 2d8. Each weight has lighter
+  pieces with less protection and less Burden, so that training in a weight is
+  never wasted.
+
+| Weight | Piece | Armour die | Burden |
+|---|---|---|---|
+| Light | Leather | 1d4 | 2 |
+| Light | Studded leather | 1d6 | 3 |
+| Medium | Chain shirt | 1d6 | 5 |
+| Medium | Breastplate | 1d8 | 6 |
+| Heavy | Ring mail | 1d10 | 7 |
+| Heavy | Chain mail | 2d6 | 9 |
+| Heavy | Plate | 2d8 | 12 |
+
+The dice for leather, breastplate and plate are decided; the other pieces and
+all the Burden numbers are proposed. Also proposed: DEX counts towards evasion
+up to +4 in light armour, +2 in medium and not at all in heavy.
+
+### Burden
+
+Decided: one number drives every armour penalty.
+
+> penalty = Burden − STR modifier − training, never below 0
+
+- Decided: it lowers **spell attacks, the save difficulty of spells, and
+  concentration**, each by the full penalty. A spell uses its stat's modifier
+  minus the penalty.
+- Decided: it also affects AC, speed, stealth and some talents. No armour at
+  all is the only way to be entirely free of it, so light armour has some too.
+- Decided: talents reduce it (the Armour tree).
+- Proposed: stealth loses 1 for each point, and AC loses 1 and speed 5 ft for
+  every 3 full points.
+
+### The dice ladder
+
+Decided: damage and armour share one ladder. Effects move a die up or down it
+by steps, instead of adding or cancelling.
+
+> 1 → 1d4 → 1d6 → 1d8 → 2d4 → 1d10 → 1d12 → 2d6 → …
+
+- The small steps are intended: they leave room for many modest upgrades. Two
+  dice are preferred to one large one, because they swing less.
+- Proposed above 2d6: 2d8, 4d4, 2d10, 2d12, 4d6.
+- Proposed: no roll moves more than 4 steps in total.
+- From 1d8, a step down costs a full point on average and a step up adds half
+  a point. "Damage down 1 step" is therefore a real price for a 1d8 weapon,
+  but a small one for a 2d6 weapon. To be checked in testing.
+
+### Attacks
+
+- The attack roll itself is the same as in 5e: d20 plus a bonus against AC. What
+  is new comes after a hit: armour rolls against the damage, and tags and dice
+  steps replace damage types and resistances.
+- Decided: a character has **one attack that improves**, and can be split,
+  instead of more attacks each turn.
+- Decided: **one technique per turn**. A talent that includes an attack is
+  the turn's attack.
+- Agreed as the level 1 baseline for the "half is blocked" target: a sword at
+  +7 to hit for 1d8 + 7, a greatsword at +7 for 2d8 + 6.
+- Open: where skill comes from. See the first open question.
+
+### Magic
+
+- Decided: everything needs a roll. A spell is an attack roll or a save.
+- Decided: concentration is a **CON save, less the Burden penalty**.
+- Proposed: its difficulty is 10, or the damage that got through armour if
+  that is higher. A hit that armour stops completely needs no save.
+
+### Tags
+
+Decided: there are no damage types to add up. A hit is one roll and one
+number. A **tag** on it says what else it does. Plain weapons carry no tag.
+Tags have levels, up to 3. Two tags on one hit should be very rare.
+
+| Tag | Effect | Leaves behind |
+|---|---|---|
+| Fire | damage up 2 / 3 / 4 steps against no or light armour, up 1 otherwise | Burning |
+| Cold | damage up 1 / 1 / 2 steps | Chilled |
+| Storm | metal armour down 2 steps at every level | nothing / Jolted / Stunned, on a failed save |
+| Radiant | damage up 2 / 3 / 4 steps against undead and fiends | Exposed, undead and fiends only |
+| Venom | no extra damage | doses of Poisoned |
+| Shadow | no extra damage | Hexed |
+
+Fire, storm's armour effect, and the general idea of cold and venom are
+decided. The remaining numbers are proposed.
+
+### Conditions
+
+Decided: a condition is a word with **one fixed meaning**. Any complexity
+belongs to its source. Conditions grow by lasting longer, not by getting
+stronger. Poisoned is the exception.
+
+| Condition | Meaning | Status |
+|---|---|---|
+| Burning | 1d4 damage at the start of your turn, until put out | proposed |
+| Bleeding | 1d4 damage at the end of any turn in which you move or attack | proposed |
+| Chilled | 5 ft slower | decided |
+| Poisoned | 1 damage each turn, which does not stack, and −1 to rolls for each dose, up to 5 | decided |
+| Hexed | −2 to spell rolls | proposed |
+| Exposed | can't hide or be healed | proposed |
+| Jolted | move or act on your next turn, not both | proposed |
+| Stunned | lose your next turn; never two rounds running | proposed |
+| Taunted | −2 to hit anyone but the one who taunted you | proposed |
+| Prone | as in 5e | proposed |
+| Open | **not defined yet** | open |
+
+Proposed: a repeat resets the duration and never adds to it. A save shakes off
+one dose of poison, and ignores the poison penalty.
+
+### Helping an ally
+
+- Decided: several allies' bonuses may land on one hit, since each gave up an
+  action for it, but the total may need holding down.
+- Proposed: the largest bonus counts in full and each further one adds 1.
+- Open: whether helping should be worth less than attacking.
+
+## Rest, healing and wounds
+
+Decided:
+
+- **Hit points carry over** between fights. No healing is free.
+- Each character has a daily supply of **Recoveries**, regained on a long
+  rest. One Recovery restores hit points **or** treats a wound, as the player
+  chooses, with no roll.
+- **The healer is a role, not only a medic.** Their talents make other
+  people's Recoveries better, and those improvements add up.
+- A **critical hit may cause a wound**, on a failed opposed save. A wound is
+  −1 to all d20 rolls. Special ones, such as a festering wound, do more.
+- A **grievous wound**, from special weapons or talents, needs two Recoveries
+  or a saving throw.
+- Talents work on both sides, to cause wounds and to resist them, so the
+  danger doesn't fade at high level.
+
+Proposed: 2 Recoveries a day before talents, each worth a quarter of maximum
+hit points; wounds stack to −3, and wounds with poison never pass −5; no talent
+ever makes anyone immune.
+
+## Talents
+
+### Kinds
+
+Decided.
+
+| Kind | Use |
+|---|---|
+| Core | at will: an attack, an improvement to one, a summoning, or a penalty on a foe |
+| Free | at will, but always with a trade-off |
+| Activated | once per short rest |
+| Long rest | once per long rest |
+| Passive | always on; one or two in a tree, the better one at a higher tier |
+
+A summoning has a strict limit, often one creature at a time.
+
+### Shape of a tree
+
+Decided: 13 talents. Tier 1 is a shared pair. Three branches, by theme (for
+example damage, defence and utility), run through tiers 2, 3 and 4. Tier 5 is
+a shared pair. Each tree has one low-power core talent and at least one
+stronger one.
+
+### Links between trees
+
+Decided:
+
+- A linked talent gets its **full effect** with a number of ranks in **one**
+  other tree. Without them it still works, with a smaller effect.
+- No two talents in a tree name the same partner.
+- **Weapon trees take no part**: they ask for nothing and nothing asks for
+  them.
+
+Proposed: a rank is one talent taken in that tree, of any tier. A link needs 1
+at tier 2, 2 at tier 4 and 3 at tier 5. Each of the other 12 trees has seven
+links and is named exactly seven times.
+
+### The trees
+
+| Group | Trees |
+|---|---|
+| Weapons | Swords, Polearms, Heavy Weapons, Ranged |
+| Arms and fieldcraft | Guard, Armour, Endurance, Motion, Shadow, Command, Artifice |
+| Magic | Mending, Warding, Elements, Veiling, Calling |
+
+The weapon trees are meant to feel different (decided):
+
+| | Swords | Polearms | Heavy Weapons |
+|---|---|---|---|
+| Offence | bleeding | punishing an approach | getting past armour |
+| Defence | maneuver: parry and riposte | keeping them away | staggering them |
+| Movement | mobile | static | bursts |
+
+### Reactions
+
+Decided: the ruleset adds **no new reactions**, automatic or prompted. Where a
+talent answers something a foe did, it does so on your own turn. A reaction
+version of *Receive Charge* is on the idea board.
+
+## Rulesets in the product
+
+Decided:
+
+- The ruleset belongs to the **campaign and the character** at the least.
+- It is chosen at the **very first step** of making a character, at level 1
+  only.
+- The same setting would separate 5e 2014 from 5e 2024 if we want that.
+
+Proposed:
+
+- It never changes afterwards. Characters and campaigns made before it count
+  as 5e.
+- A campaign's ruleset locks once a character has joined. A character made
+  from inside a campaign takes the campaign's.
+- A character can join only a campaign that accepts its ruleset. This is a
+  refusal, unlike the other campaign rules, which only warn the GM.
+- A campaign stores a list of accepted rulesets, with one entry for now, so
+  that 2014 and 2024 could share a table later.
+- A scene takes its ruleset from its campaign.
+- The ruleset needs its own internal name. `graywatch` already marks our
+  original content, most of which is for 5e.
+
+| Content | 5e | Graywatch |
+|---|---|---|
+| Classes, subclasses, spells, feats | yes | no, talents replace them |
+| Uploaded homebrew classes | yes | no, at first |
+| Races, backgrounds | yes | yes, with hit points for each race |
+| Weapons, armour | yes | yes, with armour dice and Burden |
+| Magic items | yes | judged item by item |
+| Monsters | yes | yes, converted when placed |
+| Maps, pictures, tokens, lore | shared | shared |
+
+## Building it
+
+All proposed.
+
+### Engine
+
+The engine keeps its shape: intents, events, one pure package. Most of the
+map, movement, fog, turns, dice prompts and log stays as it is.
+
+- **Talents are data.** Each is a list of shared steps (attack, save, push,
+  give a condition, move, heal and so on), run by one `talent.use` intent. A
+  few need their own code (*Turncoat*, *Unravel*, *Doorway*). Some are mainly
+  for the GM to rule on (*Borrowed Face*, *Grand Illusion*).
+- **Armour** is rolled where damage is applied, and recorded in the damage
+  event beside the dice, so the log can show it and a replay never rolls.
+- **Concentration** is already a CON save in `dealDamage`; its bonus and
+  difficulty change.
+- **Conditions** are a closed list today. The new ones join it, and Poisoned
+  needs a count.
+- **Characters** get a builder of their own that produces the same sheet shape
+  as `deriveSheet`, so tokens, the side sheet and the action bar can be
+  reused.
+- **Monsters** (227 today) are converted by formula when placed, turning part
+  of their AC into an armour die. Odd results are corrected by hand.
+
+### Client
+
+A talent tree page for making and levelling a character, close to the mocks:
+badges for the kind of talent, colour only for links. Talents in the action
+bar with their remaining uses. Wounds and Recoveries on the sheet and in the
+rest window. Help pages for the ruleset.
+
+### Balance
+
+The demo battle's bot already plays whole fights through the real engine. Once
+it can use talents, it can play thousands of them, so the balance tests run
+the actual game. Targets:
+
+- about half of all damage blocked at equal skill;
+- fights of about 5 rounds between equals, at every level;
+- no armour weight clearly best, and each best somewhere.
+
+### Order
+
+1. The ruleset setting, evasion, armour rolls, hit points and monsters, with
+   no talents. Bot fights check the numbers.
+2. Swords, Armour and Elements: weapons, Burden, spells and links.
+3. The tree page.
+4. Wounds, Recoveries and Mending.
+5. The other 12 trees, a few at a time.
+
+It stays hidden from players until it is ready.
+
+## Open questions
+
+The first four block step 1 or 2.
+
+1. **Where does skill come from?** The early design gave each rank +1 to hit
+   and damage, and defence ranks +1 AC. Now that ranks are simply talents
+   taken, and talents add only a stat modifier, **nothing makes a level 12
+   character hit more often than a level 1**. The baseline of +7 at level 1
+   also needs about 3 more than a good stat gives. Recoveries and the wound
+   save were counted in ranks too.
+2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
+   Cut* use it, but it has no meaning of its own yet.
+3. **How does a save work?** The cards say "their roll against yours", while
+   the agreed term is a save difficulty. The cards also don't say which stat
+   the target saves with.
+4. **Does armour reduce spell damage, and what does a critical hit do to
+   armour?** Both once skipped it, which "no straight cancels" now rules out.
+5. Which classes are there, and what are their focuses?
+6. Does any talent raise maximum hit points?
+7. Is helping an ally worth less than attacking, and how do bonuses stack?
+8. How do magic items carry over?
+9. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
+   Stroke* are the first to test. *Spirit Claws* may be too weak.
