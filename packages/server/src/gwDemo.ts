@@ -47,9 +47,8 @@ export const GW_DEMO_FOES: GwDemoCharacter[] = [
 ];
 
 /**
- * By level, one raider more for whoever plays a hero, to make more of a fight
- * of it. How often each side wins is in docs/graywatch-ruleset.md.
- * A GM runs the four alone, against odds of their own.
+ * The fifth raider, by level. How often each side wins is in
+ * docs/graywatch-ruleset.md.
  */
 export const GW_DEMO_MORE: Record<number, GwDemoCharacter> = {
   3: who('assassin', 'Whisper', 'pardin', 'pardin-assassin', [13, 9], 'Assassin: a short sword from where you are not looking'),

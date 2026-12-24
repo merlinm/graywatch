@@ -69,7 +69,7 @@ describe('the Graywatch demo', () => {
         const w = (await demoWorld(pool, campaignId, sceneId))!;
         const all = Object.keys(w.scene.tokens).map((id) => creatureOf(w, id)!);
         const mine = all.filter((c) => c.controller === String(ids.Alice)).map((c) => c.name);
-        const foes = [...GW_DEMO_FOES, ...(side === 'player' ? [GW_DEMO_MORE[level]!] : [])].map((c) => c.plan.name);
+        const foes = [...GW_DEMO_FOES, GW_DEMO_MORE[level]!].map((c) => c.plan.name);
         expect(all.filter((c) => c.side === 'party').map((c) => c.name)).toEqual(GW_DEMO_PARTY.map((c) => c.plan.name));
         expect(all.filter((c) => c.side === 'foe').map((c) => c.name)).toEqual(foes);
         expect(mine).toEqual(side === 'player' ? [GW_DEMO_PARTY[0]!.plan.name] : foes);

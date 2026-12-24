@@ -186,7 +186,7 @@ export async function startDemo(pool: pg.Pool, accountId: number, side: DemoSide
 
   /* The raiders in the ruin, and the fight: everyone in it, initiative rolled. By the Graywatch ruleset they are characters too, the GM's. */
   const raiders: string[] = [];
-  const band = level ? [...GW_DEMO_FOES, ...(side === 'player' ? [GW_DEMO_MORE[level]!] : [])] : [];
+  const band = level ? [...GW_DEMO_FOES, GW_DEMO_MORE[level]!] : [];
   for (const c of band) raiders.push(String(await enter(byGraywatch(c, level!), gm, true)));
   if (!level)
     for (const [i, m] of DEMO_MONSTERS.entries()) {
