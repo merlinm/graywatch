@@ -85,6 +85,19 @@ export interface Home {
   }[];
 }
 
+/** Whether the account is in a campaign of the Graywatch ruleset, and so may see it. */
+export const playsGraywatch = async (db: Db, accountId: number): Promise<boolean> =>
+  (
+    await db.query<{ yes: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM gw.campaign_member m
+         JOIN gw.campaign c ON c.campaign_id = m.campaign_id
+         WHERE m.account_id = $1 AND c.settings->>'ruleset' = 'talents') AS yes`,
+      [accountId],
+    )
+  ).rows[0]!.yes;
+
 /** A stored ruleset, as a view carries it: nothing for 5e. */
 const played = (r: string | null): { ruleset?: 'talents' } => (r === 'talents' ? { ruleset: r } : {});
 

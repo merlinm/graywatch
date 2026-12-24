@@ -105,7 +105,7 @@ import { authUrl, exchange, SignInError, type GoogleOptions } from './google';
 import { libraryMap, libraryMapFile, MAP_LIBRARY } from './mapLibrary';
 import { DEMO_ABOUT } from './demo';
 import { demoBot } from './demoBot';
-import { demoOf, demoParty, startDemo } from './demoCampaign';
+import { demoOf, demoParty, gwDemo, startDemo } from './demoCampaign';
 import {
   createStoredMap,
   MapSaveError,
@@ -132,6 +132,7 @@ import {
   hiddenIds,
   home,
   invitePreview,
+  playsGraywatch,
   redactScene,
   sceneRead,
   scenesOfCharacter,
@@ -780,14 +781,22 @@ export function createGateway(opts: GatewayOptions): Gateway {
       return send(res, 200, { numbersAt: v });
     }
     /* The account's demo battle, if it has one, and the characters it can play. */
-    if (route === 'GET /demo') return send(res, 200, { demo: await demoOf(pool, accountId), party: demoParty(), about: DEMO_ABOUT });
+    if (route === 'GET /demo') {
+      const graywatch = isAdmin(req) || (await playsGraywatch(pool, accountId));
+      return send(res, 200, { demo: await demoOf(pool, accountId), party: demoParty(), about: DEMO_ABOUT, ...(graywatch ? { graywatch: gwDemo() } : {}) });
+    }
     /* A new demo battle in place of any old one: as the GM, or as a player playing the character picked. */
     if (route === 'POST /demo') {
       const b = await readJson(req);
       if (b.side !== 'player' && b.side !== 'gm') throw new HttpError(400, 'invalid', 'side is player or gm');
       const pick = b.side === 'player' ? b.pick : 0;
-      if (!Number.isInteger(pick) || (pick as number) < 0 || (pick as number) >= demoParty().length) throw new HttpError(400, 'invalid', 'no such character');
-      const demo = await startDemo(pool, accountId, b.side, pick as number);
+      if (b.ruleset !== undefined && b.ruleset !== 'talents') throw new HttpError(400, 'invalid', 'no such ruleset');
+      const gw = b.ruleset ? gwDemo() : null;
+      if (gw && !gw.levels.includes(b.level as number)) throw new HttpError(400, 'invalid', `level is one of ${gw.levels.join(', ')}`);
+      if (gw && !isAdmin(req) && !(await playsGraywatch(pool, accountId))) throw new HttpError(403, 'forbidden', 'the Graywatch ruleset is not open yet');
+      if (!Number.isInteger(pick) || (pick as number) < 0 || (pick as number) >= (gw?.party ?? demoParty()).length)
+        throw new HttpError(400, 'invalid', 'no such character');
+      const demo = await startDemo(pool, accountId, b.side, pick as number, gw ? (b.level as number) : undefined);
       bot?.poke(demo.campaignId, demo.sceneId, true);
       return send(res, 200, demo);
     }

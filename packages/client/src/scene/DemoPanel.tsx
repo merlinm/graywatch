@@ -8,7 +8,7 @@
 import { isAlive, type Board } from '@graywatch/engine';
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
-import { PartyPicker, type Demo, type DemoInfo } from '../home/Welcome';
+import { DemoRules, newDemo, PartyPicker, type Demo, type DemoInfo } from '../home/Welcome';
 
 /** The account's demo, if this scene is it. */
 export function useDemo(campaignId: number, sceneId: number): DemoInfo | null {
@@ -60,6 +60,11 @@ export function DemoHint({ demo, name, onHelp }: { demo: Demo; name: string | nu
         <ul>
           <li>Drag your token to move; the shading shows how far you can still go.</li>
           <li>Drag onto a raider to walk up and strike it, or pick an attack or spell on the left and then click its target.</li>
+          {demo.ruleset && (
+            <li>
+              Your talents are on the left, under Actions, each with what it does. Each turn has one action, for an attack or for a talent that takes one.
+            </li>
+          )}
           <li>
             <b>End turn</b> when you are done. Your friends and the raiders play themselves, a moment apart.
           </li>
@@ -84,13 +89,16 @@ export function DemoEnd({ info, outcome, onClose, onExplore }: { info: DemoInfo;
   const demo = info.demo!;
   const [pick, setPick] = useState(demo.pick ?? 0);
   const [picking, setPicking] = useState(false);
+  /* The same rules and level again, unless changed; null: 5e. */
+  const [level, setLevel] = useState<number | null>(demo.ruleset ? (demo.level ?? info.graywatch?.levels[0] ?? null) : null);
+  const party = ((level !== null && info.graywatch) || info).party;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const start = async (side: 'player' | 'gm', p = pick) => {
     setBusy(true);
     setError(null);
     try {
-      const d = await api<Demo>('POST', '/demo', side === 'player' ? { side, pick: p } : { side });
+      const d = await api<Demo>('POST', '/demo', newDemo(side, p, level ?? undefined));
       location.hash = `#/scene/${d.campaignId}/${d.sceneId}`;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not set up the battle; try again.');
@@ -117,13 +125,26 @@ export function DemoEnd({ info, outcome, onClose, onExplore }: { info: DemoInfo;
       <div className="hp-modal welcome-modal demo-end" role="dialog" aria-label={title}>
         <h2>{title}</h2>
         <p>{words}</p>
+        {info.graywatch && (picking || level !== null) && (
+          <DemoRules
+            levels={info.graywatch.levels}
+            level={level}
+            onLevel={(l) => {
+              if ((l === null) !== (level === null)) {
+                setPick(0);
+                setPicking(true);
+              }
+              setLevel(l);
+            }}
+          />
+        )}
         {picking ? (
           <>
             <p className="small">Pick one of the party to play; the others and the raiders are played for you.</p>
-            <PartyPicker party={info.party} pick={pick} onPick={setPick} />
+            <PartyPicker party={party} pick={pick} onPick={setPick} />
             <div className="welcome-actions">
               <button className="primary" disabled={busy} onClick={() => void start('player')}>
-                Play {info.party[pick]?.name.split(' ')[0]}
+                Play {party[pick]?.name.split(' ')[0]}
               </button>
               <button className="link" disabled={busy} onClick={() => setPicking(false)}>
                 Back
@@ -133,7 +154,7 @@ export function DemoEnd({ info, outcome, onClose, onExplore }: { info: DemoInfo;
         ) : (
           <div className="welcome-actions">
             <button className="primary" autoFocus disabled={busy} onClick={() => void start(demo.side)}>
-              Play again{gm ? ' as the GM' : ` as ${info.party[demo.pick ?? 0]?.name.split(' ')[0] ?? 'before'}`}
+              Play again{gm ? ' as the GM' : ` as ${party[pick]?.name.split(' ')[0] ?? 'before'}`}
             </button>
             {gm ? (
               <button disabled={busy} onClick={() => setPicking(true)}>

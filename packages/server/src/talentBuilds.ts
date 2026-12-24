@@ -3,7 +3,17 @@
  * tests: made through the same steps a player takes (choices, points, levels).
  */
 
-import { deriveSheet, SRD_CONTENT, talents, type Ability, type CharacterBuild, type CharacterState, type Rng } from '@graywatch/engine';
+import {
+  deriveSheet,
+  SRD_CONTENT,
+  talents,
+  type Ability,
+  type CharacterBuild,
+  type CharacterIntent,
+  type CharacterState,
+  type LevelHp,
+  type Rng,
+} from '@graywatch/engine';
 import { madeCharacter } from './arena';
 
 export interface Plan {
@@ -68,7 +78,14 @@ function filled(build: CharacterBuild): CharacterBuild {
   throw new Error(`${build.details.name}: too many choices`);
 }
 
-export function talentCharacter(id: string, plan: Plan, level: number, rng: Rng): CharacterState {
+/** How a plan becomes a character of this level: its build at level 1, the levels gained, and what is done after them. */
+export interface TalentSteps {
+  build: CharacterBuild;
+  levels: { choices: Record<string, string[]>; hp: LevelHp }[];
+  then: CharacterIntent[];
+}
+
+export function talentSteps(plan: Plan, level: number): TalentSteps {
   const classId = talents.talentClassId(plan.cls);
   const base = Object.fromEntries(plan.scores.map((a, k) => [a, ARRAY[k]!])) as Record<Ability, number>;
   const race = plan.race.includes(':') ? plan.race : `srd51:race:${plan.race}`;
@@ -94,12 +111,10 @@ export function talentCharacter(id: string, plan: Plan, level: number, rng: Rng)
   const focuses = talents.focusesOf(classId, plan.focus);
   /* Two of the same light weapon: one in each hand, as a player would ready them. */
   const pair = plan.weapons[0] === plan.weapons[1] ? plan.weapons.map((w) => `srd51:weapon:${w}`) : undefined;
-  return madeCharacter(
-    id,
+  return {
     build,
-    Array.from({ length: level - 1 }, () => ({ choices: {}, hp: 'average' as const })),
-    rng,
-    [
+    levels: Array.from({ length: level - 1 }, () => ({ choices: {}, hp: 'average' as const })),
+    then: [
       { type: 'character.talents', talents: buy(plan.wants, focuses, level) },
       ...(plan.hand || pair
         ? [
@@ -115,5 +130,10 @@ export function talentCharacter(id: string, plan: Plan, level: number, rng: Rng)
           ]
         : []),
     ],
-  );
+  };
+}
+
+export function talentCharacter(id: string, plan: Plan, level: number, rng: Rng): CharacterState {
+  const { build, levels, then } = talentSteps(plan, level);
+  return madeCharacter(id, build, levels, rng, then);
 }

@@ -35,12 +35,25 @@ export interface Demo {
   side: 'player' | 'gm';
   /** As a player: which of the party is theirs. */
   pick?: number;
+  /** Missing: 5e. */
+  ruleset?: 'talents';
+  /** By the Graywatch ruleset: everyone's level. */
+  level?: number;
 }
 export interface DemoInfo {
   demo: Demo | null;
   party: { pick: number; name: string; role: string }[];
   about: string;
+  /** The battle by the Graywatch ruleset, for those who may see it. */
+  graywatch?: { party: DemoInfo['party']; about: string; levels: number[] };
 }
+
+/** What a new battle asks the server for. */
+export const newDemo = (side: Demo['side'], pick: number, level?: number) => ({
+  side,
+  ...(side === 'player' ? { pick } : {}),
+  ...(level ? { ruleset: 'talents' as const, level } : {}),
+});
 
 /** The ready-made party, to choose one to play. */
 export function PartyPicker({ party, pick, onPick }: { party: DemoInfo['party']; pick: number; onPick: (pick: number) => void }) {
@@ -57,12 +70,39 @@ export function PartyPicker({ party, pick, onPick }: { party: DemoInfo['party'];
   );
 }
 
+/** Which rules the battle is played by, and by the Graywatch ones, at which level. `level`: null is 5e. */
+export function DemoRules({ levels, level, onLevel }: { levels: number[]; level: number | null; onLevel: (level: number | null) => void }) {
+  return (
+    <div className="welcome-rules">
+      <label>
+        Ruleset{' '}
+        <select value={level === null ? '' : 'talents'} onChange={(e) => onLevel(e.target.value ? levels[0]! : null)}>
+          <option value="">5e</option>
+          <option value="talents">Graywatch</option>
+        </select>
+      </label>
+      {level !== null && (
+        <label>
+          Level{' '}
+          <select value={level} onChange={(e) => onLevel(Number(e.target.value))}>
+            {levels.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) => void }) {
   const [hide, setHide] = useState(false);
   const [info, setInfo] = useState<DemoInfo | null>(null);
   /* Choosing a side for a new demo: shown at once when there is none, after "Start over" when there is. */
   const [choosing, setChoosing] = useState(false);
   const [pick, setPick] = useState(0);
+  /* By the Graywatch ruleset, everyone's level; null: 5e. */
+  const [level, setLevel] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -81,7 +121,7 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
     setBusy(true);
     setError(null);
     try {
-      enter(await api<Demo>('POST', '/demo', side === 'player' ? { side, pick } : { side }));
+      enter(await api<Demo>('POST', '/demo', newDemo(side, pick, level ?? undefined)));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not set up the battle; try again.');
       setBusy(false);
@@ -95,6 +135,7 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
   const demo = info?.demo ?? null;
   /* First the choice, battle or campaigns, side by side and alike; the battle's details only once it is chosen. */
   const [battle, setBattle] = useState(false);
+  const offer = (level !== null && info?.graywatch) || info;
   const picking = info && info.party.length > 0 && (choosing || !demo);
   return (
     <div className="hp-backdrop ask-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && void close()}>
@@ -119,11 +160,12 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
         ) : (
           <section className="welcome-demo">
             <h3>Try a battle</h3>
-            {info?.about && <p className="muted">{info.about}</p>}
+            {offer?.about && <p className="muted">{offer.about}</p>}
             {demo && !choosing && (
               <div className="welcome-actions">
                 <button className="primary" autoFocus onClick={() => enter(demo)}>
-                  Continue the battle ({demo.side === 'gm' ? 'as the GM' : 'as a player'})
+                  Continue the battle ({demo.ruleset ? `Graywatch${demo.level ? `, level ${demo.level}` : ''}, ` : ''}
+                  {demo.side === 'gm' ? 'as the GM' : 'as a player'})
                 </button>
                 <button onClick={() => setChoosing(true)}>Start over…</button>
                 <button className="link" onClick={() => setBattle(false)}>
@@ -137,10 +179,20 @@ export function Welcome({ me, onClose }: { me: Me; onClose: (changed: boolean) =
                   Play one of the party: the others and the raiders are played for you. Or run the raiders as the GM, with the party played for you.
                   {demo && ' Starting over throws away the battle you have.'}
                 </p>
-                <PartyPicker party={info.party} pick={pick} onPick={setPick} />
+                {info.graywatch && (
+                  <DemoRules
+                    levels={info.graywatch.levels}
+                    level={level}
+                    onLevel={(l) => {
+                      if ((l === null) !== (level === null)) setPick(0);
+                      setLevel(l);
+                    }}
+                  />
+                )}
+                <PartyPicker party={offer!.party} pick={pick} onPick={setPick} />
                 <div className="welcome-actions">
                   <button className="primary" disabled={busy} onClick={() => void start('player')}>
-                    Play {info.party[pick]?.name.split(' ')[0]}
+                    Play {offer!.party[pick]?.name.split(' ')[0]}
                   </button>
                   <button disabled={busy} onClick={() => void start('gm')}>
                     Run it as the GM

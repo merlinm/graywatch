@@ -16302,6 +16302,12 @@ a.hm-name:hover {
   margin: 0 0 4px;
   color: #7a1f12;
 }
+.welcome-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0;
+}
 .welcome-party {
   display: grid;
   gap: 4px;

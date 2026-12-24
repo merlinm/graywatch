@@ -596,6 +596,14 @@ Settled while building, and open to change:
 - A **long rest** gives back all hit points, talents and Recoveries. Wounds stay
   until a Recovery treats them.
 - Areas catch foes only, never friends.
+- **The demo battle** can be fought by these rules too, by those who see the
+  ruleset: knight, breaker, archer and mender against captain, duelist, dancer
+  and elementalist, at level 3, 6 or 12 (`packages/server/src/gwDemo.ts`).
+  - It is meant to be a challenge, as the bots don't play well. Whoever plays a
+    hero meets a fifth raider: an assassin at 3, a mender at 6, a spellguard at
+    12. Played by bots on both sides, the party wins about 25%, 42% and 25%.
+  - A GM runs the four raiders alone. Bots win that 40%, 10% and 13% of the time.
+  - Foes that are characters show players how hurt they are, not hit points.
 - Hiding is d20 + Stealth against the sharpest foe's passive Perception, with
   disadvantage in noisy armour.
 - Talents on several targets, and magic, roll at once, with no roll prompts.

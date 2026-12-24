@@ -991,6 +991,8 @@ export function ScenePage({
   }, [rawBoard]);
   gmRef.current = gm;
   const mineC = useCallback((c: Creature) => gm || c.controller === String(me.accountId), [gm, me.accountId]);
+  /* How hurt it is, not its hit points: a monster, and by the Graywatch ruleset, whose foes are characters, a foe that is not one's own. */
+  const foeHp = (c: Creature) => c.kind === 'monster' || (!!c.talents && c.side === 'foe' && !mineC(c));
   const mine = useCallback((id: string) => !!board?.creatures[id] && mineC(board.creatures[id]!), [board, mineC]);
   /* A reaction is answered by the creature's player; the GM answers for creatures no player controls. */
   const answersFor = useCallback(
@@ -1009,7 +1011,7 @@ export function ScenePage({
   const demoOver = demo ? demoOutcome(fullBoard) : null;
   const [demoEndShut, setDemoEndShut] = useState(false);
   const demoActive = demo && activeId ? fullBoard?.creatures[activeId] : undefined;
-  const demoMyMove = !!demoActive && (demo!.demo!.side === 'gm' ? demoActive.kind === 'monster' : demoActive.controller === String(me.accountId));
+  const demoMyMove = !!demoActive && (demo!.demo!.side === 'gm' ? demoActive.side === 'foe' : demoActive.controller === String(me.accountId));
   /* The account's choice: in a fight, a creature's damage and healing numbers rise under its tile in the turn order, not on the map. */
   const numbersOnStrip = me.numbersAt === 'initiative' && !!combat;
   const onStrip = (f: Fx) => f.kind === 'float' && !!combat?.order.includes(f.creatureId) && !!board?.creatures[f.creatureId];
@@ -1709,7 +1711,7 @@ export function ScenePage({
     () => ({
       name: (id) => board?.creatures[id]?.name ?? (fullBoard?.creatures[id] ? 'something' : (view?.characters[id]?.sheet?.name ?? 'someone')),
       who: (userId) => view?.members.find((m) => String(m.accountId) === userId)?.displayName ?? 'someone',
-      exactHp: (id) => gm || (!!board?.creatures[id] && board.creatures[id].kind !== 'monster'),
+      exactHp: (id) => gm || (!!board?.creatures[id] && !foeHp(board.creatures[id])),
     }),
     [board, fullBoard, view, gm],
   );
@@ -2707,7 +2709,7 @@ export function ScenePage({
         items.push({ label: t.art ? 'Change picture…' : 'Add picture…', run: () => void setPortrait(t.id, false) });
       items.push({ label: 'Ping it', run: () => feed.current?.mark(t.pos) });
       const dist = who && !self ? `${distanceFt(who, t)} ft from ${who.name}` : undefined;
-      return { title: t.name, subtitle: [gm || t.kind !== 'monster' ? null : hpBand(t).label, dist].filter(Boolean).join(' · ') || undefined, items };
+      return { title: t.name, subtitle: [gm || !foeHp(t) ? null : hpBand(t).label, dist].filter(Boolean).join(' · ') || undefined, items };
     }
     const plan = who ? planPath(who.id, menu.p) : null;
     const items: MenuItem[] = [
@@ -3539,7 +3541,7 @@ export function ScenePage({
             fx={numbersOnStrip ? fx.filter((f) => !onStrip(f)) : fx}
             fog={fog}
             marks={marks.map((m) => ({ ...m, color: MARK_COLORS[memberIndex(m.accountId) % MARK_COLORS.length]! }))}
-            exactHp={(c) => gm || c.kind !== 'monster'}
+            exactHp={(c) => gm || !foeHp(c)}
             clock={scene.clock}
             canDrag={(id) => (freeHand || mine(id)) && (!action || action.kind === 'attack')}
             moveLocked={lockedWalking}
@@ -4061,7 +4063,7 @@ export function ScenePage({
               </button>
               <b>{inspected.name}</b>
               <div className="muted">
-                {gm || inspected.kind !== 'monster' ? `${inspected.hp}/${inspected.maxHp} HP · AC ${inspected.ac}` : hpBand(inspected).label}
+                {gm || !foeHp(inspected) ? `${inspected.hp}/${inspected.maxHp} HP · AC ${inspected.ac}` : hpBand(inspected).label}
                 {inspected.conditions.length ? ` · ${inspected.conditions.join(', ')}` : ''}
               </div>
               {actor && actor.id !== inspected.id && (
