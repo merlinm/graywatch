@@ -135,17 +135,19 @@ it.
 | Greatsword | 2d6 | 2d8 | 4d4 | 2d10 | 2d12 | 3d10 |
 
 A fighter at tier 5 with a stat of +4, against 30 hit points in plate with
-Defence 5, needs about 3.4 rounds with a greatsword, 4.1 with a greataxe and
-6.6 with a longsword, using plain attacks. Three to four rounds for the
+an AC of 10, needs about 3.2 rounds with a greatsword, 3.9 with a greataxe and
+6.3 with a longsword, using plain attacks. Three to four rounds for the
 specialist is about right.
 
 - Proposed: spells grow the same way with their school's tier.
 
 ### Defence
 
-Proposed: one number for each character, the highest tier taken in the best of
-Guard, Armour, Motion, Endurance and Warding (0 to 5). It is added to AC and
-to all saves. Only the best tree counts.
+- Decided: **nothing raises AC or saves automatically.** Defence is DEX plus
+  what specific talents give.
+- So accuracy grows with tiers and evasion does not, unless a character picks
+  talents for it. Which talents, and how much, is part of the deep review of
+  talents (see the backlog below).
 
 ## Combat
 
@@ -288,7 +290,7 @@ Decided:
   people's Recoveries better, and those improvements add up.
 - A **critical hit may cause a wound**, on a failed opposed save. A wound is
   −1 to all d20 rolls. Special ones, such as a festering wound, do more.
-  Proposed save: d20 + CON + Defence, against 10 + the attacker's Mastery.
+  Proposed save: d20 + CON, against 10 + the attacker's Mastery.
 - A **grievous wound**, from special weapons or talents, needs two Recoveries
   or a saving throw.
 - Talents work on both sides, to cause wounds and to resist them, so the
@@ -516,8 +518,10 @@ It stays hidden from players until it is ready.
 
 The first five block step 1 or 2.
 
-1. **Is Defence right as proposed?** It decides how AC and saves grow, and
-   which trees count towards it.
+1. **Is Mastery too high now that evasion doesn't grow with it?** At 2 + the
+   highest tier, a tier 5 attacker hits light armour 90% of the time and heavy
+   95%. Mastery equal to the tier alone (1 to 5) would give 60% at tier 1 and
+   80% at tier 5 against light armour.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
 3. **How does a save work?** The cards say "their roll against yours", while
@@ -541,3 +545,8 @@ The first five block step 1 or 2.
     Stroke* are the first to test. *Spirit Claws* may be too weak.
 13. Is the world **mouse-sized**? An idea so far. It would decide the races,
     the monsters, the campaigns and what the distances on the map mean.
+
+## Backlog
+
+- **Deep review of all 208 talents**, not done yet. The list is a draft. The
+  review also settles which talents raise AC and saves.
