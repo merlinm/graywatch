@@ -171,6 +171,8 @@ specialist is about right.
 - Decided: **Motion's at will attacks add damage on a hit** instead of costing
   it, and their effect needs the hit too. This is special to Motion; at will
   attacks in other trees keep their costs.
+- Decided: Motion's attacks are plain **melee attacks**, which use the weapon's
+  own stat. A stat is named only where it sets a save.
 - Proposed: one passive in Armour, moving the armour die up 1 step for each
   tier reached there, never above 2d8.
 - With one of the two, about half of all damage is stopped, a little less at
