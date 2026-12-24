@@ -174,10 +174,9 @@ specialist is about right.
 - Decided: **Motion's at will attacks add damage on a hit** instead of costing
   it, and their effect needs the hit too. This is special to Motion; at will
   attacks in other trees keep their costs.
-- Proposed: one passive in Armour, moving the armour die up 1 step for each
-  tier reached there, never above 2d8.
-- With one of the two, about half of all damage is stopped, a little less at
-  tier 4 of Motion. With neither, light and medium armour fall from half to under a third.
+- Leaning: **no talent raises the armour die for good.** The armour is the
+  boost. The Armour tree makes it easier to carry, which gives back DEX, and
+  keeps its short bursts.
 - Decided: **Grip, the off-hand tree, replaces Guard**, see below. Links that
   asked for Guard now ask for Grip, to be checked in the deep review.
 
@@ -214,7 +213,7 @@ Decided:
 
 | Weight | Piece | Armour die | Burden |
 |---|---|---|---|
-| Light | Leather | 1d4 | 2 |
+| Light | Leather | 1d4 | 1 |
 | Light | Padded | 1d4 | 3 |
 | Light | Studded leather | 1d6 | 3 |
 | Medium | Chain shirt | 1d6 | 5 |
@@ -228,9 +227,9 @@ Decided:
 | Heavy | Plate | 2d8 | 12 |
 | – | Shield | none, +2 AC as in 5e | 1 |
 
-The dice for leather, breastplate and plate are decided; the other pieces and
-all the Burden numbers are proposed. Also proposed: DEX counts towards evasion
-up to +4 in light armour, +2 in medium and not at all in heavy.
+The dice for leather, breastplate and plate are decided, and leather's Burden;
+the other pieces and Burden numbers are proposed. Medium's dice are under
+review: they protect too little for what they ask.
 
 ### Burden
 
@@ -244,8 +243,10 @@ Decided: one number drives every armour penalty.
 - Decided: it also affects AC, speed, stealth and some talents. No armour at
   all is the only way to be entirely free of it, so light armour has some too.
 - Decided: talents reduce it (the Armour tree).
-- Proposed: stealth loses 1 for each point, and AC loses 1 and speed 5 ft for
-  every 3 full points.
+- Decided: AC = 10 + DEX − penalty, and **armour never takes AC below 10**. The
+  same rule covers every weight. There are no DEX limits by weight as in 5e.
+- Proposed: stealth loses 1 for each point, and speed 5 ft for every 3 full
+  points.
 
 ### The dice ladder
 
@@ -568,10 +569,9 @@ It stays hidden from players until it is ready.
 
 The first five block step 1 or 2.
 
-1. **Is attack too strong at the top?** Evasion doesn't grow by itself, so at
-   tier 5 only about 30% of damage is stopped by light or medium armour. The
-   target is half. *Evasive* and *Never Still* settle this for light armour;
-   the passive proposed in Armour would for the rest.
+1. **Does medium armour protect enough?** With +4 STR and +2 DEX, studded
+   leather stops about as much as a breastplate does. Raising medium's dice is
+   the likely answer.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
 3. **Which stat does the target save with?** The cards don't say yet.
