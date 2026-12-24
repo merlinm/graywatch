@@ -163,12 +163,18 @@ Decided:
 | Weight | Piece | Armour die | Burden |
 |---|---|---|---|
 | Light | Leather | 1d4 | 2 |
+| Light | Padded | 1d4 | 3 |
 | Light | Studded leather | 1d6 | 3 |
 | Medium | Chain shirt | 1d6 | 5 |
+| Medium | Hide | 1d6 | 6 |
 | Medium | Breastplate | 1d8 | 6 |
+| Medium | Scale mail | 1d8 | 7 |
+| Medium | Half plate | 2d4 | 7 |
 | Heavy | Ring mail | 1d10 | 7 |
+| Heavy | Splint | 2d6 | 8 |
 | Heavy | Chain mail | 2d6 | 9 |
 | Heavy | Plate | 2d8 | 12 |
+| – | Shield | none, +2 AC as in 5e | 1 |
 
 The dice for leather, breastplate and plate are decided; the other pieces and
 all the Burden numbers are proposed. Also proposed: DEX counts towards evasion
@@ -351,6 +357,27 @@ Decided: the ruleset adds **no new reactions**, automatic or prompted. Where a
 talent answers something a foe did, it does so on your own turn. A reaction
 version of *Receive Charge* is on the idea board.
 
+### At 0 hit points
+
+- Decided: dropping to 0 hit points causes a **wound**.
+- Proposed: the wound is certain, with no save, and death saves stay as in 5e.
+
+## Items
+
+- Decided: the ruleset needs a **base layer of all the ordinary items**:
+  weapons, armour, shields, gear and tools.
+- Proposed: weapons and gear are read from the 5e lists unchanged. Only armour
+  needs data of its own, the table above.
+- Open: magic items. Nothing magical is needed for the first tests.
+
+## Monsters and campaigns
+
+- Decided: **monsters are not converted for now.** Opponents are built like
+  player characters, from the playable races. New monsters may be made for the
+  ruleset later.
+- Decided: campaigns will be **redone for the ruleset**, with adjusted lore.
+  The existing ones stay as they are, for 5e.
+
 ## Rulesets in the product
 
 Decided:
@@ -380,13 +407,31 @@ Proposed:
 | Uploaded homebrew classes | yes | no, at first |
 | Races, backgrounds | yes | yes, with hit points for each race |
 | Weapons, armour | yes | yes, with armour dice and Burden |
-| Magic items | yes | judged item by item |
-| Monsters | yes | yes, converted when placed |
+| Gear, tools | yes | yes, unchanged |
+| Magic items | yes | none at first |
+| Monsters | yes | none at first; opponents are characters |
+| Starter campaigns, demo battle | yes | no, new ones later |
 | Maps, pictures, tokens, lore | shared | shared |
 
 ## Building it
 
-All proposed.
+All proposed, except the first rule.
+
+### 5e must not break
+
+Decided, and above everything else here: **nothing in the existing 5e game may
+break or change** because of this ruleset. How, proposed:
+
+- **5e is the default.** Every campaign, character and scene without a ruleset
+  is 5e. Nothing stored is converted or rewritten.
+- **5e data files are never edited** for this ruleset. It has its own.
+- **Few, narrow branches.** The engine asks for the ruleset at a handful of
+  named places (attack bonus, damage, saves, conditions, rest, sheet), and the
+  5e side of each is the code that is there today.
+- **Recorded fights as a guard.** Before the first change, whole 5e fights are
+  played with fixed dice and their events saved. The gate replays them, and any
+  difference fails it.
+- The existing tests keep passing **without being edited**.
 
 ### Engine
 
@@ -406,8 +451,8 @@ map, movement, fog, turns, dice prompts and log stays as it is.
 - **Characters** get a builder of their own that produces the same sheet shape
   as `deriveSheet`, so tokens, the side sheet and the action bar can be
   reused.
-- **Monsters** (227 today) are converted by formula when placed, turning part
-  of their AC into an armour die. Odd results are corrected by hand.
+- **Opponents** need nothing new to be placed: a character token can already
+  take the enemy side.
 
 ### Client
 
@@ -431,8 +476,8 @@ the actual game. Targets:
 
 ### Order
 
-1. The ruleset setting, evasion, armour rolls, hit points and monsters, with
-   no talents. Bot fights check the numbers.
+1. The recorded 5e fights, then the ruleset setting, evasion, armour rolls and
+   hit points, with no talents. Bot fights between characters check the numbers.
 2. Swords, Armour and Elements: weapons, Burden, spells and links.
 3. The tree page.
 4. Wounds, Recoveries and Mending.
