@@ -207,7 +207,7 @@ Decided:
 - **AC means evasion**: how hard you are to hit.
 - **Armour reduces damage by a roll** on each hit, and can stop a hit
   completely.
-- Light armour rolls 1d4, medium 1d8, plate 2d8. Each weight has lighter
+- Light armour rolls 1d4, medium 1d8 to 1d12, plate 2d8. Each weight has lighter
   pieces with less protection and less Burden, so that training in a weight is
   never wasted.
 
@@ -215,21 +215,25 @@ Decided:
 |---|---|---|---|
 | Light | Leather | 1d4 | 1 |
 | Light | Padded | 1d4 | 3 |
-| Light | Studded leather | 1d6 | 3 |
-| Medium | Chain shirt | 1d6 | 5 |
-| Medium | Hide | 1d6 | 6 |
-| Medium | Breastplate | 1d8 | 6 |
-| Medium | Scale mail | 1d8 | 7 |
-| Medium | Half plate | 2d4 | 7 |
+| Light | Studded leather | 1d6 | 4 |
+| Medium | Chain shirt | 1d8 | 5 |
+| Medium | Hide | 1d8 | 6 |
+| Medium | Breastplate | 1d10 | 6 |
+| Medium | Scale mail | 1d10 | 7 |
+| Medium | Half plate | 1d12 | 7 |
 | Heavy | Ring mail | 1d10 | 7 |
 | Heavy | Splint | 2d6 | 8 |
 | Heavy | Chain mail | 2d6 | 9 |
 | Heavy | Plate | 2d8 | 12 |
 | – | Shield | none, +2 AC as in 5e | 1 |
 
-The dice for leather, breastplate and plate are decided, and leather's Burden;
-the other pieces and Burden numbers are proposed. Medium's dice are under
-review: they protect too little for what they ask.
+Decided: the dice of all medium armour, leather, studded leather and plate, and
+the Burden of leather and studded leather. The rest is proposed.
+
+With +4 STR, +2 DEX and no training, against an equal greatsword fighter, the
+share of damage stopped rises with weight (tier 1, tier 5): studded leather
+49% and 25%, breastplate 54% and 30%, half plate 59% and 35%, plate 72% and
+46%.
 
 ### Burden
 
@@ -569,9 +573,9 @@ It stays hidden from players until it is ready.
 
 The first five block step 1 or 2.
 
-1. **Does medium armour protect enough?** With +4 STR and +2 DEX, studded
-   leather stops about as much as a breastplate does. Raising medium's dice is
-   the likely answer.
+1. **Is attack too strong at the top?** Only plate and a maxed Motion stop
+   nearly half the damage of a tier 5 greatsword; medium stops about a third.
+   To be judged in testing.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
 3. **Which stat does the target save with?** The cards don't say yet.
