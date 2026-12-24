@@ -5,6 +5,7 @@
  */
 
 import { spell, spellEntry } from './spells';
+import { talent } from './talents/data';
 import {
   ASPECT_NAMES,
   METAMAGIC_NAMES,
@@ -12,6 +13,7 @@ import {
   SHOT_NAME,
   SIGIL_NAME,
   SUBSTANCE_NAMES,
+  type ArmourRoll,
   type Aspect,
   type EarnedBy,
   type Metamagic,
@@ -19,6 +21,9 @@ import {
   type Sigil,
   type Substance,
 } from './types';
+
+/** An attack's name in the log: a talent's own attack by the talent's. */
+const attackWord = (id: string) => (id.startsWith('talent:') ? (talent(id.slice(7))?.name ?? id) : id);
 
 /** An event as stored: its type, the stream it is on, and what it says. */
 export interface LogEvent {
@@ -63,6 +68,14 @@ const because = (why: EarnedBy | undefined, name: Names) =>
 
 /** Automatic reactions that the line of the attack they answer (or make) already tells. */
 const IN_THE_ROLL = new Set(['Cutting Words', 'Guiding Star', 'Deflect Missiles', 'Riposte']);
+
+/** The talents ruleset: what is in an attack's bonus besides its own. */
+const noted = (notes: { name: string; value: number }[] | undefined) =>
+  notes?.length ? ` (${notes.map((n) => `${n.name} ${n.value < 0 ? '−' : '+'}${Math.abs(n.value)}`).join(', ')})` : '';
+
+/** The talents ruleset: what armour took off a hit. */
+const stopped = (a: ArmourRoll | undefined) =>
+  a?.stopped ? `, ${a.stopped} stopped by armour${a.rolls.length ? ` (${a.dice}: ${a.rolls.join(', ')})` : ''}` : '';
 
 /** One line, or null for bookkeeping events that people need not read. */
 export function logLine(e: LogEvent, ctx: LogContext): string | null {
@@ -252,7 +265,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return 'The spell on the map moves';
     case 'attack.rolled': {
       /* A spell's weapon striking is named for the spell already: "Spiritual Weapon strikes Goblin". */
-      const what = p.spellId && name(p.attackerId).startsWith(spellName(p.spellId)) ? 'strikes' : p.spellId ? spellName(p.spellId) : p.attackId;
+      const what = p.spellId && name(p.attackerId).startsWith(spellName(p.spellId)) ? 'strikes' : p.spellId ? spellName(p.spellId) : attackWord(p.attackId);
       const outcome = p.outcome === 'crit' ? 'CRITICAL HIT' : p.outcome === 'hit' ? 'hit' : 'miss';
       const how = p.followThrough
         ? 'Follow-Through: '
@@ -280,7 +293,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       const mirror = m ? `duplicates: ${m.natural} vs ${m.needed}+, ${m.struck ? 'a duplicate draws it' : 'not fooled'}; ` : '';
       const on = m?.struck ? `a duplicate of ${name(p.targetId)}` : name(p.targetId);
       const gone = m?.struck && p.outcome !== 'miss' ? `, the duplicate vanishes (${m.images - 1} left)` : '';
-      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.partnered ? ` + ${p.partnered.roll} (Pas de Deux)` : ''}${p.guided ? ` + ${p.guided.bonus} (${name(p.guided.creatureId)}'s Guiding Star)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map((x: string) => `${titled(x)}${because(p.why?.[x], name)}`).join(', ')}` : ''}`;
+      return `${name(p.attackerId)} ${p.reaction ? 'reacts: ' : how}${what}${p.braced ? ' (braced)' : ''}${p.doubleLoaded ? ' (two bolts)' : ''}${p.backfire ? ' — the spell backfires' : ''}${p.highGround ? ` (from above, +${p.highGround})` : ''}${what === 'strikes' ? '' : ' at'} ${on}: ${mirror}${roll(p.roll)}+${p.toHit}${p.cut ? ` − ${p.cut.roll} (${name(p.cut.creatureId)}'s Cutting Words)` : ''}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.partnered ? ` + ${p.partnered.roll} (Pas de Deux)` : ''}${p.guided ? ` + ${p.guided.bonus} (${name(p.guided.creatureId)}'s Guiding Star)` : ''} = ${p.total}${ctx.exactHp(p.targetId) || m?.struck ? ` vs AC ${p.targetAc}` : ''}, ${outcome}${gone}${p.roll.lucky ? ' (Lucky reroll)' : ''}${noted(p.notes)}${p.entered ? ' (their own dice)' : ''}${p.extras?.length ? `, with ${p.extras.map((x: string) => `${titled(x)}${because(p.why?.[x], name)}`).join(', ')}` : ''}`;
     }
     case 'save.rolled':
       return `${name(p.targetId)} ${p.ability.toUpperCase()} save${p.label ? ` (${p.label})` : ''}: ${p.autoSuccess ? 'succeeds automatically' : p.autoFail ? 'fails automatically' : `${roll(p.roll)}+${p.bonus}${p.inspired ? ` + ${p.inspired.roll} (inspired)` : ''}${p.luck ? ` + ${p.luck.roll} (${p.luck.name})` : ''} = ${p.total} vs DC ${p.dc}, ${p.success ? 'success' : 'failure'}${p.rerolled ? ` (${p.rerolled.name}: rolled again after ${roll(p.rerolled.roll)}+${p.bonus} = ${p.rerolled.total})` : ''}`}`;
@@ -293,7 +306,11 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'reaction.answered':
       return p.answer.take ? null : `${name(p.creatureId)} lets it go`;
     case 'damage.dealt':
-      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length && !p.parts.every((d: { dice: string }) => d.dice === 'gm') ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP left` : ''}`;
+      return `${name(p.targetId)} takes ${p.total} damage${p.parts.length && !p.parts.every((d: { dice: string }) => d.dice === 'gm') ? ` (${p.parts.map((d: { applied: number; type: string; modifier: string }) => `${d.applied} ${d.type}${d.modifier !== 'none' ? `, ${d.modifier}` : ''}`).join(' + ')})` : ''}${stopped(p.armour)}${ctx.exactHp(p.targetId) ? `: ${p.hpAfter} HP left` : ''}`;
+    case 'talent.used':
+      return `${name(p.creatureId)} uses ${p.name}${p.cost === 'bonus' ? ' (bonus action)' : p.cost === 'none' ? ' (free)' : ''}${
+        (p.targetIds as string[]).some((x) => x !== p.creatureId) ? ` on ${(p.targetIds as string[]).map(name).join(', ')}` : ''
+      }`;
     case 'dice.rolled':
       return `${p.creatureId ? name(p.creatureId) : who(p.by)}${p.label ? `, ${p.label}` : ''}: ${rolled(p as never)}${p.entered ? ' (their own dice)' : ''}`;
     case 'roll.revealed':
@@ -372,6 +389,8 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
       return `${name(e.streamId)} takes a ${p.kind} rest${spent ? `, spends ${spent.rolls.length}d${spent.die} (${spent.rolls.join(', ')}) and regains ${spent.healed} hit points` : ''}${won ? `${spent ? ';' : ','} ${won.name} wins back ${won.levels.length === 1 ? 'a' : won.levels.length} spell slot${won.levels.length === 1 ? '' : 's'} (level ${won.levels.join(', ')})` : ''}`;
     }
     case 'effect.gained':
+      if (p.effect.spellId === 'talent:memo') return null;
+      if (p.effect.spellId === 'talent:wound') return `${name(p.targetId)} is wounded`;
       if (p.effect.mods?.mark) return `${name(p.effect.caster.id)} marks ${name(p.targetId)} (${p.effect.name})`;
       if (p.effect.mods?.touch) return null;
       /* Song of the Dryad: the dryads' coming and their songs have lines of their own. */
@@ -538,6 +557,7 @@ export function logLine(e: LogEvent, ctx: LogContext): string | null {
     case 'spell.repeated':
       return `${name(p.casterId)} reaches for ${name(p.targetId)} again (${spell(p.spellId)?.name ?? 'a spell'})`;
     case 'effect.lost':
+      if (/-(memo|near)-/.test(p.effectId)) return null;
       if (p.reason === 'the smite struck' || p.reason === 'a new song' || p.reason === 'the inspiration was spent') return null;
       return `${name(p.targetId)} is free of an effect (${p.reason})`;
     case 'concentration.ended':
@@ -613,6 +633,7 @@ const KIND_OF: Record<string, LogKind> = {
   'dice.rolled': 'rolls',
   'roll.revealed': 'rolls',
   'attack.rolled': 'attacks',
+  'talent.used': 'attacks',
   'save.rolled': 'saves',
   'save.prompted': 'saves',
   'death.save': 'saves',

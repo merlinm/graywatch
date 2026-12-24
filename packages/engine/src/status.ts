@@ -7,6 +7,7 @@
  */
 
 import type { Condition, Creature, CreatureEffect, CreatureRef, CreatureTraits, EffectMods, Help, Vitals } from './types';
+import type { TalentCondition, TalentMods } from './talents/types';
 
 /** The badge an entry wears: a condition's own, or one for a kind of effect. */
 export type StatusIcon =
@@ -52,6 +53,60 @@ export const CONDITION_TEXT: Record<Condition, string> = {
   stunned: "Incapacitated, can't move, speaks falteringly; fails Strength and Dexterity saves; attacks against it have advantage.",
   unconscious: 'Out cold: drops what it holds and falls prone; fails Strength and Dexterity saves; hits from within 5 ft are critical.',
 };
+
+/** What the talents ruleset's own conditions do. */
+const TALENT_TEXT: Record<TalentCondition, string> = {
+  burning: 'takes 1d4 fire damage at the start of its turn',
+  bleeding: 'takes 1d4 damage at the end of any turn in which it moves or attacks',
+  chilled: '5 ft slower',
+  poisoned: '−1 to its d20 rolls for each dose',
+  hexed: '−2 to its spell rolls',
+  exposed: "can't hide or be healed",
+  jolted: 'may move or act on its next turn, not both',
+  taunted: '−2 to hit anyone but the one who taunted it',
+  dazed: 'attacks against it have +2 to hit; no reactions',
+  wound: '−1 to all its d20 rolls; a Recovery treats it',
+};
+
+/** What a talent's effect does to the numbers, in a line. */
+function talentText(m: TalentMods): string[] {
+  const out: string[] = [];
+  const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+  const steps = (n: number) => `${n < 0 ? 'down' : 'up'} ${Math.abs(n)} step${Math.abs(n) === 1 ? '' : 's'}`;
+  if (m.condition) out.push(TALENT_TEXT[m.condition] + ((m.doses ?? 1) > 1 ? ` (${m.doses} doses)` : ''));
+  if (m.note) out.push(m.note);
+  if (m.condition) return out;
+  if (m.toHit) out.push(`${signed(m.toHit)} to its attack rolls${m.vs ? ' against the one it comes from' : ''}`);
+  if (m.hitMe) out.push(`${signed(m.hitMe)} to attack rolls against it${m.others ? ", but not its maker's" : ''}`);
+  if (m.saves) out.push(`${signed(m.saves)} to saves`);
+  if (m.less) out.push(`hits on it do ${m.less} less`);
+  if (m.armour) out.push(`its armour is ${steps(m.armour)}`);
+  if (m.twice) out.push('its armour is rolled twice, the better roll kept');
+  if (m.plus) out.push(`its armour stops ${m.plus} more`);
+  if (m.air) out.push(`stops ${m.air} of each hit, as armour`);
+  if (m.step) out.push(`its damage is ${steps(m.step)}`);
+  if (m.more) out.push(`its hits do ${Math.abs(m.more)} ${m.more < 0 ? 'less' : 'more'}`);
+  if (m.hurt) out.push(`hits on it do ${m.hurt} more`);
+  if (m.spellStep) out.push(`its spells are ${steps(m.spellStep)}`);
+  if (m.tag) out.push(`its weapon carries ${m.tag}`);
+  if (m.leash === 'stay') out.push("can't move away from the one it comes from");
+  else if (m.leash) out.push(`can't come ${m.leash === 'apart' ? 'next to' : 'closer to'} ${m.leash === 'anyone' ? 'any foe' : 'the one it comes from'}`);
+  if (m.floor) out.push("can't drop below 1 hit point");
+  if (m.wasted) out.push('its next attack misses');
+  if (m.decoy) out.push(`attackers must make a DC ${m.decoy} save or strike a decoy`);
+  if (m.eye) out.push(`foes starting their turn next to it must make a DC ${m.eye} save or be chilled${m.eyeDice ? `, and take ${m.eyeDice}` : ''}`);
+  if (m.reach) out.push(`its reach is ${m.reach} ft longer`);
+  if (m.hedge) out.push('foes in its reach move at half speed');
+  if (m.unshielded) out.push('its shield is no use');
+  if (m.nimble) out.push('its armour does not slow it');
+  if (m.ease) out.push('its armour hampers its spells less');
+  if (m.aura) out.push(`${signed(m.aura.hitMe)} to attack rolls against its allies within ${m.aura.ft} ft`);
+  if (m.edge) out.push('foes its allies hit may be pushed 5 ft');
+  if (m.short) out.push("can't see past 5 ft");
+  if (m.retry) out.push(`a ${m.retry.ability.toUpperCase()} save (DC ${m.retry.dc}) ends it`);
+  if (m.once && out.length) out.push('spent by the first roll or hit it counts for');
+  return out;
+}
 
 /** Conditions no one minds having. */
 const GOOD_CONDITIONS: readonly Condition[] = ['invisible'];
@@ -112,6 +167,7 @@ function modsText(m: EffectMods): string[] {
   if (m.rings) out.push(`${m.rings} ring${m.rings === 1 ? '' : 's'}: its monk's Toll deals ${m.rings}d8 thunder`);
   if (m.lantern) out.push('sheds light 15 ft bright, 15 ft dim; foes in its bright light have disadvantage attacking anyone else');
   if (m.drawnTo) out.push('disadvantage on attacks against anyone but the monk it is drawn to; a Wisdom save at the end of each of its turns ends it');
+  if (m.talent) out.push(...talentText(m.talent));
   if (m.tally) out.push(`${m.tally} tally mark${m.tally === 1 ? '' : 's'}: its marker's melee weapon hits deal +1d4 a mark`);
   return out;
 }
@@ -120,6 +176,7 @@ const harmful = (fx: CreatureEffect) =>
   fx.conditions.some((c) => !GOOD_CONDITIONS.includes(c)) ||
   !!fx.mods.attackDice?.startsWith('-') ||
   !!fx.mods.saveDice?.startsWith('-') ||
+  !!fx.mods.talent?.bad ||
   !!fx.mods.outlined ||
   !!fx.mods.glowing ||
   !!fx.mods.slowed ||
@@ -136,6 +193,7 @@ const harmful = (fx: CreatureEffect) =>
 
 function iconOf(fx: CreatureEffect, bad: boolean): StatusIcon {
   const m = fx.mods;
+  if (m.talent?.condition === 'poisoned') return 'poisoned';
   if (m.hasted) return 'haste';
   if (m.lethargic) return 'lethargic';
   if (m.tally) return 'tally';
@@ -259,6 +317,8 @@ export function statusOf(
   /* A condition an effect imposes is told with the effect (Hold Person: paralyzed). */
   const fromEffects = new Set(v.effects.flatMap((fx) => fx.conditions));
   for (const fx of v.effects) {
+    /* What a talent keeps in mind (who missed whom) is nobody's status. */
+    if (fx.spellId === 'talent:memo') continue;
     const bad = fx.gm ? fx.gm.bad : harmful(fx);
     const parts = [...fx.conditions.map((c) => cap(c)), ...modsText(fx.mods)];
     if (fx.repeatSave) parts.push(`a ${fx.repeatSave.ability.toUpperCase()} save (DC ${fx.repeatSave.dc}) at the end of each of its turns ends it`);

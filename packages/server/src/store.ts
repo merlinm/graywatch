@@ -213,8 +213,8 @@ export async function nextIntentNo(db: Db, accountId: number, sessionId: number)
 }
 
 /** A campaign with its maker as GM. */
-export async function createCampaign(db: Db, accountId: number, name: string): Promise<number> {
-  return (await db.query<{ c: number }>('SELECT gw.campaign_create($1, $2) AS c', [accountId, name])).rows[0]!.c;
+export async function createCampaign(db: Db, accountId: number, name: string, ruleset?: 'talents'): Promise<number> {
+  return (await db.query<{ c: number }>('SELECT gw.campaign_create($1, $2, $3) AS c', [accountId, name, ruleset ?? null])).rows[0]!.c;
 }
 
 export async function joinCampaign(db: Db, campaignId: number, accountId: number, role: 'gm' | 'player'): Promise<void> {
@@ -237,6 +237,7 @@ export async function campaignRules(db: Db, campaignId: number): Promise<Campaig
 function rulesOf(s: Partial<CampaignRules>): CampaignRules {
   const pick = <K extends keyof CampaignRules>(k: K): CampaignRules[K] => (s[k] ?? DEFAULT_RULES[k]) as CampaignRules[K];
   return {
+    ...(s.ruleset === 'talents' ? { ruleset: s.ruleset } : {}),
     abilityMethods: pick('abilityMethods'),
     startingLevel: pick('startingLevel'),
     approvalRequired: pick('approvalRequired'),
@@ -688,7 +689,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
   const map = typeof mapId === 'string' ? await loadMap(c, mapId) : null;
   const world: World = { scene: state, characters: Object.fromEntries(chars.map((r) => [String(r.character_id), r.state])), map };
 
-  let create: { campaignId: string; settings: Partial<SceneSettings>; clock: number; fog: boolean } | undefined;
+  let create: { campaignId: string; settings: Partial<SceneSettings>; clock: number; fog: boolean; ruleset?: 'talents' } | undefined;
   if (input.intent?.type === 'scene.create') {
     const rules = (await campaignRules(c, input.campaignId)) ?? DEFAULT_RULES;
     const clock = (await c.query<{ clock: number }>('SELECT clock FROM gw.campaign WHERE campaign_id = $1', [input.campaignId])).rows[0]?.clock ?? 0;
@@ -707,6 +708,7 @@ async function sceneInTx(c: pg.PoolClient, input: SceneInput, step: number): Pro
       settings: { reactionTimeoutSec: rules.reactionTimeoutSec, rolls: rules.rolls, manualRolls: rules.manualRolls, players: Object.fromEntries(players) },
       clock,
       fog: true,
+      ...(rules.ruleset ? { ruleset: rules.ruleset } : {}),
     };
   }
 

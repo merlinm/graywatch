@@ -7,6 +7,7 @@
 import { ABILITIES, SRD_CONTENT, spellEntry, type CharacterSheet } from '@graywatch/engine';
 import { classSubText, nameOf } from '../home/Home';
 import { NoProf } from './NoProf';
+import { GwFacts } from './Talents';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITY_SHORT: Record<string, string> = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA' };
@@ -59,6 +60,7 @@ export function SheetPreview({ sheet, caption }: { sheet: CharacterSheet; captio
           </div>
         ))}
       </div>
+      <GwFacts sheet={sheet} />
       <h3>Skills</h3>
       <p>
         {skills.length ? skills.map(([id, s]) => `${label(id)} ${fmt(s.bonus)}${s.expertise ? ' (expertise)' : ''}`).join(', ') : 'none'}

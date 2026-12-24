@@ -6,7 +6,7 @@
 import type { ChoiceDef, ClassDef, ClassLevelDef, Content, OptionDef, RaceDef } from '../character';
 import type { Ability } from '../types';
 import { TREES, tree } from './data';
-import { MAX_LEVEL, WEAPON_TREE } from './numbers';
+import { ARMOUR, MAX_LEVEL, SHIELD, WEAPON_TREE } from './numbers';
 import type { TreeId } from './types';
 
 const CLASS_ROWS: { id: string; name: string; summary: string; focus: [TreeId, TreeId]; saves: [Ability, Ability]; skills: string[] }[] = [
@@ -114,7 +114,13 @@ export const CLASS_SUMMARY: Record<string, string> = Object.fromEntries(CLASS_RO
 /** Where the third focus is picked. */
 export const FOCUS_CHOICE = 'class/focus';
 
-const armour = (id: string, label: string): OptionDef => ({ id, label, grants: { items: [{ id: `srd51:armor:${id}` }] } });
+const worn = (id: string) => {
+  const a = ARMOUR[id];
+  return a
+    ? `Stops ${a.dice} of each hit; Burden ${a.burden}; ${a.weight}${a.metal ? ', metal' : ''}.`
+    : `+${SHIELD.ac} AC; Burden ${SHIELD.burden}; a hand taken.`;
+};
+const armour = (id: string, label: string): OptionDef => ({ id, label, summary: worn(id), grants: { items: [{ id: `srd51:armor:${id}` }] } });
 
 /** Every class starts with the same choice of gear. */
 const GEAR: ChoiceDef[] = [
@@ -124,7 +130,7 @@ const GEAR: ChoiceDef[] = [
     kind: 'option',
     count: 1,
     options: [
-      { id: 'none', label: 'No armour' },
+      { id: 'none', label: 'No armour', summary: 'Nothing to carry, nothing to stop a blow.' },
       armour('leather', 'Leather'),
       armour('padded', 'Padded'),
       armour('studded-leather', 'Studded leather'),
@@ -145,7 +151,7 @@ const GEAR: ChoiceDef[] = [
     label: 'Shield',
     kind: 'option',
     count: 1,
-    options: [{ id: 'none', label: 'No shield' }, armour('shield', 'A shield')],
+    options: [{ id: 'none', label: 'No shield', summary: 'Keeps the hand free.' }, armour('shield', 'A shield')],
   },
 ];
 

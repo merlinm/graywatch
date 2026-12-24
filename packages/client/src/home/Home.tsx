@@ -6,10 +6,11 @@
  */
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import { SRD_CONTENT } from '@graywatch/engine';
+import { SRD_CONTENT, talents } from '@graywatch/engine';
 import { api, session, type CampaignPackageInfo, type Me } from '../api';
 import { artUrl, thumbUrl } from '../art';
 import { PortraitFx } from '../character/PortraitFx';
+import { GwChip } from '../character/Talents';
 import { installPackage } from '../lore/packages';
 import { deleteCampaign } from '../campaign/deleteCampaign';
 import { readBackup, restoreCharacter } from './restore';
@@ -17,7 +18,10 @@ import { homeKey, homeName } from '../character/MyClasses';
 import { ask } from '../dialog';
 
 export const nameOf = (id: string | null | undefined) =>
-  id ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds].find((x) => x.id === id)?.name ?? (homeKey(id) ? homeName(id) : id)) : '';
+  id
+    ? ([...SRD_CONTENT.races, ...SRD_CONTENT.classes, ...SRD_CONTENT.backgrounds, ...talents.TALENT_CLASSES].find((x) => x.id === id)?.name ??
+      (homeKey(id) ? homeName(id) : id))
+    : '';
 
 /** "Wizard", or "Fighter 3 / Wizard 1" for a character with more than one class. */
 export const classText = (x: { classId?: string | null; classes?: { classId: string; level: number }[] | null | undefined }) =>
@@ -145,7 +149,7 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
             <span className="hm-count">{me.campaigns.length || ''}</span>
           </div>
           <div className="hm-scroll">
-            {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} />}
+            {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} rulesets={!!me.rulesets} />}
             <div className="hm-cards">
               {!making && (
                 <button className="hm-card hm-blank hm-camp" onClick={() => setMaking(true)}>
@@ -173,6 +177,7 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
                         <span className="hm-chips">
                           {l.gmName && <span className="hm-chip">GM {l.gmName}</span>}
                           <span className={`hm-chip ${l.open ? 'hm-open' : ''}`}>{l.open ? 'Playing' : 'Offline'}</span>
+                          {l.ruleset && <GwChip />}
                         </span>
                       </span>
                       <span className="hm-body">
@@ -375,7 +380,8 @@ function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accou
   );
 }
 
-function NewCampaign({ accountId, onCancel }: { accountId: number; onCancel: () => void }) {
+function NewCampaign({ accountId, rulesets, onCancel }: { accountId: number; /** The choice of ruleset is shown. */ rulesets: boolean; onCancel: () => void }) {
+  const [ruleset, setRuleset] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -393,7 +399,7 @@ function NewCampaign({ accountId, onCancel }: { accountId: number; onCancel: () 
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: name.trim() || pack?.title });
+      const r = await api<{ campaignId: number }>('POST', '/campaigns', { name: name.trim() || pack?.title, ...(ruleset ? { ruleset } : {}) });
       if (pack) await installPackage(accountId, r.campaignId, pack.id);
       location.hash = `#/campaign/${r.campaignId}`;
     } catch (err) {
@@ -409,6 +415,15 @@ function NewCampaign({ accountId, onCancel }: { accountId: number; onCancel: () 
         void create();
       }}
     >
+      {rulesets && (
+        <label>
+          Ruleset{' '}
+          <select value={ruleset} onChange={(e) => setRuleset(e.target.value)}>
+            <option value="">5e</option>
+            <option value="talents">Graywatch</option>
+          </select>
+        </label>
+      )}
       <label>
         Start from{' '}
         <select value={from} onChange={(e) => setFrom(e.target.value)}>
@@ -438,7 +453,10 @@ function NewCampaign({ accountId, onCancel }: { accountId: number; onCancel: () 
 
 /** Joining a listed campaign: which character goes (a free one, or a new one made for it). */
 function JoinDialog({ listed, me, onClose, onJoined }: { listed: Listed; me: Me; onClose: () => void; onJoined: () => void }) {
-  const free = me.characters.filter((c) => c.status === 'active' && !c.joined);
+  const all = me.characters.filter((c) => c.status === 'active' && !c.joined);
+  /* Only a character of the campaign's own ruleset can join it. */
+  const free = all.filter((c) => c.ruleset === listed.ruleset);
+  const others = listed.ruleset ? all.filter((c) => !c.ruleset) : [];
   const taken = me.characters.filter((c) => c.status === 'active' && c.joined);
   const [picked, setPicked] = useState<number | 'new'>(free[0]?.characterId ?? 'new');
   const [busy, setBusy] = useState(false);
@@ -463,16 +481,26 @@ function JoinDialog({ listed, me, onClose, onJoined }: { listed: Listed; me: Me;
       setBusy(false);
     }
   };
+  const fresh = (
+    <button className={picked === 'new' ? 'on' : ''} onClick={() => setPicked('new')}>
+      <span className="hm-blank-token small">+</span>
+      <b>New…</b>
+      <span>Make one for it</span>
+    </button>
+  );
   return (
     <div className="hm-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="hm-dialog" role="dialog" aria-label={`Join ${listed.name}`}>
-        <h2>Join {listed.name}</h2>
+        <h2>
+          Join {listed.name} {listed.ruleset && <GwChip />}
+        </h2>
         <p className="hm-sub">
           {listed.gmName ? `GM ${listed.gmName} · ` : ''}
           {listed.players === 0 ? 'no players yet' : `${listed.players} ${listed.players === 1 ? 'player' : 'players'} so far`}
         </p>
         <p>Which character joins?</p>
         <div className="hm-pick">
+          {listed.ruleset && fresh}
           {free.map((c) => (
             <button key={c.characterId} className={picked === c.characterId ? 'on' : ''} onClick={() => setPicked(c.characterId)}>
               <Token c={c} size={60} />
@@ -480,17 +508,26 @@ function JoinDialog({ listed, me, onClose, onJoined }: { listed: Listed; me: Me;
               <span>Level {c.level}</span>
             </button>
           ))}
-          <button className={picked === 'new' ? 'on' : ''} onClick={() => setPicked('new')}>
-            <span className="hm-blank-token small">+</span>
-            <b>New…</b>
-            <span>Make one for it</span>
-          </button>
+          {others.map((c) => (
+            <button key={c.characterId} disabled style={{ opacity: 0.45 }}>
+              <Token c={c} size={60} />
+              <b>{c.name}</b>
+              <span>Level {c.level}</span>
+              <span>5e</span>
+            </button>
+          ))}
+          {!listed.ruleset && fresh}
         </div>
         <p className="hm-sub">
           {taken.length > 0 &&
             `${taken.length === 1 ? 'One of your characters is' : `${taken.length} of your characters are`} in other campaigns: a character plays in one at a time. `}
           {listed.approvalRequired ? 'The GM approves your character; until then its card says Waiting for GM.' : 'Your character joins at once.'}{' '}
-          {picked === 'new' ? 'You join now, and make the character next; bring it in from its page.' : ''}
+          {others.length > 0 && 'This campaign uses the Graywatch ruleset, so your 5e characters can’t join it. '}
+          {picked === 'new'
+            ? listed.ruleset
+              ? 'You join now, and make a Graywatch character next; bring it in from its page.'
+              : 'You join now, and make the character next; bring it in from its page.'
+            : ''}
         </p>
         {error && <p className="error">{error}</p>}
         <div className="hm-dialog-foot">

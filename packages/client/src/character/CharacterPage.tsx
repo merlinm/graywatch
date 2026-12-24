@@ -29,6 +29,7 @@ import {
   playable,
   spellEntry,
   SRD_CONTENT,
+  talents,
   withClasses,
   toolUse,
   type Ability,
@@ -57,6 +58,7 @@ import { SpellCards } from './SpellCards';
 import { homeKey, listMyClasses, readMyClass, type UploadedClassEntry } from './MyClasses';
 import { ask } from '../dialog';
 import { Scroller } from '../Scroller';
+import { GwClassCallout, RulesetCallout, RulesetIcon, TalentPicker, type Ruleset } from './Talents';
 
 const ABILITY_NAME: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -70,6 +72,9 @@ const CLASSIC = '';
  * and any weapon pick: it only hands over an item (a warlock's own simple
  * weapon), never a proficiency, so it is defaulted and changed later from the inventory.
  */
+/* The Graywatch ruleset's own picks: its third focus, and the gear one starts with. */
+const GW_GEAR = ['class/armour', 'class/weapons', 'class/shield'];
+const GW = talents.talentContent(SRD_CONTENT);
 const isEquipment = (c: ChoicePoint) => /(^|\/)equip-\d/.test(c.id) || c.kind === 'weapon';
 
 /**
@@ -87,7 +92,9 @@ function withDefaults(b: CharacterBuild): CharacterBuild {
   if (!n.abilities) n.abilities = { method: 'point-buy', base: Object.fromEntries(ABILITIES.map((a) => [a, 8])) as Record<Ability, number> };
   /* Picking an option can open a nested choice (a martial weapon): go round until none is left. */
   for (let round = 0; round < 5; round++) {
-    const open = deriveSheet(n).choices.filter((c) => isEquipment(c) && (n.choices[c.id]?.length ?? 0) < c.count && c.options.length > 0);
+    const open = deriveSheet(n).choices.filter(
+      (c) => isEquipment(c) && !(n.ruleset && GW_GEAR.includes(c.id)) && (n.choices[c.id]?.length ?? 0) < c.count && c.options.length > 0,
+    );
     if (!open.length) break;
     for (const c of open) n.choices[c.id] = c.allowDuplicates ? Array(c.count).fill(c.options[0]!.id) : c.options.slice(0, c.count).map((o) => o.id);
   }
@@ -151,7 +158,7 @@ export function CharacterPage({
       </p>
     );
   return view.state.status === 'draft' ? (
-    <DraftEditor view={view} submit={submit} reload={load} reloadMe={reloadMe} />
+    <DraftEditor view={view} rulesets={!!me.rulesets} submit={submit} reload={load} reloadMe={reloadMe} />
   ) : (
     <FinishedCharacter view={view} me={me} submit={submit} reload={load} {...(tab ? { tab } : {})} />
   );
@@ -161,7 +168,20 @@ type Submit = (intent: CharacterIntent) => Promise<string | null>;
 
 /* ---------------------------------------------------------------- draft */
 
-function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; submit: Submit; reload: () => Promise<void>; reloadMe?: () => void }) {
+function DraftEditor({
+  view,
+  rulesets,
+  submit,
+  reload,
+  reloadMe,
+}: {
+  view: CharacterView;
+  /** Whether the choice of ruleset is shown. */
+  rulesets: boolean;
+  submit: Submit;
+  reload: () => Promise<void>;
+  reloadMe?: () => void;
+}) {
   const [build, setBuild] = useState<CharacterBuild>(() => withDefaults({ ...emptyBuild(), ...view.state.build }));
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -175,9 +195,21 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     return b;
   };
 
-  const race = SRD_CONTENT.races.find((r) => r.id === build.race);
+  const gw = build.ruleset === 'talents';
+  const [rulesetPreview, setRulesetPreview] = useState<string | null>(null);
+  /* Another ruleset: its classes, race traits and gear differ, so what was picked of them goes. */
+  const pickRuleset = (r: Ruleset) =>
+    change((b) => {
+      if (b.ruleset === r) return b;
+      const { ruleset: _r, talents: _t, ...rest } = b;
+      return { ...rest, ...(r ? { ruleset: r, talents: [] } : {}), classId: null, choices: {} };
+    });
+  /* Talents the points or focuses no longer allow are named on the Talents step. */
+  const setTalents = (next: string[]) => change((b) => ({ ...b, talents: next }));
+
+  const race = (gw ? GW : SRD_CONTENT).races.find((r) => r.id === build.race);
   /* The built-in classes and the uploaded ones the character took (its own snapshot of each). */
-  const classes = useMemo(() => withClasses(SRD_CONTENT, build.classes).classes, [build.classes]);
+  const classes = useMemo(() => (gw ? GW : withClasses(SRD_CONTENT, build.classes)).classes, [gw, build.classes]);
   const cls = classes.find((c) => c.id === build.classId);
   const [classPreview, setClassPreview] = useState<string | null>(null);
   /* The owner's uploaded classes, to take one: its snapshot comes when it is picked. */
@@ -185,6 +217,8 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
   useEffect(() => void listMyClasses().then(setMyClasses, () => undefined), []);
   const takeClass = async (id: string) => {
     const key = homeKey(id);
+    /* A Graywatch class starts with any gear: what was picked stays. */
+    if (gw) return change((b) => ({ ...dropChoices(b, 'class/skills', 'class/focus'), classId: id }));
     if (!key) return change((b) => ({ ...dropChoices(b, 'class/', 'class@'), classId: id }));
     try {
       const def = (await readMyClass(key)).def;
@@ -286,9 +320,12 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
   /* A race's one-of pick (a dragonborn's ancestry) is a step of its own, after the race. */
   const raceSteps = derived.choices.filter((c) => c.kind === 'option' && /^(race|subrace)\//.test(c.id));
   /* So is one hanging under the subclass (a draconic sorcerer's dragon ancestor), after the subclass. */
+  /* The Graywatch ruleset: the third focus is a step of its own, and so is the gear. */
+  const focusStep = gw ? derived.choices.filter((c) => c.id === talents.FOCUS_CHOICE) : [];
+  const gear = gw ? derived.choices.filter((c) => GW_GEAR.includes(c.id)) : [];
   const subSteps = subclassChoice ? derived.choices.filter((c) => c.kind === 'option' && c.id.startsWith(`${subclassChoice.id}=`) && !isEquipment(c)) : [];
-  const ownSteps = [...raceSteps, ...subSteps];
-  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass && !ownSteps.includes(c));
+  const ownSteps = [...raceSteps, ...subSteps, ...focusStep];
+  const picks = derived.choices.filter((c) => c.kind !== 'ability' && !isEquipment(c) && !c.subclass && !ownSteps.includes(c) && !gear.includes(c));
   /* Cantrips and spells are a step of their own; the rest share the Choices step, on tabs. */
   const spellList = picks.filter(isSpellPick);
   const choiceList = picks.filter((c) => !isSpellPick(c));
@@ -297,7 +334,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     build,
   );
   const groups = choiceGroups(choiceList, derived.pending, langs);
-  const [tabWanted, setTab] = useState('race');
+  const [tabWanted, setTab] = useState<string | null>(null);
   const [subTab, setSubTab] = useState<string | null>(null);
   const sub = groups.find((g) => g.id === subTab) ?? groups[0];
   const [subracePreview, setSubracePreview] = useState<string | null>(null);
@@ -312,14 +349,21 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     });
 
   const subraceStep = !!race && (race.subraces.length > 1 || !!race.subraceOptional);
+  const points = derived.sheet.talents?.points;
+  const talentErrors = derived.errors.filter((e) => e.path === 'talents');
   const crumbs: Crumb[] = [
+    ...(rulesets || gw ? [{ id: 'ruleset', label: 'Ruleset', left: 0 }] : []),
     { id: 'race', label: 'Race', left: build.race ? 0 : 1 },
     ...(subraceStep ? [{ id: 'subrace', label: race!.subraceOptional ? 'Lineage' : 'Subrace', left: build.subrace || race!.subraceOptional ? 0 : 1 }] : []),
     ...raceSteps.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),
     { id: 'class', label: 'Class', left: build.classId ? 0 : 1 },
+    ...focusStep.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),
     ...(subclassChoice ? [{ id: 'subclass', label: 'Subclass', left: derived.pending.some((p) => p.id === subclassChoice.id) ? 1 : 0 }] : []),
     ...subSteps.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),
     { id: 'abilities', label: 'Abilities', left: (pointsLeft(build) > 0 ? 1 : 0) + derived.pending.filter((p) => p.kind === 'ability').length },
+    ...(gear.length ? [{ id: 'gear', label: 'Gear', left: open(GW_GEAR) }] : []),
+    /* Points may be left over; but not all of them, and not more spent than there are. */
+    ...(gw && build.classId ? [{ id: 'talents', label: 'Talents', left: talentErrors.length || !points?.spent ? 1 : 0 }] : []),
     { id: 'background', label: 'Background', left: build.background ? 0 : 1 },
     { id: 'choices', label: 'Choices', left: groups.reduce((n, g) => n + (g.left ?? 0), 0) },
     /* Cantrips and spells, each a step of its own when the class has them. */
@@ -332,7 +376,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
     { id: 'finish', label: 'Finish', left: build.details.name.trim() ? 0 : 1 },
   ];
   /* A step that went away (a race with no subraces) falls back to the one before it. */
-  const tab = crumbs.some((c) => c.id === tabWanted) ? tabWanted : tabWanted === 'subrace' ? 'race' : 'class';
+  const tab = tabWanted === null ? crumbs[0]!.id : crumbs.some((c) => c.id === tabWanted) ? tabWanted : tabWanted === 'subrace' ? 'race' : 'class';
   /* On a spell step, its picks grouped by where they come from. */
   const spellKind = SPELL_STEPS.find((k) => k.id === tab)?.kind;
   const spellGroups = (
@@ -370,11 +414,49 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
       <div className={`editor-grid ${sheetOpen ? '' : 'sheet-shut'}`}>
         <div className="editor-pane">
           <section
-            className={`editor-section tab-panel ${['race', 'subrace', 'class', 'subclass', 'background'].includes(tab) ? 'pick-panel' : ''}`}
+            className={`editor-section tab-panel ${['ruleset', 'race', 'subrace', 'class', 'subclass', 'background'].includes(tab) ? 'pick-panel' : ''}`}
             id="editor-tab"
             role="tabpanel"
             aria-labelledby={`crumb-${tab}`}
           >
+            {tab === 'ruleset' && (
+              <PickStep title="Choose your ruleset" side={<RulesetCallout gw={(rulesetPreview ?? (gw ? 'talents' : '5e')) === 'talents'} />}>
+                <TileGrid
+                  label="Ruleset"
+                  tiles={[
+                    { id: '5e', label: '5e', note: 'Classes, levels and spell slots.', icon: <RulesetIcon gw={false} /> },
+                    { id: 'talents', label: 'Graywatch', note: 'Talents you buy, armour that stops damage.', icon: <RulesetIcon gw /> },
+                  ]}
+                  value={gw ? 'talents' : '5e'}
+                  onPick={(id) => pickRuleset(id === 'talents' ? 'talents' : undefined)}
+                  onPreview={setRulesetPreview}
+                />
+              </PickStep>
+            )}
+
+            {tab === 'gear' && (
+              <div className="choices-step">
+                <h3>Gear</h3>
+                <p className="muted small">
+                  Armour stops part of each hit, but its Burden wears on you: whatever your Strength cannot carry comes off your AC, spells and stealth.
+                </p>
+                <Scroller className="choices-scroll" label="Gear">
+                  <ChoiceList choices={gear} build={build} sheet={derived.sheet} errors={derived.errors} change={change} />
+                </Scroller>
+              </div>
+            )}
+
+            {tab === 'talents' && points && (
+              <div className="choices-step">
+                {talentErrors.map((e) => (
+                  <p key={e.message} className="error small">
+                    {e.message}
+                  </p>
+                ))}
+                <TalentPicker taken={build.talents ?? []} focuses={derived.sheet.talents!.focuses} level={1} onChange={setTalents} />
+              </div>
+            )}
+
             {tab === 'race' && (
               <PickStep
                 title="Choose your race"
@@ -389,8 +471,12 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                 }
                 side={(() => {
                   /* Hovering a race shows it; otherwise the one picked. */
-                  const shown = SRD_CONTENT.races.find((r) => r.id === racePreview) ?? race;
-                  return shown ? <RaceCallout race={shown} preview={shown !== race} /> : <p className="muted small">Point at a race to read about it.</p>;
+                  const shown = (gw ? GW : SRD_CONTENT).races.find((r) => r.id === racePreview) ?? race;
+                  return shown ? (
+                    <RaceCallout race={shown} gw={gw} preview={shown !== race} />
+                  ) : (
+                    <p className="muted small">Point at a race to read about it.</p>
+                  );
                 })()}
               >
                 <TileGrid
@@ -425,7 +511,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                 side={(() => {
                   const id = subracePreview ?? build.subrace;
                   const shown = race.subraces.find((x) => x.id === id);
-                  return <RaceCallout race={race} sub={shown} preview={!!subracePreview && subracePreview !== build.subrace} />;
+                  return <RaceCallout race={race} gw={gw} sub={shown} preview={!!subracePreview && subracePreview !== build.subrace} />;
                 })()}
               >
                 <TileGrid
@@ -462,19 +548,21 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
               <PickStep
                 title="Choose your class"
                 tools={
-                  <div className="seg race-groups" role="radiogroup" aria-label="Classes">
-                    {(
-                      [
-                        ['classic', 'Classic'],
-                        ['original', 'Graywatch originals'],
-                        ['homebrew', 'Homebrew'],
-                      ] as const
-                    ).map(([g, label]) => (
-                      <button key={g} role="radio" aria-checked={classGroup === g} className={classGroup === g ? 'on' : ''} onClick={() => setClassGroup(g)}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  gw ? null : (
+                    <div className="seg race-groups" role="radiogroup" aria-label="Classes">
+                      {(
+                        [
+                          ['classic', 'Classic'],
+                          ['original', 'Graywatch originals'],
+                          ['homebrew', 'Homebrew'],
+                        ] as const
+                      ).map(([g, label]) => (
+                        <button key={g} role="radio" aria-checked={classGroup === g} className={classGroup === g ? 'on' : ''} onClick={() => setClassGroup(g)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )
                 }
                 side={(() => {
                   /* Hovering a class shows it; otherwise the one picked. */
@@ -487,6 +575,7 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                         full.
                       </p>
                     );
+                  if (shown && gw) return <GwClassCallout cls={shown} preview={shown !== cls} />;
                   return shown ? (
                     <>
                       <ClassCallout cls={shown} preview={shown !== cls} />
@@ -497,8 +586,8 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                   );
                 })()}
               >
-                {classGroup === 'original' && <p className="muted">None yet: classes of Graywatch's own will be here.</p>}
-                {classGroup === 'homebrew' && myClasses.length === 0 && !(build.classes ?? []).some((c) => homeKey(c.id)) && (
+                {!gw && classGroup === 'original' && <p className="muted">None yet: classes of Graywatch's own will be here.</p>}
+                {!gw && classGroup === 'homebrew' && myClasses.length === 0 && !(build.classes ?? []).some((c) => homeKey(c.id)) && (
                   <p className="muted">
                     No homebrew classes yet. Upload one on the <a href="#/homebrew">Homebrew</a> page.
                   </p>
@@ -506,15 +595,15 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                 <TileGrid
                   label="Class"
                   tiles={[
-                    ...(classGroup === 'classic' ? SRD_CONTENT.classes : []).map((c) => ({
+                    ...(gw ? GW.classes : classGroup === 'classic' ? SRD_CONTENT.classes : []).map((c) => ({
                       id: c.id,
                       label: c.name,
-                      note: classIntro(c.id)?.tagline,
+                      note: gw ? talents.CLASS_SUMMARY[c.id] : classIntro(c.id)?.tagline,
                       icon: <Emblem classId={c.id} size={48} />,
                       glow: emblemGlow(c.id),
                     })),
                     /* Uploaded classes: the owner's own, and any the character took that its owner no longer has. */
-                    ...(classGroup === 'homebrew'
+                    ...(!gw && classGroup === 'homebrew'
                       ? [
                           ...myClasses.map((c) => ({ id: c.id, name: c.name })),
                           ...(build.classes ?? []).filter((c) => !myClasses.some((m) => m.id === c.id)).map((c) => ({ id: c.id, name: c.name })),
@@ -655,7 +744,8 @@ function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; 
                   <NameField value={build.details.name} onChange={(name) => change((b) => ({ ...b, details: { ...b.details, name } }))} />
                   <DetailsFields details={build.details} onChange={(d) => change((b) => ({ ...b, details: { ...b.details, ...d } }))} />
                   <p className="muted small">
-                    Starting equipment for your class and background is included; add or drop gear later from the sheet's inventory.
+                    {gw ? 'Your gear, and what your background brings, is included' : 'Starting equipment for your class and background is included'}; add or
+                    drop gear later from the sheet's inventory.
                   </p>
                   <Problems errors={derived.errors.map((e) => e.message)} pending={derived.pending.map((p) => p.label)} />
                 </div>
@@ -745,7 +835,7 @@ function PickStep({ title, tools, side, children }: { title: string; tools?: Rea
 }
 
 /** A race, or one of its lineages, as a player would weigh it. */
-function RaceCallout({ race, sub, preview }: { race: RaceDef; sub?: SubraceDef | undefined; preview: boolean }) {
+function RaceCallout({ race, sub, preview, gw }: { race: RaceDef; sub?: SubraceDef | undefined; preview: boolean; gw?: boolean }) {
   const intro = raceIntro(race.id);
   const gone = sub?.replaces ?? {};
   return (
@@ -761,6 +851,7 @@ function RaceCallout({ race, sub, preview }: { race: RaceDef; sub?: SubraceDef |
       {intro && <p>{intro.intro}</p>}
       <p className="small">
         Speed {race.speedFt} ft · {race.size}
+        {gw ? ` · ${talents.RACE_HP[race.id] ?? talents.DEFAULT_RACE_HP} hit points to start with` : ''}
       </p>
       <Traits
         grants={[
@@ -798,7 +889,11 @@ function FinishedCharacter({
   };
   const s = view.state;
   const sheet = s.sheet!;
-  const classes = useMemo(() => withClasses(SRD_CONTENT, s.build.classes).classes, [s.build.classes]);
+  const gw = s.build.ruleset === 'talents';
+  const classes = useMemo(() => (gw ? GW : withClasses(SRD_CONTENT, s.build.classes)).classes, [gw, s.build.classes]);
+  /* The Graywatch ruleset: the talents as they are being changed. */
+  const [taken, setTaken] = useState<string[]>(s.build.talents ?? []);
+  const takenEdited = JSON.stringify(taken) !== JSON.stringify(s.build.talents ?? []);
   const cls = classes.find((c) => c.id === s.levels[0]?.classId);
   const next = s.levels.length + 1;
   /* The class the next level goes to (multiclassing: any): the class of the last level taken, until another is picked. */
@@ -837,7 +932,10 @@ function FinishedCharacter({
         : null,
     [levelling, lvCls, levelBuild, s.levels, hp, entered, average],
   );
-  const editPreview = useMemo(() => deriveSheet({ ...s.build, details }, { levels: s.levels }), [s.build, s.levels, details]);
+  const editPreview = useMemo(
+    () => deriveSheet({ ...s.build, details, ...(gw ? { talents: taken } : {}) }, { levels: s.levels }),
+    [s.build, s.levels, details, gw, taken],
+  );
   /* The adjustments being edited, and the scores they make. */
   const [adjust, setAdjust] = useState<Partial<Record<Ability, number>>>(s.build.adjust ?? {});
   const adjustPreview = useMemo(() => deriveSheet({ ...s.build, adjust }, { levels: s.levels, rolled: s.rolled }).sheet, [s.build, s.levels, s.rolled, adjust]);
@@ -938,6 +1036,7 @@ function FinishedCharacter({
   const [tab, setTab] = useState(opening ?? 'level');
   const crumbs: Crumb[] = [
     { id: 'level', label: `Levels · ${sheet.level}`, left: canLevel && s.levelsGranted > 0 ? s.levelsGranted : null },
+    ...(gw ? [{ id: 'talents', label: 'Talents', left: takenEdited ? 1 : null }] : []),
     { id: 'abilities', label: 'Abilities', left: adjustEdited ? 1 : null },
     { id: 'story', label: 'Name & story', left: edited ? 1 : null },
   ];
@@ -959,7 +1058,26 @@ function FinishedCharacter({
         <div className="editor-pane">
           <section className="editor-section tab-panel" id="editor-tab" role="tabpanel" aria-labelledby={`crumb-${tab}`}>
             {error && <p className="error">{error}</p>}
-            {tab === 'level' && s.ownerId === String(me.accountId) && (
+            {tab === 'talents' && gw && (
+              <div className="choices-step">
+                {takenEdited && (
+                  <div className="row-actions">
+                    <button
+                      className="primary"
+                      disabled={busy || editPreview.errors.length > 0}
+                      onClick={() => run({ type: 'character.talents', talents: taken })}
+                    >
+                      Save talents
+                    </button>
+                    <button className="link" onClick={() => setTaken(s.build.talents ?? [])}>
+                      undo
+                    </button>
+                  </div>
+                )}
+                <TalentPicker taken={taken} focuses={sheet.talents!.focuses} level={sheet.level} onChange={setTaken} />
+              </div>
+            )}
+            {tab === 'level' && !gw && s.ownerId === String(me.accountId) && (
               <ClassUpdates have={s.build.classes ?? []} busy={busy} onUpdate={(id) => run({ type: 'character.useClass', classId: id })} />
             )}
             {tab === 'level' && (
@@ -998,7 +1116,13 @@ function FinishedCharacter({
                       </div>
                       <div className="lb-actions">
                         {canLevel && (
-                          <button className="primary" disabled={busy} onClick={() => setLevelling(true)}>
+                          <button
+                            className="primary"
+                            disabled={busy}
+                            onClick={() =>
+                              gw ? void run({ type: 'character.levelUp', choices: {}, hp: 'average' }, () => setTab('talents')) : setLevelling(true)
+                            }
+                          >
                             Level up to {next}
                           </button>
                         )}
@@ -1023,7 +1147,14 @@ function FinishedCharacter({
                         )}
                       </div>
                     </div>
-                    <LevelLedger state={s} choices={editPreview.choices} next={canLevel ? next : null} />
+                    {gw ? (
+                      <p className="muted">
+                        Each level brings {talents.POINTS_PER_LEVEL} talent points and {talents.HP_PER_LEVEL} hit point, up to level {talents.MAX_LEVEL}. Spend
+                        the points on the Talents tab.
+                      </p>
+                    ) : (
+                      <LevelLedger state={s} choices={editPreview.choices} next={canLevel ? next : null} />
+                    )}
                   </>
                 ) : (
                   <div className="levelup">
@@ -1425,7 +1556,11 @@ function FinishedCharacter({
           )}
         </div>
         <aside className="editor-sheet">
-          {preview ? <SheetPreview sheet={preview.sheet} caption={`Preview at level ${next}`} /> : <SheetPreview sheet={edited ? editPreview.sheet : sheet} />}
+          {preview ? (
+            <SheetPreview sheet={preview.sheet} caption={`Preview at level ${next}`} />
+          ) : (
+            <SheetPreview sheet={edited || takenEdited ? editPreview.sheet : sheet} />
+          )}
         </aside>
       </div>
     </div>
@@ -1904,7 +2039,7 @@ function ChoiceList({
                     <span key={o.id} className="counter">
                       {o.label}
                       {/* A slot of its own, there even when empty, so a pick never shifts these buttons. */}
-                      <b className="counter-n">{n ? `+${n}` : ''}</b>
+                      <b className="counter-n">{n ? `${c.kind === 'weapon' ? '×' : '+'}${n}` : ''}</b>
                       <button
                         aria-label={`Less ${o.label}`}
                         disabled={!n}

@@ -1819,6 +1819,13 @@ export function ScenePage({
   /* Its spells left on the map that it moves or calls on (Moonbeam, Flaming Sphere, Call Lightning). */
   const movableZones = (id: string) => (board.zones ?? []).filter((z) => z.casterId === id && z.kind !== 'aura' && z.kind !== 'growth' && z.kind !== 'cloud');
 
+  /* A talent sent for those picked; refused, the picking starts over. */
+  const useTalentOn = async (a: Extract<Action, { kind: 'talent' }>, targetIds: string[]) => {
+    if (!actor) return;
+    const ok = await submit({ type: 'talent.use', creatureId: actor.id, talentId: a.talentId, targetIds });
+    setAction(ok ? null : { ...a, targets: [] });
+  };
+
   const onToken = async (id: string) => {
     /* A waymark under a creature (a staked one): its square counts as the click. */
     if (action?.kind === 'link' && board.creatures[id]) return onPoint(board.creatures[id]!.pos);
@@ -1828,6 +1835,13 @@ export function ScenePage({
       /* The ally already guarded, clicked again: guarded no more. */
       const stop = action.intent === 'guard.set' && actor.guarding?.id === id;
       if (await submit(stop ? { type: 'guard.set', creatureId: actor.id, allyId: null } : targetIntent(action, actor.id, id))) setAction(null);
+      return;
+    }
+    if (action?.kind === 'talent' && actor) {
+      /* Clicked again: taken back. All picked: used. */
+      const picks = action.targets.includes(id) ? action.targets.filter((x) => x !== id) : [...action.targets, id];
+      if (picks.length < action.foes + action.friends) return setAction({ ...action, targets: picks });
+      await useTalentOn(action, picks);
       return;
     }
     if (action?.kind === 'help' && actor && id !== actor.id) {
@@ -2511,7 +2525,13 @@ export function ScenePage({
     const targetList =
       action?.kind === 'target' && actor && world
         ? Object.values(board.creatures).filter((t) => t.id !== actor.id && !dryRun(world, me_, targetIntent(action, actor.id, t.id)))
-        : [];
+        : action?.kind === 'talent' && actor && world
+          ? Object.values(board.creatures).filter(
+              (t) =>
+                !action.targets.includes(t.id) &&
+                !dryRun(world, me_, { type: 'talent.use', creatureId: actor.id, talentId: action.talentId, targetIds: [...action.targets, t.id] }),
+            )
+          : [];
     targetLists.current = { key: lk, attackList, spellList, helpList, targetList };
   }
   const { attackList, spellList, helpList, targetList } = targetLists.current;
@@ -2520,7 +2540,7 @@ export function ScenePage({
       ? attackList.map((x) => x.target.id)
       : action?.kind === 'help'
         ? helpList.map((t) => t.id)
-        : action?.kind === 'target'
+        : action?.kind === 'target' || action?.kind === 'talent'
           ? targetList.map((t) => t.id)
           : spellList.map((t) => t.id);
 
@@ -2849,6 +2869,13 @@ export function ScenePage({
     if (action.kind === 'spot') return `${action.name}: click where you land (within ${action.rangeFt} ft).`;
     if (action.kind === 'target' && action.intent === 'guard.set')
       return `${action.name}: click the ally to guard${actor?.guarding ? `, or ${actor.guarding.name} again to stop` : ''}.`;
+    if (action.kind === 'talent') {
+      const n = action.targets.length;
+      if (!n && !targetList.length) return `${action.name}: no creature in reach of it now.`;
+      const friend = n >= action.foes;
+      const left = friend ? action.foes + action.friends - n : action.foes - n;
+      return `${action.name}: click ${left === 1 ? (friend ? 'a friend' : 'a foe') : `up to ${left} ${friend ? 'friends' : 'foes'}`}.`;
+    }
     if (action.kind === 'target') return targetList.length ? `${action.name}: click a creature.` : `${action.name}: no creature to pick now.`;
     if (action.kind === 'summon') {
       const w = board.creatures[action.summonId];
@@ -3493,7 +3520,7 @@ export function ScenePage({
               const m = shownImages.find((x) => x.id === id);
               if (m?.sign && (gm || m.sign.more)) setLabelOpen({ piece: m });
             }}
-            targets={action?.kind === 'cast' || action?.kind === 'attack' ? (action.targets ?? []) : []}
+            targets={action?.kind === 'cast' || action?.kind === 'attack' || action?.kind === 'talent' ? (action.targets ?? []) : []}
             candidates={candidates}
             path={preview.path}
             warn={preview.warn}
@@ -4048,6 +4075,11 @@ export function ScenePage({
           {(hint || error) && (
             <div className={`hintbar ${error ? 'error' : ''}`} role={error ? 'alert' : 'status'}>
               {error ?? hint}
+              {!error && action?.kind === 'talent' && action.targets.length > 0 && (
+                <button className="primary" title="With those picked so far" onClick={() => void useTalentOn(action, action.targets)}>
+                  Use on {action.targets.length}
+                </button>
+              )}
               {!error && action?.kind === 'cast' && castSpell && targetCount() > 0 && spellList.length > 0 && (
                 <span
                   className="cast-targets"

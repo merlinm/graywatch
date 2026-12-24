@@ -726,7 +726,7 @@ export function attackNotes(a: Attack, items?: readonly { id: string; mod?: Item
     out.push(at < 0 ? { name: words, text: '' } : { name: words.slice(0, at), text: `${words.charAt(at + 2).toUpperCase()}${words.slice(at + 3)}.` });
   }
   /* Each says what it costs and that it comes back on a short rest. */
-  for (const fx of weaponEffectsOf(a.source)) out.push({ name: fx.name, text: fx.summary });
+  if (!a.talent) for (const fx of weaponEffectsOf(a.source)) out.push({ name: fx.name, text: fx.summary });
   return out;
 }
 

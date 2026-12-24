@@ -10,7 +10,7 @@
  * numbers because the log shows them too.
  */
 
-import { spell, spellArea, type Board, type Cell } from '@graywatch/engine';
+import { spell, spellArea, talents, type Board, type Cell } from '@graywatch/engine';
 import type { StoredEvent } from '../api';
 
 export type SigilStyle = 'holy' | 'arcane' | 'pact';
@@ -685,7 +685,12 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
         if (p.spellId && PRISMATIC.has(p.spellId)) prism(p.attackerId, p.targetId, miss);
         else if (p.spellId === 'srd51:spell:vampiric-touch') drain(p.attackerId, p.targetId, miss);
         else if (p.spellId && spell(p.spellId)) spellShot(p.attackerId, p.targetId, spell(p.spellId)!, miss);
-        else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
+        else if (!attack && attacker?.talents && String(p.attackId).startsWith('talent:')) {
+          /* A talent with dice of its own: at range a bolt, else at arm's length. */
+          const own = talents.talentAttacks(attacker, String(p.attackId).slice(7))[0];
+          if (own?.kind === 'ranged') shoot(p.attackerId, p.targetId, 'dart', miss);
+          else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
+        } else if (attack?.kind === 'ranged') shoot(p.attackerId, p.targetId, /-thrown$/.test(p.attackId) ? 'thrown' : 'arrow', miss);
         else clash(p.targetId, miss ? 'miss' : p.outcome === 'crit' ? 'crit' : 'hit');
         /* Mirror Image: an attack that went to a duplicate harms no one. */
         if (p.mirror?.struck) float(p.targetId, miss ? 'miss' : 'a duplicate shatters', 'miss');
@@ -783,7 +788,9 @@ export function effectsFor(events: StoredEvent[], board: Board, { engineOff = fa
         break;
       }
       case 'damage.dealt':
-        float(p.targetId, `−${p.total}`, p.crit ? 'crit' : 'damage');
+        /* The Graywatch ruleset: a hit the armour took whole. */
+        if (!p.total && p.armour?.stopped) float(p.targetId, 'stopped by armour', 'miss');
+        else float(p.targetId, `−${p.total}`, p.crit ? 'crit' : 'damage');
         break;
       case 'effect.gained': {
         const t = board.creatures[p.targetId];

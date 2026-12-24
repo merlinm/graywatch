@@ -40,9 +40,13 @@ export interface Me {
   rollPrefs: RollPrefs;
   /** Shows the welcome window after signing in. */
   showWelcome: boolean;
+  /** Shows the choice of ruleset (the Graywatch one is still being tried out). */
+  rulesets?: boolean;
   campaigns: {
     campaignId: number;
     name: string;
+    /** The rules it is played by; missing: 5e. */
+    ruleset?: 'talents';
     role: 'gm' | 'player';
     clock: number;
     /** The map the players are on (the GM picks it), or null with no maps. */
@@ -57,10 +61,20 @@ export interface Me {
     party: { characterId: number; name: string; portrait: string | null }[];
   }[];
   /** Other GMs' campaigns looking for players: not ones this account is in, or was removed from. */
-  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean; open: boolean; background: string | null }[];
+  looking: {
+    campaignId: number;
+    name: string;
+    gmName: string | null;
+    players: number;
+    approvalRequired: boolean;
+    open: boolean;
+    background: string | null;
+    ruleset?: 'talents';
+  }[];
   characters: {
     characterId: number;
     name: string;
+    ruleset?: 'talents';
     status: string;
     level: number;
     campaignId: number | null;
@@ -219,6 +233,7 @@ export interface InvitePreview {
   name: string;
   gm: string | null;
   role: 'gm' | 'player' | null;
+  ruleset?: 'talents';
 }
 
 const KEY = 'graywatch.session';

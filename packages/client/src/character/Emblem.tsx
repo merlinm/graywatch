@@ -26,6 +26,22 @@ const CLASS: Record<string, { motif: string; palette: Palette }> = {
   wizard: { motif: 'staff', palette: P('#3e63b3', '#070f2a', '#dfe9ff') },
 };
 
+/* The classes of the Graywatch ruleset. */
+const TALENT_CLASS: typeof CLASS = {
+  warden: { motif: 'shield', palette: P('#6d7b8a', '#121820') },
+  breaker: { motif: 'hammer', palette: P('#b4462a', '#2a0b06') },
+  duelist: { motif: 'sword', palette: P('#8a8f99', '#14161a', '#f4f4f6') },
+  captain: { motif: 'spears', palette: P('#c9a23f', '#2e2006', '#fff6dc') },
+  stalker: { motif: 'bow', palette: P('#5f7f3b', '#14200a') },
+  trickster: { motif: 'mask', palette: P('#4b4f63', '#0c0d14', '#d8dbe8') },
+  tinker: { motif: 'cog', palette: P('#b07a3a', '#1f1206', '#fff0d8') },
+  mender: { motif: 'ankh', palette: P('#4a9a7a', '#06201a', '#eafff4') },
+  elementalist: { motif: 'bolt', palette: P('#3e63b3', '#070f2a', '#dfe9ff') },
+  caller: { motif: 'wolf', palette: P('#4f8a3a', '#0d2109') },
+  spellguard: { motif: 'burst', palette: P('#c06a2a', '#1e0c06', '#fff0d8') },
+  enchanter: { motif: 'eye', palette: P('#7a5ab0', '#120a24', '#efe6ff') },
+};
+
 const SUB: Record<string, { motif: string; palette?: Palette }> = {
   /* The SRD's */
   berserker: { motif: 'claws', palette: P('#c0392b', '#1f0404') },
@@ -614,7 +630,7 @@ const MOTIFS: Record<string, ReactNode> = {
 
 /** The emblem's look: the subclass's when it has one, or its class's. */
 function look(classId: string, subclassId?: string) {
-  const cls = CLASS[classId.split(':').pop()!] ?? { motif: 'star', palette: P('#7d7468', '#17140f') };
+  const cls = (classId.startsWith('talents:') ? TALENT_CLASS : CLASS)[classId.split(':').pop()!] ?? { motif: 'star', palette: P('#7d7468', '#17140f') };
   const sub = subclassId ? (SUB[subclassId] ?? (subclassId.startsWith('land-') ? { motif: 'tree' } : undefined)) : undefined;
   return { motif: sub?.motif ?? cls.motif, palette: sub?.palette ?? cls.palette };
 }

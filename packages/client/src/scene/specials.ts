@@ -33,6 +33,7 @@ import {
   usesStealth,
 } from '@graywatch/engine';
 import type { Action } from './actions';
+import { talentActs } from './talentActs';
 
 export interface Special {
   key: string;
@@ -325,6 +326,7 @@ export function specialActs(c: Creature, o: SpecialContext): Special[] {
   /* With the rules engine off, Divine Smite still readies: the damage roll spends the slot and rolls its dice. */
   out.push(...stealthActs(c), ...rogueActs(c, bonus));
   if (engineOff) return [...out, ...smiteActs(c), ...zoneActs(c, o)];
+  out.push(...talentActs(c, offTurn));
 
   /* A Defending weapon in hand: once a turn, some of its bonus moved to AC until the next turn. */
   const defending = c.traits?.defending;

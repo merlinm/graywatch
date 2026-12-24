@@ -18,6 +18,7 @@ import type { CharacterIntent } from '@graywatch/engine';
 import { ApiError, api, session, storedMapPicture, type CampaignView, type InvitePreview, type LibraryMap, type Me, type StoredMapEntry } from '../api';
 import { artUrl, pickImage, thumbUrl, upload } from '../art';
 import { classText, nameOf } from '../home/Home';
+import { GwChip } from '../character/Talents';
 import { DiscordSwitch } from './DiscordSwitch';
 import { MapIntake } from './MapIntake';
 import {
@@ -676,7 +677,8 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   const link = view.inviteCode ? `${location.origin}${location.pathname}#/invite/${view.inviteCode}` : null;
   const mine = view.characters.filter((c) => c.ownerId === me.accountId);
   /* Finished characters of mine that are in no campaign. */
-  const free = me.characters.filter((c) => c.status === 'active' && !c.joined);
+  const ruleset = view.settings.ruleset === 'talents' ? 'talents' : undefined;
+  const free = me.characters.filter((c) => c.status === 'active' && !c.joined && c.ruleset === ruleset);
   /* The map on the right: the one picked, else the players', else the first. */
   const shown = view.scenes.find((s) => s.sceneId === picked) ?? view.scenes.find((s) => s.sceneId === view.currentSceneId) ?? view.scenes[0];
   const browsing = gm && (adding || view.scenes.length === 0);
@@ -684,7 +686,9 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
   return (
     <div className="page wide campaign fitted">
       <div className="editor-head">
-        <h1>{view.name}</h1>
+        <h1>
+          {view.name} {ruleset && <GwChip />}
+        </h1>
         <span className="tag">{gm ? 'You are the GM' : 'Player'}</span>
         {/* The token library is in the Library menu. */}
         {gm && <OpenSwitch view={view} reload={load} onError={setError} />}
@@ -755,7 +759,7 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
             {gm && <JoiningBox view={view} reload={load} onError={setError} />}
             {gm && <CampaignRollsBox campaignId={view.campaignId} settings={view.settings} reload={load} onError={setError} />}
             {gm && <MotionBox campaignId={view.campaignId} settings={view.settings} reload={load} onError={setError} />}
-            {gm && <FreeFeatsBox view={view} reload={load} onError={setError} />}
+            {gm && !ruleset && <FreeFeatsBox view={view} reload={load} onError={setError} />}
           </section>
 
           <section className="card camp-chars">
@@ -838,7 +842,11 @@ export function CampaignPage({ me, campaignId, reloadMe }: { me: Me; campaignId:
                     </button>
                   </div>
                 ) : (
-                  <p className="muted">You have no finished characters free to bring.</p>
+                  <p className="muted">
+                    {ruleset
+                      ? 'You have no Graywatch characters free to bring. Your 5e characters can’t join this campaign.'
+                      : 'You have no finished characters free to bring.'}
+                  </p>
                 )}
                 <p className="small">
                   Or <a href="#/">make a new one</a> on the home page, finish it, and bring it here.
@@ -921,7 +929,9 @@ export function InvitePage({ code, reloadMe }: { code: string; reloadMe: () => v
   return (
     <div className="page">
       <section className="card invite">
-        <h2>{invite.name}</h2>
+        <h2>
+          {invite.name} {invite.ruleset && <GwChip />}
+        </h2>
         <p>{invite.gm ? `${invite.gm} invites you to play in this campaign.` : 'You are invited to play in this campaign.'}</p>
         {invite.role ? (
           <a className="button primary" href={`#/campaign/${invite.campaignId}`}>
@@ -943,7 +953,11 @@ export function InvitePage({ code, reloadMe }: { code: string; reloadMe: () => v
             Join as a player
           </button>
         )}
-        <p className="muted small">After joining, bring one of your characters or make a new one.</p>
+        <p className="muted small">
+          {invite.ruleset
+            ? 'This campaign uses the Graywatch ruleset, so your 5e characters can’t join it. After joining, make a new one.'
+            : 'After joining, bring one of your characters or make a new one.'}
+        </p>
       </section>
     </div>
   );

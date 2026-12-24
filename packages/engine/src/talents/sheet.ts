@@ -52,7 +52,8 @@ export function deriveTalentSheet(
   const piece = base.armorWorn ? ARMOUR[nameOf(base.armorWorn)] : undefined;
   const burden = (piece?.burden ?? 0) + (base.shield ? SHIELD.burden : 0);
   const training = Object.entries(TRAINING).reduce((n, [id, by]) => n + (has(id) ? by : 0), 0);
-  const penalty = Math.max(0, burden - mods.str - training);
+  /* Carrying nothing weighs on no one, however weak. */
+  const penalty = burden ? Math.max(0, burden - mods.str - training) : 0;
   const slowFt = 5 * Math.floor(penalty / PENALTY_PER_5FT);
 
   /* What the hands hold. */

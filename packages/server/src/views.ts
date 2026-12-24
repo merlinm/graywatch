@@ -31,9 +31,13 @@ export interface Home {
   rollPrefs: RollPrefs;
   /** Shows the welcome window after signing in. */
   showWelcome: boolean;
+  /** Shows the choice of ruleset: to the admin, and to whoever is in a campaign of the Graywatch one. */
+  rulesets?: boolean;
   campaigns: {
     campaignId: number;
     name: string;
+    /** The rules it is played by; missing: 5e. */
+    ruleset?: 'talents';
     role: 'gm' | 'player';
     clock: number;
     /** The map the players are on (the GM picks it), or null with no maps. */
@@ -48,10 +52,21 @@ export interface Home {
     party: { characterId: number; name: string; portrait: string | null }[];
   }[];
   /** Other GMs' campaigns looking for players: not ones this account is in, or was removed from. */
-  looking: { campaignId: number; name: string; gmName: string | null; players: number; approvalRequired: boolean; open: boolean; background: string | null }[];
+  looking: {
+    campaignId: number;
+    name: string;
+    gmName: string | null;
+    players: number;
+    approvalRequired: boolean;
+    open: boolean;
+    background: string | null;
+    ruleset?: 'talents';
+  }[];
   characters: {
     characterId: number;
     name: string;
+    /** The rules it was made by; missing: 5e. */
+    ruleset?: 'talents';
     status: string;
     level: number;
     campaignId: number | null;
@@ -70,7 +85,10 @@ export interface Home {
   }[];
 }
 
-export async function home(db: Db, accountId: number): Promise<Home | null> {
+/** A stored ruleset, as a view carries it: nothing for 5e. */
+const played = (r: string | null): { ruleset?: 'talents' } => (r === 'talents' ? { ruleset: r } : {});
+
+export async function home(db: Db, accountId: number, admin = false): Promise<Home | null> {
   const a = (
     await db.query<{
       display_name: string;
@@ -90,8 +108,10 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       current: number | null;
       is_open: boolean;
       looking_for_players: boolean;
+      ruleset: string | null;
     }>(
-      `SELECT c.campaign_id, c.name, m.role, c.clock, gw.campaign_current(c.campaign_id) AS current, c.is_open, c.looking_for_players
+      `SELECT c.campaign_id, c.name, m.role, c.clock, gw.campaign_current(c.campaign_id) AS current, c.is_open, c.looking_for_players,
+         c.settings->>'ruleset' AS ruleset
        FROM gw.campaign_member m
        JOIN gw.campaign c ON c.campaign_id = m.campaign_id
        WHERE m.account_id = $1
@@ -126,13 +146,15 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       race: string | null;
       class_id: string | null;
       classes: { classId: string; level: number }[] | null;
+      ruleset: string | null;
     }>(
       `SELECT ch.character_id, ch.name, ch.status, ch.level, ch.campaign_id, ch.scene_id, ch.hp, ch.max_hp,
          cc.campaign_id AS joined_id, cc.status AS joined_status, ch.state->>'portrait' AS portrait,
          ch.state->'build'->'details'->>'portraitFx' AS portrait_fx,
          coalesce(ch.state->'sheet'->>'race', ch.build->>'race') AS race,
          coalesce(ch.state->'sheet'->>'classId', ch.build->>'classId') AS class_id,
-         ch.state->'sheet'->'classes' AS classes
+         ch.state->'sheet'->'classes' AS classes,
+         coalesce(ch.state->'build'->>'ruleset', ch.build->>'ruleset') AS ruleset
        FROM gw.character ch
        LEFT JOIN gw.campaign_character cc
          ON cc.character_id = ch.character_id AND cc.status IN ('pending', 'approved')
@@ -161,6 +183,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
       approval_required: boolean;
       is_open: boolean;
       background: string | null;
+      ruleset: string | null;
     }>('SELECT * FROM gw.campaigns_looking($1)', [accountId])
   ).rows;
   return {
@@ -170,9 +193,11 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     numbersAt: a.numbers_at,
     rollPrefs: rollPrefsOf(a.roll_prefs ?? {}) ?? { ...DEFAULT_ROLL_PREFS },
     showWelcome: a.show_welcome,
+    ...(admin || campaigns.some((c) => c.ruleset === 'talents') ? { rulesets: true } : {}),
     campaigns: campaigns.map((c) => ({
       campaignId: c.campaign_id,
       name: c.name,
+      ...played(c.ruleset),
       role: c.role,
       clock: c.clock,
       currentSceneId: c.current,
@@ -186,6 +211,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     looking: looking.map((l) => ({
       campaignId: Number(l.campaign_id),
       name: l.name,
+      ...played(l.ruleset),
       gmName: l.gm_name,
       players: l.players,
       approvalRequired: l.approval_required,
@@ -196,6 +222,7 @@ export async function home(db: Db, accountId: number): Promise<Home | null> {
     characters: characters.map((c) => ({
       characterId: c.character_id,
       name: c.name,
+      ...played(c.ruleset),
       status: c.status,
       level: c.level,
       campaignId: c.campaign_id,
@@ -656,10 +683,10 @@ export async function invitePreview(
   db: Db,
   code: string,
   accountId: number,
-): Promise<{ campaignId: number; name: string; gm: string | null; role: 'gm' | 'player' | null } | null> {
+): Promise<{ campaignId: number; name: string; gm: string | null; role: 'gm' | 'player' | null; ruleset?: 'talents' } | null> {
   const r = (
-    await db.query<{ campaign_id: number; name: string; gm: string | null; role: 'gm' | 'player' | null }>(
-      `SELECT c.campaign_id, c.name, gw.member_role(c.campaign_id, $2) AS role,
+    await db.query<{ campaign_id: number; name: string; gm: string | null; role: 'gm' | 'player' | null; ruleset: string | null }>(
+      `SELECT c.campaign_id, c.name, c.settings->>'ruleset' AS ruleset, gw.member_role(c.campaign_id, $2) AS role,
          (SELECT a.display_name FROM gw.campaign_member m JOIN gw.account a ON a.account_id = m.account_id
           WHERE m.campaign_id = c.campaign_id AND m.role = 'gm' ORDER BY m.joined LIMIT 1) AS gm
        FROM gw.campaign c
@@ -667,5 +694,5 @@ export async function invitePreview(
       [code, accountId],
     )
   ).rows[0];
-  return r ? { campaignId: r.campaign_id, name: r.name, gm: r.gm, role: r.role } : null;
+  return r ? { campaignId: r.campaign_id, name: r.name, gm: r.gm, role: r.role, ...played(r.ruleset) } : null;
 }

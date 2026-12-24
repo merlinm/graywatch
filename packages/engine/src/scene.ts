@@ -1054,7 +1054,8 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     initiativeBonus: sheet.initiative,
     attacksPerAction: sheet.attacksPerAction ?? 1,
     /* The weapon an attack is made with stays only where it has weapon effects (Overdraw), which go by it. */
-    attacks: sheet.attacks.map(({ source, ...a }) => (weaponEffectsOf(source).length ? { ...a, source } : a)),
+    /* The weapon effects are 5e's: the Graywatch ruleset has talents in their place. */
+    attacks: sheet.attacks.map(({ source, ...a }) => (!sheet.talents && weaponEffectsOf(source).length ? { ...a, source } : a)),
     resist: sheet.resist,
     immune: sheet.immune ?? [],
     vulnerable: [],

@@ -92,7 +92,7 @@ function gripFits(who: Creature, branch: number | null): boolean {
 }
 
 /** Why a talent can't be used right now, whatever its target; null: it can. */
-export function talentRefused(b: Board, who: Creature, id: string): string | null {
+export function talentRefused(b: Board | null, who: Creature, id: string): string | null {
   const t = talent(id);
   if (!t || !who.talents?.taken.includes(id)) return `${who.name} does not have that talent`;
   const use = useOf(id, linkMet(t, who.talents.ranks));

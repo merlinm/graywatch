@@ -32,6 +32,8 @@ export type Action =
       /** A touch spell delivered by the caster's familiar. */
       familiar?: boolean;
     }
+  /** A talent (the Graywatch ruleset): so many foes to click, then so many friends; those clicked so far. */
+  | { kind: 'talent'; talentId: string; name: string; foes: number; friends: number; targets: string[] }
   /** A familiar or companion called: where it comes (`mode`: a companion's form). */
   | { kind: 'pet'; key: string; name: string; mode?: string }
   /** A place to click within `rangeFt` (Ride the Lightning): `send` goes with the square clicked as its point. */

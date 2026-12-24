@@ -757,7 +757,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
 
     const accountId = await requireAccount(req);
 
-    if (route === 'GET /me') return send(res, 200, await home(pool, accountId));
+    if (route === 'GET /me') return send(res, 200, await home(pool, accountId, isAdmin(req)));
     /* The account's name, the one every other player sees: its own choice, unique on the server. */
     if (route === 'PUT /account') {
       const name = accountName((await readJson(req)).displayName);
@@ -1161,7 +1161,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const body = await readJson(req);
       const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
       if (!name) throw new HttpError(400, 'invalid', 'a campaign needs a name');
-      return send(res, 200, { campaignId: await createCampaign(pool, accountId, name) });
+      if (body.ruleset !== undefined && body.ruleset !== 'talents') throw new HttpError(400, 'invalid', 'no such ruleset');
+      /* The Graywatch ruleset is still being tried out: the admin's to start campaigns with. */
+      if (body.ruleset && !isAdmin(req)) throw new HttpError(403, 'forbidden', 'the Graywatch ruleset is not open yet');
+      return send(res, 200, { campaignId: await createCampaign(pool, accountId, name, body.ruleset as 'talents' | undefined) });
     }
     if (path[0] === 'campaigns' && path.length >= 2) {
       const campaignId = posInt(path[1], 'campaign');

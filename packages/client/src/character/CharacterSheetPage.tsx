@@ -14,6 +14,7 @@ import {
   ABILITIES,
   SRD_CONTENT,
   attackNotes,
+  talents,
   brandWords,
   deriveSheet,
   playable,
@@ -41,6 +42,8 @@ import { PrepareModal } from './PrepareModal';
 import { KnownSpellsModal } from './KnownSpellsModal';
 import { FeatModal, picksAt, raises } from './FeatModal';
 import { RestModal } from './RestModal';
+import { GwRestModal } from './GwRestModal';
+import { GwFacts } from './Talents';
 import { ItemSearchModal, magicLine } from './ItemSearchModal';
 import { ItemAdjustModal } from './ItemAdjustModal';
 import { NoProf } from './NoProf';
@@ -87,6 +90,12 @@ const PlayDot = ({ map }: { map: boolean }) => (
     title={map ? 'Played on the map' : 'Settled at the table with the GM'}
   />
 );
+
+/** What a piece of armour does by the Graywatch ruleset. */
+function wornLine(id: string, mod: number): string {
+  const a = talents.ARMOUR[id.split(':').pop()!];
+  return a ? `stops ${a.dice} of each hit · Burden ${a.burden} · ${a.weight}` : `+${talents.SHIELD.ac + mod} AC · Burden ${talents.SHIELD.burden} · shield`;
+}
 
 export function CharacterSheetPage({ me, characterId }: { me: Me; characterId: number }) {
   const [view, setView] = useState<CharacterView | null>(null);
@@ -282,7 +291,8 @@ function Sheet({
   );
   /* Feats that came some other way than an improvement. */
   const otherFeats = feats.filter((f) => !improvements.some((i) => i.featureIds.includes(f.id)));
-  const traits = sheet.features.filter((f) => !f.data?.feat);
+  /* A Graywatch character's talents have a panel of their own. */
+  const traits = sheet.features.filter((f) => !f.data?.feat && !(sheet.talents && f.source === 'talents'));
   const sources = [...new Set(traits.map((f) => group(f.source)))];
   const skills = Object.entries(sheet.skills).sort(([a], [b]) => label(a).localeCompare(label(b)));
   const scene = st.sceneId ? st.sceneId.split('.') : null;
@@ -374,7 +384,31 @@ function Sheet({
           />
         );
       })()}
-      {restOpen && live && (
+      {restOpen && live && sheet.talents && (
+        <GwRestModal
+          name={sheet.name}
+          left={sheet.talents.recoveries - (live.usesSpent?.[talents.RECOVERY_KEY] ?? 0)}
+          each={talents.recoveryOf({ maxHp, talents: sheet.talents, abilities: sheet.abilities })}
+          wounds={talents.talentFx(live).filter((fx) => fx.mods.talent.condition === 'wound').length}
+          hp={live.hp}
+          maxHp={maxHp}
+          onClose={() => setRestOpen(false)}
+          onRest={async (kind, hitDice, wounds) => {
+            try {
+              const r = await session.submit(
+                me.accountId,
+                { characterId },
+                kind === 'short' ? { type: 'character.rest', kind, hitDice, wounds } : { type: 'character.rest', kind },
+              );
+              reload();
+              return r.ok ? null : r.message;
+            } catch (err) {
+              return (err as Error).message;
+            }
+          }}
+        />
+      )}
+      {restOpen && live && !sheet.talents && (
         <RestModal
           name={sheet.name}
           die={sheet.hitDie}
@@ -622,97 +656,124 @@ function Sheet({
             </Sub>
           </Panel>
 
-          <Panel title="Spells" className="cs-spells">
-            {/* A casting class with nothing prepared yet still shows its Prepare button. */}
-            {!sheet.spellcasting || (spells.length === 0 && castingsAll.length === 0) ? (
-              <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
-            ) : (
-              <>
-                <div className="cs-casting">
-                  <div>
-                    <b>{ABILITY_NAME[sheet.spellcasting.ability]}</b>
-                    <span>ability</span>
-                  </div>
-                  <div>
-                    <b>{sheet.spellcasting.saveDc}</b>
-                    <span>save DC</span>
-                  </div>
-                  <div>
-                    <b>{fmt(sheet.spellcasting.attackBonus)}</b>
-                    <span>spell attack</span>
-                  </div>
-                </div>
-                {(sheet.castings ?? (sheet.casting ? [sheet.casting] : [])).map((k, i, all) => {
-                  const who = all.length > 1 && k.classId ? `${nameOf(k.classId)}: ` : '';
-                  return k.prepares === 'known' ? (
-                    <div className="cs-prepared" key={i}>
-                      <span>
-                        {who}
-                        <b>{k.prepared.length}</b> spells known{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
-                      </span>
-                      {live && owns && (
-                        <button type="button" onClick={() => setSpellsOpen(true)}>
-                          Change spells…
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="cs-prepared" key={i}>
-                      <span>
-                        {who}
-                        <b>
-                          {k.prepared.length} of {k.preparedMax}
-                        </b>{' '}
-                        prepared{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
-                        {k.prepares === 'spellbook' ? ` · ${k.spellbook.length} in spellbook` : ''}
-                      </span>
-                      {live && owns && (
-                        <button type="button" onClick={() => setPrepOpen(i)}>
-                          Prepare {all.length > 1 && k.classId ? `${nameOf(k.classId)} ` : ''}spells…
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-                {/* Each level with its slots as pips, ticked off and back as on the side sheet; a level with slots and no spells of its own too (a warlock's). */}
-                {[...byLevel, ...slotLevels.filter(([l]) => !byLevel.some(([b]) => b === l)).map(([l]) => [l, [] as SpellEntry[]] as const)]
-                  .sort(([a], [b]) => a - b)
-                  .map(([lvl, list]) => (
-                    <div key={lvl}>
-                      <h3 className="cs-level">
-                        <span>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level${list.length ? '' : ' slots'}`}</span>
-                        {lvl > 0 && (sheet.spellcasting?.slots[lvl] ?? 0) > 0 && (
-                          <Pips
-                            className="cs-pips"
-                            max={sheet.spellcasting!.slots[lvl]!}
-                            used={live?.slotsUsed[lvl] ?? 0}
-                            label={`${ordinal(lvl)}-level slots`}
-                            {...(live ? { onSet: (u: number) => void spend(`slot:${lvl}`, u) } : {})}
-                          />
+          {sheet.talents ? (
+            <Panel title="Talents" className="cs-spells">
+              <GwFacts sheet={sheet} />
+              <ul className="cs-list">
+                {sheet.features
+                  .filter((f) => f.source === 'talents')
+                  .map((f) => (
+                    <li key={f.id}>
+                      <div className="cs-row">
+                        <b>{f.name}</b>
+                        <UsesOf f={f} />
+                        {!f.automated && (
+                          <span className="cs-tag table" title="Shown on the sheet; the GM rules on it">
+                            with the GM
+                          </span>
                         )}
-                      </h3>
-                      <ul className="cs-list">
-                        {list.map((s) => (
-                          <li key={s.id} className="cs-spell">
-                            <div className="cs-row">
-                              <PlayDot map={playable(s)} />
-                              <b title={`${spellMeta(s)}\n${s.summary}`}>
-                                {s.name}
-                                {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
-                              </b>
-                              <ReactionBadge spell={s} />
-                              <ConcBadge spell={s} />
-                              <SpellTextButton spell={s} onOpen={() => setTextOf(s)} />
-                              <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                        <AboutFeature
+                          name={f.name}
+                          onOpen={() => setAboutOf({ name: f.name, text: f.summary, gm: !f.automated, onShare: shareFeature(f), why: shareWhy })}
+                        />
+                      </div>
+                    </li>
                   ))}
-              </>
-            )}
-          </Panel>
+              </ul>
+            </Panel>
+          ) : (
+            <Panel title="Spells" className="cs-spells">
+              {/* A casting class with nothing prepared yet still shows its Prepare button. */}
+              {!sheet.spellcasting || (spells.length === 0 && castingsAll.length === 0) ? (
+                <p className="cs-none">No spells. Spellcasting comes with classes and races that grant it.</p>
+              ) : (
+                <>
+                  <div className="cs-casting">
+                    <div>
+                      <b>{ABILITY_NAME[sheet.spellcasting.ability]}</b>
+                      <span>ability</span>
+                    </div>
+                    <div>
+                      <b>{sheet.spellcasting.saveDc}</b>
+                      <span>save DC</span>
+                    </div>
+                    <div>
+                      <b>{fmt(sheet.spellcasting.attackBonus)}</b>
+                      <span>spell attack</span>
+                    </div>
+                  </div>
+                  {(sheet.castings ?? (sheet.casting ? [sheet.casting] : [])).map((k, i, all) => {
+                    const who = all.length > 1 && k.classId ? `${nameOf(k.classId)}: ` : '';
+                    return k.prepares === 'known' ? (
+                      <div className="cs-prepared" key={i}>
+                        <span>
+                          {who}
+                          <b>{k.prepared.length}</b> spells known{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
+                        </span>
+                        {live && owns && (
+                          <button type="button" onClick={() => setSpellsOpen(true)}>
+                            Change spells…
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="cs-prepared" key={i}>
+                        <span>
+                          {who}
+                          <b>
+                            {k.prepared.length} of {k.preparedMax}
+                          </b>{' '}
+                          prepared{k.always.length ? ` · ${k.always.length} always (✦)` : ''}
+                          {k.prepares === 'spellbook' ? ` · ${k.spellbook.length} in spellbook` : ''}
+                        </span>
+                        {live && owns && (
+                          <button type="button" onClick={() => setPrepOpen(i)}>
+                            Prepare {all.length > 1 && k.classId ? `${nameOf(k.classId)} ` : ''}spells…
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {/* Each level with its slots as pips, ticked off and back as on the side sheet; a level with slots and no spells of its own too (a warlock's). */}
+                  {[...byLevel, ...slotLevels.filter(([l]) => !byLevel.some(([b]) => b === l)).map(([l]) => [l, [] as SpellEntry[]] as const)]
+                    .sort(([a], [b]) => a - b)
+                    .map(([lvl, list]) => (
+                      <div key={lvl}>
+                        <h3 className="cs-level">
+                          <span>{lvl === 0 ? 'Cantrips' : `${ordinal(lvl)} level${list.length ? '' : ' slots'}`}</span>
+                          {lvl > 0 && (sheet.spellcasting?.slots[lvl] ?? 0) > 0 && (
+                            <Pips
+                              className="cs-pips"
+                              max={sheet.spellcasting!.slots[lvl]!}
+                              used={live?.slotsUsed[lvl] ?? 0}
+                              label={`${ordinal(lvl)}-level slots`}
+                              {...(live ? { onSet: (u: number) => void spend(`slot:${lvl}`, u) } : {})}
+                            />
+                          )}
+                        </h3>
+                        <ul className="cs-list">
+                          {list.map((s) => (
+                            <li key={s.id} className="cs-spell">
+                              <div className="cs-row">
+                                <PlayDot map={playable(s)} />
+                                <b title={`${spellMeta(s)}\n${s.summary}`}>
+                                  {s.name}
+                                  {castingsAll.some((k) => k.always.includes(s.id)) ? ' ✦' : ''}
+                                </b>
+                                <ReactionBadge spell={s} />
+                                <ConcBadge spell={s} />
+                                <SpellTextButton spell={s} onOpen={() => setTextOf(s)} />
+                                <ShareSpell spell={s} onShare={share(s)} why={shareWhy} />
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                </>
+              )}
+            </Panel>
+          )}
 
           <Panel title="Attacks & Features" className="cs-features">
             <h3>Attacks{(sheet.attacksPerAction ?? 1) > 1 ? ` · ${sheet.attacksPerAction} per Attack action` : ''}</h3>
@@ -784,7 +845,7 @@ function Sheet({
               </div>
             ))}
             {sheet.features.length === 0 && <p className="cs-none">No features.</p>}
-            <h3>Feats &amp; improvements</h3>
+            {!sheet.talents && <h3>Feats &amp; improvements</h3>}
             {improvements.length > 0 && (
               <ul className="cs-list">
                 {improvements.map((i) => (
@@ -831,6 +892,7 @@ function Sheet({
                 ))}
               </ul>
             ) : (
+              !sheet.talents &&
               !improvements.length && <p className="cs-none">None yet. Each ability score improvement (4th level, and later) can be a feat instead.</p>
             )}
           </Panel>
@@ -1018,7 +1080,8 @@ function Sheet({
                           {w.properties.length ? ` · ${w.properties.join(', ')}` : ''} · {w.category}
                         </div>
                       )}
-                      {a && (
+                      {a && sheet.talents && <div className="cs-sub">{wornLine(a.id, i.mod?.ac ?? 0)}</div>}
+                      {a && !sheet.talents && (
                         <div className="cs-sub">
                           {a.category === 'shield'
                             ? `+${a.base + (i.mod?.ac ?? 0)} AC`
