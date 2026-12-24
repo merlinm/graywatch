@@ -107,7 +107,7 @@ difficulties**. The proficiency bonus itself stays for saves and skills.
   there. Character level itself adds nothing to it.
 - Decided: an attack is **d20 + stat + Mastery**, against AC.
 - Decided: a weapon attack always uses the **weapon's own tree**, even when
-  the talent that makes it is in another tree, such as Guard. Every fighter
+  the talent that makes it is in another tree, such as Grip. Every fighter
   therefore wants a weapon tree.
 - Decided: Mastery is the **highest tier taken in the tree**, 1 to 5. Without a
   talent there it is 0, so an untrained attack adds only the stat.
@@ -130,7 +130,7 @@ Decided: both work **as in 5e**.
 - A save is d20 + the target's stat, plus the proficiency bonus if proficient,
   against a fixed difficulty.
 - Proposed: the difficulty is 8 + stat + Mastery of the **talent's own tree**.
-  *Taunt* gets harder to resist with Guard.
+  *Shield Bash* gets harder to resist with Grip.
 - Skills are 5e's list with its proficiency bonus (Athletics, Stealth,
   Perception and so on), in and out of combat.
 - Proficiencies come from class and background, as in 5e.
@@ -159,7 +159,7 @@ specialist is about right.
 
 - Decided: **nothing raises AC or saves automatically.** Defence is DEX plus
   what specific talents give.
-- Decided: **Motion is the main tree that raises your own AC.** Guard adds
+- Decided: **Motion is the main tree that raises your own AC.** Grip adds
   to it through a shield, by +1 at most, or at its last tier through an empty
   hand, by +2.
 - Proposed: one passive in Motion's Evasion branch, +1 AC for each tier reached
@@ -169,8 +169,10 @@ specialist is about right.
   tier reached there, never above 2d8.
 - With one of the two, about half of all damage is stopped at every tier. With
   neither, light and medium armour fall from half to under a third.
-- Under discussion: **rebuilding Guard around the off hand**, working name
-  *Grip*, see below.
+- Open: whether that comes from Mastery in Motion, or from plain +AC passives
+  in its Evasion branch.
+- Decided: **Grip, the off-hand tree, replaces Guard**, see below. Links that
+  asked for Guard now ask for Grip, to be checked in the deep review.
 
 ### The off hand (Grip)
 
@@ -383,7 +385,7 @@ links and is named exactly seven times.
 | Group | Trees |
 |---|---|
 | Weapons | Swords, Polearms, Heavy Weapons, Ranged |
-| Arms and fieldcraft | Guard, Armour, Endurance, Motion, Shadow, Command, Artifice |
+| Arms and fieldcraft | Grip, Armour, Endurance, Motion, Shadow, Command, Artifice |
 | Magic | Mending, Warding, Elements, Veiling, Calling |
 
 The weapon trees are meant to feel different (decided):

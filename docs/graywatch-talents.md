@@ -90,25 +90,25 @@ Distance and patience. Pick the target, pick the moment. Main stat: DEX, with a 
 | 5 | shared | **Lone Target** | Passive | WIS more damage to a foe with nobody next to them. |
 | 5 | shared | **Quick Hands** | Activated | Two DEX shots, each with damage down 2 steps. |
 
-## Guard
+## Grip
 
-Shields, and the people behind them. Main stat: STR, with a little CON.
+What your other hand is doing. Each branch works only with its own grip. Main stat: STR, with a little DEX.
 
 | Tier | Branch | Talent | Kind | Effect | With a partner |
 |---|---|---|---|---|---|
+| 1 | shared | **On Guard** | Free, for −2 to hit | STR attack. Your armour is up 1 step until your next turn. |  |
 | 1 | shared | **Cover** | At will | STR attack, damage down 1 step. An ally next to you has +1 AC for a round. |  |
-| 1 | shared | **Raise Shield** | Free, for −2 to hit | STR attack. Your armour is up 1 step until your next turn. |  |
-| 2 | Bulwark: yourself | **Dig In** | Activated | Stand still. Hits on you do CON less damage for a round. | Armour 1: 2 rounds. |
-| 3 | Bulwark: yourself | **Shield Slam** | At will | STR attack, damage down 1 step. Save against STR, or fall Prone. |  |
-| 4 | Bulwark: yourself | **Weather It** | Activated | +2 to all your saves for 2 rounds. | Endurance 2: And for allies next to you. |
-| 2 | Protector: allies | **Share the Blow** | Activated | Hits on an ally next to you do STR less damage for a round. | Mending 1: Every ally next to you. |
-| 3 | Protector: allies | **Shield Wall** | At will | STR attack, damage down 1 step. Allies next to you have armour up 1 step for a round. |  |
-| 4 | Protector: allies | **Rescue** | Activated | Run 30 ft to an ally, trade places, and make a STR attack. | Motion 2: No opportunity attacks. |
-| 2 | Challenge: control | **Taunt** | Activated | Save against STR, or −2 to hit anyone but you for a round. | Command 1: 3 rounds. |
-| 3 | Challenge: control | **Lock Shields** | At will | STR attack, damage down 1 step. Save, or can't leave your side for a round. |  |
-| 4 | Challenge: control | **Eyes on Me** | Activated | Foes within 15 ft save against STR, or are Taunted for a round. | Veiling 2: 30 ft, 2 rounds. |
-| 5 | shared | **Living Wall** | Passive | Allies next to you have +1 AC. |  |
-| 5 | shared | **Wall of One** | Activated | STR attack. For 3 rounds, Cover and Raise Shield cost you nothing. | Warding 3: And allies next to you have +2 to saves. |
+| 2 | Shield | **Shield Training** | Passive | +1 AC while you carry a shield. |  |
+| 3 | Shield | **Shield Bash** | At will | Bonus action, after you attack: STR attack, 1d4. Save against STR, or fall Prone. |  |
+| 4 | Shield | **Share the Blow** | Activated | Hits on an ally next to you do STR less damage for a round. | Mending 2: Every ally next to you. |
+| 2 | Both hands | **Firm Grip** | Passive | +1 damage with both hands on your weapon. |  |
+| 3 | Both hands | **Shove Through** | At will | STR attack, damage down 1 step. Save against STR, or pushed 10 ft. |  |
+| 4 | Both hands | **Full Weight** | Activated | STR attack, damage up 2 steps. | Endurance 2: Save against STR, or fall Prone. |
+| 2 | Light hand | **Light Hand** | Passive | Two light weapons: add your stat to the bonus attack's damage. Empty hand: +2 to hit with thrown weapons. |  |
+| 3 | Light hand | **Tie Up** | At will | DEX attack, damage down 1 step. Save against DEX, or can't leave your side for a round. |  |
+| 4 | Light hand | **Disarm** | Activated | DEX attack. Save against DEX, or drop their weapon. | Veiling 2: It lands out of reach, or in your empty hand. |
+| 5 | shared | **Master Stance** | Passive | Shield: allies next to you share the +1 AC. Both hands: +2 damage. Second weapon: its die grows too. Empty hand: +2 AC. |  |
+| 5 | shared | **Change Grip** | Activated | STR attack. For 3 rounds, you have two of the grip passives at once. | Warding 3: All three. |
 
 ## Armour
 
@@ -118,7 +118,7 @@ Wear the weight well: turn blows, keep moving, or cast through it. Main stat: CO
 |---|---|---|---|---|---|
 | 1 | shared | **Brace** | At will | Weapon attack, damage down 1 step. The next hit on you does CON less damage. |  |
 | 1 | shared | **Broken In** | Passive | Your Burden is 2 lower. |  |
-| 2 | Iron: protection | **Iron Shell** | Activated | Weapon attack. Hits on you do CON less damage for a round. | Guard 1: 2 rounds. |
+| 2 | Iron: protection | **Iron Shell** | Activated | Weapon attack. Hits on you do CON less damage for a round. | Grip 1: 2 rounds. |
 | 3 | Iron: protection | **Iron Fist** | At will | CON attack with the armour itself, 1d10. Medium or heavy only. |  |
 | 4 | Iron: protection | **Shrug Off** | Activated | End Burning or Bleeding on yourself. 1d8 + CON temporary HP. | Endurance 2: Any one condition. |
 | 2 | Stride: movement | **Rolling Step** | Activated | STR attack. Your armour doesn't slow you for 3 rounds. | Motion 1: And 5 ft more speed. |
@@ -140,7 +140,7 @@ Outlast it. Wounds, poison and long days are where you shine. Main stat: CON, wi
 | 1 | shared | **Hearty** | Passive | Add CON to every Recovery you spend. |  |
 | 2 | Toughness: hit points | **Deep Breath** | Activated | Gain 1d8 + CON temporary HP. | Armour 1: 2d8 + CON. |
 | 3 | Toughness: hit points | **Ride the Pain** | At will | Weapon attack. Below half HP, it does CON more damage. |  |
-| 4 | Toughness: hit points | **Refuse to Fall** | Long rest | For a round, you can't drop below 1 HP. | Guard 2: Then 2d8 + CON temporary HP. |
+| 4 | Toughness: hit points | **Refuse to Fall** | Long rest | For a round, you can't drop below 1 HP. | Grip 2: Then 2d8 + CON temporary HP. |
 | 2 | Resolve: conditions | **Shake Free** | Activated | Try one save again, with +2. | Warding 1: Two saves. |
 | 3 | Resolve: conditions | **Stand Fast** | At will | Weapon attack. +2 to your saves until your next turn. |  |
 | 4 | Resolve: conditions | **Sweat It Out** | Activated | Weapon attack, and lose 2 doses of poison. | Artifice 2: They get them. |
@@ -208,7 +208,7 @@ Your best weapon is everyone else. Main stat: CHA, with a little WIS.
 | 3 | Maneuver: movement | **Give Ground** | At will | A foe saves against CHA, or backs 10 ft away from an ally. |  |
 | 4 | Maneuver: movement | **Change of Plan** | Activated | Roll 1d6 and add it to an ally's initiative. | Shadow 2: Or take it off a foe's. |
 | 5 | shared | **Presence** | Passive | Allies within 10 ft have +1 to their saves. |  |
-| 5 | shared | **Finest Hour** | Long rest | Two allies get back a used tier 2 talent, and 1d8 + CHA temporary HP. | Guard 3: Tier 2 or 4. |
+| 5 | shared | **Finest Hour** | Long rest | Two allies get back a used tier 2 talent, and 1d8 + CHA temporary HP. | Grip 3: Tier 2 or 4. |
 
 ## Artifice
 
@@ -220,7 +220,7 @@ Build it on the fly. Everything is real and can be broken; two things standing a
 | 1 | shared | **Barricade** | Free, for your attack | 5 ft of half cover with 1d8 + INT HP. |  |
 | 2 | Traps: damage | **Snare** | Activated | A hidden trap. The first foe on it saves against INT, or falls Prone. | Shadow 1: And is held for a round. |
 | 3 | Traps: damage | **Fire Pot** | At will | Foes in a 10 ft area save against INT, or are Burning for a round. |  |
-| 4 | Traps: damage | **Spring Blades** | Activated | A hidden trap. INT attack on the first foe, 1d12. | Guard 2: And every foe next to it. |
+| 4 | Traps: damage | **Spring Blades** | Activated | A hidden trap. INT attack on the first foe, 1d12. | Grip 2: And every foe next to it. |
 | 2 | Works: defence | **Quick Wall** | Activated | 10 ft of wall with 2d8 + INT HP. | Warding 1: 20 ft, 4d8 + INT HP. |
 | 3 | Works: defence | **Spilled Pitch** | At will | A 10 ft patch for a round. Foes on it save against INT, or stop there. |  |
 | 4 | Works: defence | **Strong Point** | Activated | A platform with half cover and 3d8 + INT HP, for you and an ally. | Armour 2: And armour up 1 step. |
@@ -241,7 +241,7 @@ The medic in the fight, the doctor after it. Main stat: WIS, with a little INT.
 | 2 | Light: damage | **Blessed Weapon** | Activated | WIS weapon attack. Radiant at level 1. | Warding 1: Level 2. |
 | 3 | Light: damage | **Sunlance** | At will | Ranged WIS attack, 1d10. Radiant at level 1. |  |
 | 4 | Light: damage | **Burning Dawn** | Activated | WIS attack on a 15 ft area, 1d8. Radiant at level 1. | Elements 2: Level 2, and foes hit are Burning. |
-| 2 | Medic: in the fight | **Sheltering Hands** | Activated | An ally gains 1d8 + WIS temporary HP. | Guard 1: 2d8 + WIS, and armour up 1 step. |
+| 2 | Medic: in the fight | **Sheltering Hands** | Activated | An ally gains 1d8 + WIS temporary HP. | Grip 1: 2d8 + WIS, and armour up 1 step. |
 | 3 | Medic: in the fight | **Guiding Light** | At will | An ally's next hit does WIS more damage. |  |
 | 4 | Medic: in the fight | **Not Today** | Activated | An ally at 0 HP gets up with 1d4 + WIS temporary HP. | Endurance 2: 2d8 + WIS. |
 | 2 | Doctor: after the fight | **Good Bandages** | Passive | Add INT to every Recovery spent in your care. | Artifice 1: And 1d8. |
@@ -268,7 +268,7 @@ Walls, seals and the quiet word that stops a spell. Main stat: INT, with a littl
 | 3 | Seals: against magic | **Binding Word** | At will | Ranged INT attack, 1d8. Save against INT, or Hexed for a round. |  |
 | 4 | Seals: against magic | **Unravel** | Activated | Roll INT against the caster. If you win, one spell ends. | Elements 2: Add 1d6 to your roll. |
 | 5 | shared | **Lasting Wards** | Passive | Wards last 1 round longer. Add INT to a wall's HP a second time. |  |
-| 5 | shared | **Sanctum** | Activated | Hits on allies within 10 ft do WIS less damage for a round. | Guard 3: 2 rounds, and +2 to their saves. |
+| 5 | shared | **Sanctum** | Activated | Hits on allies within 10 ft do WIS less damage for a round. | Grip 3: 2 rounds, and +2 to their saves. |
 
 ## Elements
 
@@ -298,7 +298,7 @@ What they see, what they fear, and who you are today. Main stat: CHA, with a lit
 |---|---|---|---|---|---|
 | 1 | shared | **Needle Thought** | At will | Ranged CHA attack, 1d6. |  |
 | 1 | shared | **Whisper** | Free, for your move | Words only one person hears, up to 60 ft away. |  |
-| 2 | Dread: damage | **Terrible Blade** | Activated | CHA weapon attack. Save against CHA, or can't come closer for a round. | Guard 1: 3 rounds. |
+| 2 | Dread: damage | **Terrible Blade** | Activated | CHA weapon attack. Save against CHA, or can't come closer for a round. | Grip 1: 3 rounds. |
 | 3 | Dread: damage | **Nightmare** | At will | Ranged CHA attack, 1d10. Their armour is down 1 step. |  |
 | 4 | Dread: damage | **Panic** | Activated | A foe saves against CHA, or spends its move running from you. | Command 2: Every foe in a 15 ft area. |
 | 2 | Unseen: defence | **Shimmer** | Activated | For a round, foes save against CHA, or have −2 to hit you. | Mending 1: And your allies next to you. |
@@ -329,3 +329,18 @@ Friends in strange places, and short ways to reach them. Main stat: WIS, with a 
 | 4 | Paths: utility | **Doorway** | Activated | Two linked doors up to 30 ft apart, for a round. | Warding 2: 60 ft, 3 rounds, closed to foes. |
 | 5 | shared | **Pack Bond** | Passive | Foes next to your creature are Open. Hits on it do WIS less damage. |  |
 | 5 | shared | **Old Friend** | Long rest | Your creature stays for a day, and does CHA more damage. | Veiling 3: And a copy of it, with its own attack. |
+
+## Set aside
+
+These came from Guard, the shield tree that Grip replaced. The deep review
+decides whether any of them finds a new home.
+
+| Talent | Kind | Effect |
+|---|---|---|
+| **Taunt** | Activated | Save against STR, or −2 to hit anyone but you for a round. |
+| **Eyes on Me** | Activated | Foes within 15 ft save against STR, or are Taunted for a round. |
+| **Rescue** | Activated | Run 30 ft to an ally, trade places, and make a STR attack. |
+| **Shield Wall** | At will | STR attack, damage down 1 step. Allies next to you have armour up 1 step for a round. |
+| **Dig In** | Activated | Stand still. Hits on you do CON less damage for a round. |
+| **Weather It** | Activated | +2 to all your saves for 2 rounds. |
+| **Wall of One** | Activated | STR attack. For 3 rounds, Cover and Raise Shield cost you nothing. |
