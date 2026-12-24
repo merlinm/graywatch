@@ -248,7 +248,8 @@ export function talentOptions(board: Board, me: Creature, foes: Creature[], alli
       });
     }
   }
-  return out;
+  /* What does nothing for anyone now is not worth its action (no foe in sight: they still say how near it wants to be). */
+  return foes.length ? out.filter((o) => foes.some((f) => o.value(f) > 0)) : out;
 }
 
 /** What it may do besides: talents that take a bonus action or nothing, best first, then its second weapon. */

@@ -239,6 +239,17 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
   /* Strike now: the best thing it can do from where it stands. */
   if (options.length) {
     const tries = foes.flatMap((f) => options.map((o) => ({ f, o, v: o.value(f) - f.hp / 100 }))).sort((a, b) => b.v - a.v);
+    /* The talents ruleset: it has weak things to do from afar; much better worth a walk, it walks first. */
+    if (me.talents && budget >= 5 && tries.length) {
+      const now = tries.find(({ f, o }) => distanceFt(me, f) <= o.rangeFt + 2);
+      const best = tries[0]!;
+      if (!now || now.v < 0.7 * best.v)
+        for (const to of placesFor(board, me, best.f, foes, best.o, budget)) {
+          const path = findPath(board, me.id, to, budget);
+          const move: SceneIntent | null = path && { type: 'move', creatureId: me.id, path: path.path };
+          if (move && fine(move)) return move;
+        }
+    }
     for (const { f, o } of tries) {
       if (distanceFt(me, f) > o.rangeFt + 2) continue;
       const intent = o.intent(f, foes);

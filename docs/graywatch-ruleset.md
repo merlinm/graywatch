@@ -1,8 +1,11 @@
 # The Graywatch ruleset
 
 A second ruleset for Graywatch beside 5e, with its own classes, talents and
-combat numbers. This is a design: **none of it is built yet.** The 208 talents
-are listed in [graywatch-talents.md](graywatch-talents.md).
+combat numbers. **A first version is built**, for testing: characters,
+campaigns, fights on maps and most talents. What was settled on the way is
+under [Built so far](#built-so-far), and what the first battles showed is under
+[Test battles](#test-battles). The 208 talents are listed in
+[graywatch-talents.md](graywatch-talents.md).
 
 Every rule here has a status:
 
@@ -575,9 +578,117 @@ the actual game. Targets:
 
 It stays hidden from players until it is ready.
 
+### Built so far
+
+Where: `packages/engine/src/talents` (rules and numbers),
+`packages/client/src/character/Talents.tsx` (the trees),
+`packages/client/src/scene/talentActs.ts` (talents on the map), migration 050.
+
+Settled while building, and open to change:
+
+- **Who sees it.** An admin may start a Graywatch campaign. Its players may then
+  make Graywatch characters. Everyone else sees no ruleset at all.
+- **Creation** has steps of its own for the third focus, gear and talents. At
+  least one talent is bought before going on; points may be saved.
+- **Talents can be changed freely** on the character's Talents tab, for testing.
+- **Burden 0 is never a penalty**, however low the STR.
+- The **5e weapon effects** (Parry, Defensive Stance and the rest) don't apply.
+- A **long rest** gives back all hit points, talents and Recoveries. Wounds stay
+  until a Recovery treats them.
+- Areas catch foes only, never friends.
+- Hiding is d20 + Stealth against the sharpest foe's passive Perception.
+- Talents on several targets, and magic, roll at once, with no roll prompts.
+- **26 talents are only text**, for the GM to rule on: 7 of Artifice, 5 of
+  Calling, 3 of Veiling, 2 each of Shadow, Mending, Warding and Elements, and 1
+  each of Heavy Weapons, Motion and Command.
+- Summons and Change Grip are simplified, and Disarm takes 4 steps off the
+  weapon.
+
+### Test battles
+
+`packages/server/tools/battles.ts` plays ready-made characters
+(`talentRoster.ts`) against each other with the demo bot, through the real
+engine. From `packages/server`:
+
+`npx tsx tools/battles.ts duels|armour|weapons|teams|show [runs]`
+
+All have the standard array, so the best stat is +3 or +4. The bot plays
+simply, so small differences mean nothing.
+
+**The targets**, in duels of all 12 characters (20 fights a pair):
+
+| Level | Rounds | Attacks that hit | Of a hit, armour stops | Blocked in all |
+|---|---|---|---|---|
+| 2 | 8.6 | 64% | 49% | 67% |
+| 6 | 5.6 | 68% | 37% | 57% |
+| 12 | 4.3 | 76% | 32% | 48% |
+
+**Duels won**, against the other 11:
+
+| Character | Level 2 | Level 6 | Level 12 |
+|---|---|---|---|
+| Breaker: greatsword, half plate | 99% | 99% | 95% |
+| Knight: longsword, shield, plate | 84% | 74% | 94% |
+| Captain: halberd, breastplate | 78% | 66% | 61% |
+| Spellguard: longsword and spells | 70% | 75% | 58% |
+| Duelist: rapier, no armour | 65% | 50% | 65% |
+| Archer: longbow, studded leather | 56% | 73% | 49% |
+| Dancer: two short swords | 39% | 35% | 42% |
+| Caller | 36% | 18% | 15% |
+| Assassin: short sword, leather | 27% | 13% | 6% |
+| Mender: mace, shield, chain shirt | 24% | 16% | 32% |
+| Enchanter | 7% | 26% | 23% |
+| Elementalist, no armour | 0% | 55% | 60% |
+
+**The same swordsman in each armour**, against himself in the others:
+
+| Level | None | Leather | Studded | Chain shirt | Breastplate | Half plate | Splint | Plate |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 18% | 29% | 36% | 49% | 55% | 57% | 64% | 89% |
+| 6 | 21% | 36% | 43% | 52% | 52% | 58% | 60% | 79% |
+| 12 | 28% | 40% | 44% | 54% | 55% | 56% | 50% | 66% |
+
+**The same human with each weapon**, in half plate (breastplate for the quick
+ones), against the others:
+
+| Weapon | Level 2 | Level 6 | Level 12 |
+|---|---|---|---|
+| Greatsword | 93% | 88% | 92% |
+| Halberd | 64% | 80% | 70% |
+| Longsword, both hands | 65% | 44% | 72% |
+| Mace and shield | 50% | 65% | 49% |
+| Longsword and shield | 48% | 31% | 49% |
+| Longbow | 31% | 57% | 37% |
+| Spear and shield | 37% | 50% | 32% |
+| Rapier, hand free | 33% | 16% | 30% |
+| Two short swords | 27% | 10% | 21% |
+
+**Teams** on the broken lookout (40 fights each), first side's wins at levels 3,
+8 and 12:
+
+| Battle | Level 3 | Level 8 | Level 12 |
+|---|---|---|---|
+| Knight, breaker, archer and **mender** v the same with a **duelist** | 48% | 68% | 63% |
+| Knight, mender, archer, elementalist v breaker, duelist, dancer, assassin | 48% | 83% | 98% |
+| Knight, mender, archer, breaker v four casters | 60% | 88% | 83% |
+| One knight v dancer, archer and assassin | 25% | 0% | 33% |
+
+What they say:
+
+1. **The greatsword is too good.** Two dice gain twice from every step, and
+   armour takes off a flat roll, so big dice get through where small ones don't.
+2. **One-handed quick weapons are too weak**, for the same reason.
+3. **Plate is best at every level**, by a lot early on. AC never falls under 10,
+   so a character with little DEX pays almost nothing for its Burden.
+4. **Low levels are slow** (8.6 rounds, two thirds of the damage blocked). The
+   target is met at 6, and level 12 is a little fast.
+5. **A mender earns its place** in a team, though it loses duels.
+6. The assassin, the caller and the enchanter need a closer look. Part of it
+   may be the bot, which doesn't plan ahead.
+
 ## Open questions
 
-Numbers 1, 2 and 4 matter for steps 1 and 2.
+The [test battles](#test-battles) now say something about numbers 1 and 4.
 
 1. **Is attack too strong at the top?** Only plate and a maxed Motion stop
    nearly half the damage of a tier 5 greatsword; medium stops about a third.

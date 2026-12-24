@@ -3,7 +3,7 @@
  * engine: pnpm --filter @graywatch/server exec tsx tools/battles.ts [duels|armour|weapons|teams|show] [runs]
  */
 
-import { seededRng, talents, type CharacterState, type GridMap, type Side } from '@graywatch/engine';
+import { boardOf, seededRng, talents, walkCosts, type Cell, type CharacterState, type GridMap, type Side } from '@graywatch/engine';
 import { Arena } from '../src/arena';
 import { libraryMap } from '../src/mapLibrary';
 import { talentCharacter, type Plan } from '../src/talentBuilds';
@@ -36,12 +36,30 @@ function fighter(plan: Plan, level: number, id: string): CharacterState {
   return { ...structuredClone(made.get(key)!), id };
 }
 
+/** The squares of the map that can be walked to from the track. */
+function walkable(a: Arena, plan: Plan, level: number): Cell[] {
+  const probe = fighter(plan, level, '999');
+  const w = { ...a.w, characters: { 999: probe } };
+  const b = new Arena(a.w.map, seededRng(1), { ruleset: 'talents' });
+  b.w = w;
+  b.do({ type: 'token.place', characterId: '999', side: 'party', pos: { x: 47, y: 77 } });
+  const costs = walkCosts(boardOf(b.w), '999', 1000)!;
+  const out: Cell[] = [];
+  for (let y = 2; y < a.w.map.height; y += 5)
+    for (let x = 2; x < a.w.map.width; x += 5) if (Number.isFinite(costs.costFt[y * a.w.map.width + x]!)) out.push({ x, y });
+  return out;
+}
+
 /** One battle; how it went, added up. */
 function battle(left: Plan[], right: Plan[], level: number, seed: number, t: Tally, map?: 'lookout') {
   const lib = map ? libraryMap('broken-lookout')! : null;
   const a = new Arena(lib ? { id: 'lookout', ...lib.map } : FIELD, seededRng(seed), { ruleset: 'talents' });
   for (const s of lib?.steps ?? []) a.do(s);
-  const put = (plans: Plan[], side: Side, x0: number, base: number) =>
+  /* On the map: one side at the foot of the track, the other in the ruin, turn about, each spot one that can be walked out of. */
+  const spots = lib && walkable(a, left[0]!, level);
+  const put = (plans: Plan[], side: Side, x0: number, base: number) => {
+    const post = (side === 'party') === (seed % 2 === 0) ? { x: 47, y: 77 } : { x: 47, y: 27 };
+    const near = spots && [...spots].sort((p, q) => Math.hypot(p.x - post.x, p.y - post.y) - Math.hypot(q.x - post.x, q.y - post.y));
     plans.forEach((p, k) => {
       const character = fighter(p, level, String(base + k));
       a.w.characters[character.id] = character;
@@ -51,10 +69,11 @@ function battle(left: Plan[], right: Plan[], level: number, seed: number, t: Tal
           type: 'token.place',
           characterId: character.id,
           side,
-          pos: { x: x0 + 5 * Math.floor(n / 8) * (side === 'party' ? -1 : 1), y: 12 + 5 * ((k * 2 + n) % 8) },
+          pos: near ? near[n]! : { x: x0 + 5 * Math.floor(n / 8) * (side === 'party' ? -1 : 1), y: 12 + 5 * ((k * 2 + n) % 8) },
         });
       if (no) throw new Error(`no room: ${no}`);
     });
+  };
   put(left, 'party', 32, 1);
   put(right, 'foe', 67, 101);
   const from = a.events.length;
@@ -191,10 +210,10 @@ function weapons() {
     kit('longsword, shield', 'swords', ['longsword', 'handaxe'], { shield: true }),
     kit('two short swords', 'swords', ['shortsword', 'shortsword'], quick),
     kit('rapier, hand free', 'swords', ['rapier', 'longbow'], { ...quick, hand: 'melee' }),
-    kit('greatsword', 'heavy', ['greatsword', 'longsword']),
-    kit('mace, shield', 'heavy', ['mace', 'longsword'], { shield: true }),
+    kit('greatsword', 'heavy', ['greatsword', 'longbow']),
+    kit('mace, shield', 'heavy', ['mace', 'longbow'], { shield: true }),
     kit('halberd', 'polearms', ['halberd', 'javelin']),
-    kit('spear, shield', 'polearms', ['spear', 'longsword'], { shield: true }),
+    kit('spear, shield', 'polearms', ['spear', 'longbow'], { shield: true }),
     kit('longbow', 'ranged', ['longbow', 'shortsword'], { ...quick, hand: 'ranged' }),
   ];
   for (const level of [2, 6, 12]) {
@@ -247,7 +266,7 @@ function teams() {
 
 /** One duel, told blow by blow: show <runs is the seed>. */
 function show() {
-  const [, , , , l = 'knight', r = 'breaker', lv = '6'] = process.argv;
+  const [, , , , l = 'knight', r = 'breaker', lv = '6', on] = process.argv;
   const t = tally();
   const a = battle(
     l.split(',').map((n) => ROSTER[n]!),
@@ -255,6 +274,7 @@ function show() {
     Number(lv),
     RUNS,
     t,
+    on === 'map' ? 'lookout' : undefined,
   );
   for (const e of a.events.flat().map((x) => x.event)) {
     const n = (id: string | null) => (id ? (a.w.characters[id]?.sheet?.name ?? id).split(' (')[0] : '-');
