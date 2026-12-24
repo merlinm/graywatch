@@ -174,9 +174,11 @@ specialist is about right.
 - Decided: **Motion's at will attacks add damage on a hit** instead of costing
   it, and their effect needs the hit too. This is special to Motion; at will
   attacks in other trees keep their costs.
-- Leaning: **no talent raises the armour die for good.** The armour is the
+- Decided: **no talent raises the armour die for good.** The armour is the
   boost. The Armour tree makes it easier to carry, which gives back DEX, and
   keeps its short bursts.
+- Proposed: *Second Skin*, its tier 5 passive, lowers Burden by 4, on top of the
+  2 from *Broken In*.
 - Decided: **Grip, the off-hand tree, replaces Guard**, see below. Links that
   asked for Guard now ask for Grip, to be checked in the deep review.
 

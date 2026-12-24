@@ -129,7 +129,7 @@ Wear the weight well: turn blows, keep moving, or cast through it. Main stat: CO
 | 2 | Spellmail: casting | **Loose Straps** | Activated | Cast a spell with your Burden 3 lower. | Warding 1: 6 lower. |
 | 3 | Spellmail: casting | **Rune Plates** | At will | Concentrate with CON: your spells do damage up 1 step while you wear armour. |  |
 | 4 | Spellmail: casting | **Spell Shell** | Activated | Cast a spell. Hits on you do CON less damage for a round. | Mending 2: And on an ally next to you. |
-| 5 | shared | **Second Skin** | Passive | +1 to all your armour rolls. |  |
+| 5 | shared | **Second Skin** | Passive | Your Burden is 4 lower. |  |
 | 5 | shared | **Perfect Fit** | Activated | 3 rounds: roll your armour twice, keep the better. | Artifice 3: And add 2 to it. |
 
 ## Endurance
