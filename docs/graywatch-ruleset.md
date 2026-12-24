@@ -40,8 +40,8 @@ Principles that came out of the design, all decided:
 
 ### Classes and focuses
 
-- Decided: a class gives **three focuses and nothing else**: two set by the
-  class, one picked by the player. A focus is a talent tree whose talents cost
+- Decided: a class gives **three focuses**, two set by the class and one picked
+  by the player, and its save and skill proficiencies as in 5e. Nothing else. A focus is a talent tree whose talents cost
   less.
 - Decided: there is no multiclassing. Any character may take talents from any
   tree, at the higher price.
@@ -133,8 +133,7 @@ Decided: both work **as in 5e**.
   *Taunt* gets harder to resist with Guard.
 - Skills are 5e's list with its proficiency bonus (Athletics, Stealth,
   Perception and so on), in and out of combat.
-- Open: where save and skill proficiencies come from, now that a class gives
-  only focuses (question 3).
+- Proficiencies come from class and background, as in 5e.
 
 ### Damage by tier
 
@@ -160,9 +159,17 @@ specialist is about right.
 
 - Decided: **nothing raises AC or saves automatically.** Defence is DEX plus
   what specific talents give.
-- So accuracy grows with tiers and evasion does not, unless a character picks
-  talents for it. Which talents, and how much, is part of the deep review of
-  talents (see the backlog below).
+- Decided: **Motion is the main tree that raises your own AC.** Guard may play
+  a smaller part.
+- Proposed: one passive in Motion's Evasion branch, +1 AC for each tier reached
+  in Motion, in light or no armour. *Never Still* and *Blur of Motion* would
+  swap places for it.
+- Proposed: one passive in Armour, moving the armour die up 1 step for each
+  tier reached there, never above 2d8.
+- With one of the two, about half of all damage is stopped at every tier. With
+  neither, light and medium armour fall from half to under a third.
+- Under discussion: **rebuilding Guard around the off hand**: a shield, both
+  hands on one weapon, a second blade, or nothing.
 
 ## Combat
 
@@ -535,12 +542,11 @@ The first five block step 1 or 2.
 
 1. **Is attack too strong at the top?** Evasion doesn't grow by itself, so at
    tier 5 only about 30% of damage is stopped by light or medium armour. The
-   target is half. Defensive talents would have to make up the rest.
+   target is half. The two proposed passives, in Motion and Armour, would
+   settle this.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
-3. **Where do proficiencies come from?** Proposed: as in 5e, the class gives two
-   saves and some skills, and the background gives skills. The cards also need
-   to say which stat the target saves with.
+3. **Which stat does the target save with?** The cards don't say yet.
 4. **Does armour reduce spell damage, and what does a critical hit do to
    armour?** Both once skipped it, which "no straight cancels" now rules out.
 5. **Is plate too strong against beginners?** A tier 1 longsword needs about
