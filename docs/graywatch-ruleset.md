@@ -110,7 +110,8 @@ it.
 |---|---|---|---|---|---|---|
 | Mastery | 0 | 3 | 4 | 5 | 6 | 7 |
 
-- Proposed: it is added to **damage** as well.
+- Decided: it is **not added to damage**. Damage grows through what the talents
+  themselves do, not through how many you have.
 - Proposed: a save's difficulty is 8 + stat + Mastery of the **talent's own
   tree**. *Taunt* gets harder to resist with Guard.
 - Proposed: magic uses its school's Mastery, including weapon attacks made by
@@ -123,17 +124,6 @@ it.
 Proposed: one number for each character, the highest tier taken in the best of
 Guard, Armour, Motion, Endurance and Warding (0 to 5). It is added to AC and
 to all saves. Only the best tree counts.
-
-With Mastery on hit and damage, the share of a sword's damage that gets
-through, averaged over no armour, 1d4, 1d8, 2d6 and 2d8:
-
-| Attacker | Defender | Gets through |
-|---|---|---|
-| tier 1 | tier 1 | 46% |
-| tier 3 | tier 3 | 50% |
-| tier 5 | tier 5 | 53% |
-| tier 1 | tier 5 | 34% |
-| tier 5 | tier 1 | 65% |
 
 ## Combat
 
@@ -202,7 +192,8 @@ by steps, instead of adding or cancelling.
 - Decided: **one technique per turn**. A talent that includes an attack is
   the turn's attack.
 - Agreed as the level 1 baseline for the "half is blocked" target: a sword at
-  +7 to hit for 1d8 + 7, a greatsword at +7 for 2d8 + 6.
+  +7 to hit for 1d8 + 7, a greatsword at +7 for 2d8 + 6. With damage as die +
+  stat, a sword now does 1d8 + 4. See the open questions.
 
 ### Magic
 
@@ -428,7 +419,7 @@ It stays hidden from players until it is ready.
 
 ## Open questions
 
-The first four block step 1 or 2.
+The first five block step 1 or 2.
 
 1. **Is Defence right as proposed?** It decides how AC and saves grow, and
    which trees count towards it.
@@ -439,11 +430,13 @@ The first four block step 1 or 2.
    the target saves with.
 4. **Does armour reduce spell damage, and what does a critical hit do to
    armour?** Both once skipped it, which "no straight cancels" now rules out.
-5. Which classes are there, and what are their focuses?
-6. Does any talent raise maximum hit points?
-7. Is helping an ally worth less than attacking, and how do bonuses stack?
-8. How do magic items carry over?
-9. How do everyday skills, such as Stealth and Perception, work? The simplest
-   start is 5e's list with its proficiency bonus, used outside combat only.
-10. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
+5. **How is the 50% target met without Mastery on damage?** At 1d8 + 4, a
+   sword gets clearly less through armour than the baseline did.
+6. Which classes are there, and what are their focuses?
+7. Does any talent raise maximum hit points?
+8. Is helping an ally worth less than attacking, and how do bonuses stack?
+9. How do magic items carry over?
+10. How do everyday skills, such as Stealth and Perception, work? The simplest
+    start is 5e's list with its proficiency bonus, used outside combat only.
+11. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
     Stroke* are the first to test. *Spirit Claws* may be too weak.
