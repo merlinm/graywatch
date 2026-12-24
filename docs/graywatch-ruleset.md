@@ -383,6 +383,9 @@ version of *Receive Charge* is on the idea board.
     blocks go in a file of their own that points to the same creature.
   - A creature without a block for a ruleset is not offered in its campaigns,
     so blocks can be added a few at a time.
+- Decided: **convert sparingly.** Only creatures that are already Graywatch
+  originals may get a Graywatch block. For the SRD ones a block stays a
+  hypothetical, since the world itself may change (see open question 13).
 - Proposed: a Graywatch block has evasion and an armour die in place of AC,
   and its specials are **talents from the same trees players use**. A monster
   is then a short character sheet and needs no code of its own.
@@ -536,3 +539,5 @@ The first five block step 1 or 2.
     enhanced, since they take no part in links.
 12. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
     Stroke* are the first to test. *Spirit Claws* may be too weak.
+13. Is the world **mouse-sized**? An idea so far. It would decide the races,
+    the monsters, the campaigns and what the distances on the map mean.
