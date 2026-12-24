@@ -24,7 +24,7 @@ import type {
   SaveOutcome,
   SceneEvent,
 } from '../types';
-import { hasTalent, hurtRolls, statMod, talentFx, underCondition } from './context';
+import { bothHands, hasTalent, hurtRolls, statMod, talentFx, underCondition } from './context';
 import { isMagic, linkMet, stepDice, talent, talentKey } from './data';
 import { HEXED, MOST_DOSES, MOST_WOUNDS, RECOVERY_PART, SPELL_RANGE_FT, TIER_STEPS, WOUND_SAVE_BASE } from './numbers';
 import type { TalentAttack, TalentMods, TalentTag, TreeId } from './types';
@@ -730,7 +730,8 @@ export function rolled(t: Table, a: Creature, x: Creature, attack: Attack, hit: 
       untilTurnEnd: t.mark(),
     });
   };
-  if (!hit && ['swords/riposte', 'swords/answering-steel'].some((k) => hasTalent(x, k))) memo(x, `Missed by ${a.name}`, { missed: true });
+  if (!hit && ['swords/riposte', 'swords/answering-steel'].some((k) => hasTalent(x, k)))
+    memo(x, `Missed by ${a.name}`, { missed: true, ...(bothHands(a, attack) ? { swung: true } : {}) });
   if (hit && Object.values(t.board().creatures).some((o) => o.side === x.side && hasTalent(o, 'warding/rebuke')))
     memo(x, `Hit by ${a.name}`, { note: 'struck' });
 }

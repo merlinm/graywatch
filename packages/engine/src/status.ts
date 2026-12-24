@@ -79,6 +79,7 @@ function talentText(m: TalentMods): string[] {
   if (m.toHit) out.push(`${signed(m.toHit)} to its attack rolls${m.vs ? ' against the one it comes from' : ''}`);
   if (m.hitMe) out.push(`${signed(m.hitMe)} to attack rolls against it${m.others ? ", but not its maker's" : ''}`);
   if (m.saves) out.push(`${signed(m.saves)} to saves`);
+  if (m.blow) out.push(`the next hit on it is down ${m.blow.steps} steps, or ${m.blow.both} if swung with both hands`);
   if (m.less) out.push(`hits on it do ${m.less} less`);
   if (m.armour) out.push(`its armour is ${steps(m.armour)}`);
   if (m.twice) out.push('its armour is rolled twice, the better roll kept');

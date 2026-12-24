@@ -19,6 +19,7 @@ import {
   isIncapacitated,
   lightCells,
   lineOfEffect,
+  meleeAcross,
   movementBudget,
   occupantsAt,
   partySight,
@@ -38,7 +39,7 @@ import {
   type World,
 } from '@graywatch/engine';
 import type pg from 'pg';
-import { talentHelp, talentOptions } from './talentBot';
+import { backingOff, talentHelp, talentOptions } from './talentBot';
 import { loadMap, loadScene, openSession, submitSceneIntent } from './store';
 
 /** Who the bot is on a scene, and which creatures it plays. */
@@ -223,25 +224,28 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
       }
   }
 
-  const options: Option[] = !canAct
-    ? []
-    : me.talents
-      ? talentOptions(board, me, foes, allies)
-      : [
-          ...me.attacks.filter((a) => !a.bonusAction).map((a) => attackOption(me, a)),
-          ...(me.spellcasting?.spells ?? []).flatMap((id) => {
-            const sp = SPELL.get(id);
-            const o = sp && spellOption(me, sp);
-            return o ? [o] : [];
-          }),
-        ];
+  /* The talents ruleset: it ran, and still has walking to do. */
+  const running = !!me.talents && t.dashed && budget >= 5;
+  const options: Option[] =
+    !canAct && !running
+      ? []
+      : me.talents
+        ? talentOptions(board, me, foes, allies)
+        : [
+            ...me.attacks.filter((a) => !a.bonusAction).map((a) => attackOption(me, a)),
+            ...(me.spellcasting?.spells ?? []).flatMap((id) => {
+              const sp = SPELL.get(id);
+              const o = sp && spellOption(me, sp);
+              return o ? [o] : [];
+            }),
+          ];
 
   /* Strike now: the best thing it can do from where it stands. */
-  if (options.length) {
+  if (canAct && options.length) {
     const tries = foes.flatMap((f) => options.map((o) => ({ f, o, v: o.value(f) - f.hp / 100 }))).sort((a, b) => b.v - a.v);
     /* The talents ruleset: it has weak things to do from afar; much better worth a walk, it walks first. */
     if (me.talents && budget >= 5 && tries.length) {
-      const now = tries.find(({ f, o }) => distanceFt(me, f) <= o.rangeFt + 2);
+      const now = tries.find(({ f, o }) => o.rangeFt >= 500 || strikes(board, me, me.pos, f, o));
       const best = tries[0]!;
       if (!now || now.v < 0.7 * best.v)
         for (const to of placesFor(board, me, best.f, foes, best.o, budget)) {
@@ -267,7 +271,7 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
       }
 
   /* Nothing in reach: close in (melee) or get a clear shot (ranged), then try again. */
-  if (canAct && options.length && budget >= 5) {
+  if ((canAct || running) && options.length && budget >= 5) {
     /* None in sight: head for where the trouble is. */
     const near = [...(foes.length ? foes : everyFoe)].sort((a, b) => distanceFt(me, a) - distanceFt(me, b));
     const target = near[0]!;
@@ -283,6 +287,23 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
       const dash: SceneIntent = { type: 'action', creatureId: me.id, action: 'dash' };
       if (fine(dash)) return dash;
     }
+  }
+
+  /* The talents ruleset: it walked and still can't strike; it runs. */
+  if (me.talents && canAct && !t.actionUsed && !t.dashed && foes.length && budget < 5) {
+    const dash: SceneIntent = { type: 'action', creatureId: me.id, action: 'dash' };
+    if (fine(dash)) return dash;
+  }
+
+  /* The talents ruleset: an archer or a caster keeps its distance. */
+  if (me.talents && !canAct && !t.dashed && budget >= 5) {
+    const worth = backingOff(board, me, foes);
+    if (worth)
+      for (const to of bestPlaces(board, me, worth, budget)) {
+        const path = findPath(board, me.id, to, budget);
+        const move: SceneIntent | null = path && { type: 'move', creatureId: me.id, path: path.path };
+        if (move && fine(move)) return move;
+      }
   }
 
   /* Its turn done: a guard (Guardian's Instinct, Protection) picks the ally beside it, the worst hurt first; none beside: as before. */
@@ -303,19 +324,54 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
  * walk there is planned afterwards and may not fit); none: stay put.
  */
 function placesFor(board: Board, me: Creature, target: Creature, foes: Creature[], option: Option, budget: number): Cell[] {
-  const costs = walkCosts(board, me.id, budget);
-  if (!costs) return [];
-  const { width, height } = board.map;
   const score = (pos: Cell) => {
     const body = { pos, sizeFt: me.sizeFt };
     const d = distanceFt(body, target);
-    if (d <= option.rangeFt && (option.melee || lineOfEffect(board.map, pos, target.pos))) {
+    if (me.talents ? strikes(board, me, pos, target, option) : d <= option.rangeFt && (option.melee || lineOfEffect(board.map, pos, target.pos))) {
       if (option.melee) return 1000;
       const nearest = Math.min(...foes.map((f) => distanceFt(body, f)));
       return 1000 + Math.min(nearest, 30) - (nearest <= 5 ? 100 : 0);
     }
     return -d;
   };
+  const best = bestPlaces(board, me, score, budget);
+  const open = lineOfEffect(board.map, me.pos, target.pos) && (!option.melee || meleeAcross(board, me.pos, target.pos));
+  if (!me.talents || open || (best.length && score(best[0]!) >= 900)) return best;
+  const round = wayRound(board, me, target, option, budget);
+  return round.length ? round : best;
+}
+
+/** Whether `option` reaches `target` from there: near enough, no wall between, and no ledge in melee. */
+const strikes = (board: Board, me: Creature, pos: Cell, target: Creature, option: Option) =>
+  distanceFt({ pos, sizeFt: me.sizeFt }, target) <= option.rangeFt &&
+  lineOfEffect(board.map, pos, target.pos) &&
+  (!option.melee || meleeAcross(board, pos, target.pos));
+
+/** This turn's part of the walk to the nearest square, by foot, from which `option` strikes: round walls, not up against them. */
+function wayRound(board: Board, me: Creature, target: Creature, option: Option, budget: number): Cell[] {
+  const all = walkCosts(board, me.id, 1000);
+  if (!all) return [];
+  const { width, height } = board.map;
+  let goal: Cell | null = null;
+  let least = Infinity;
+  for (let y = 2; y < height; y += 5)
+    for (let x = 2; x < width; x += 5) {
+      const cost = all.costFt[y * width + x]!;
+      if (cost < least && strikes(board, me, { x, y }, target, option) && !occupantsAt(board, { x, y }, me.sizeFt, me.id).length) {
+        goal = { x, y };
+        least = cost;
+      }
+    }
+  if (!goal) return [];
+  const back = walkCosts({ ...board, creatures: { ...board.creatures, [me.id]: { ...me, pos: goal } } }, me.id, 1000);
+  return back ? bestPlaces(board, me, (pos) => -Math.min(back.costFt[pos.y * width + pos.x]!, 5000), budget) : [];
+}
+
+/** The free squares it can walk to that beat where it stands by a step, best first, a few of them. */
+function bestPlaces(board: Board, me: Creature, score: (pos: Cell) => number, budget: number): Cell[] {
+  const costs = walkCosts(board, me.id, budget);
+  if (!costs) return [];
+  const { width, height } = board.map;
   const here = score(me.pos);
   const spots: { pos: Cell; v: number }[] = [];
   for (let y = 2; y < height; y += 5)

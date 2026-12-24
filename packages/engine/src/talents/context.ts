@@ -46,6 +46,9 @@ export interface TalentRoll {
   disadvantage: string[];
 }
 
+/** A melee weapon swung with both hands on it. */
+export const bothHands = (a: Creature, attack: Attack) => attack.kind === 'melee' && a.talents?.grip === 'both' && !attack.talent?.magic;
+
 export function talentRoll(b: Board, a: Creature, t: Creature, attack: Attack): TalentRoll {
   if (!a.talents && !t.talents && !attack.talent) return { attack, notes: [], disadvantage: [] };
   const how: TalentAttack = attack.talent ?? { tree: null };
@@ -99,6 +102,10 @@ export function talentRoll(b: Board, a: Creature, t: Creature, attack: Attack): 
       urged.push(m.hurt);
       if (m.once) onHit.push([t.id, fx.id]);
     }
+    if (m.blow) {
+      step -= bothHands(a, attack) ? m.blow.both : m.blow.steps;
+      if (m.once) onHit.push([t.id, fx.id]);
+    }
     if (m.less) {
       less = Math.max(less, m.less);
       if (m.once) onHit.push([t.id, fx.id]);
@@ -135,16 +142,18 @@ export function talentRoll(b: Board, a: Creature, t: Creature, attack: Attack): 
       use.stepIf &&
       (use.stepIf.when === 'dazed'
         ? dazed
-        : friends(b, t).length >= 0 &&
-          Object.values(b.creatures).some(
-            (o) =>
-              o.id !== a.id &&
-              upright(o) &&
-              !isHostile(o, a) &&
-              o.side === a.side &&
-              withinFt(o, t, 5) &&
-              (o.talents?.grip === 'shield' || !!o.talents?.wields.includes('polearms')),
-          ))
+        : use.stepIf.when === 'swung'
+          ? mine.some((fx) => fx.mods.talent.swung && fx.caster.id === t.id)
+          : friends(b, t).length >= 0 &&
+            Object.values(b.creatures).some(
+              (o) =>
+                o.id !== a.id &&
+                upright(o) &&
+                !isHostile(o, a) &&
+                o.side === a.side &&
+                withinFt(o, t, 5) &&
+                (o.talents?.grip === 'shield' || !!o.talents?.wields.includes('polearms')),
+            ))
     )
       step += use.stepIf.step;
   }

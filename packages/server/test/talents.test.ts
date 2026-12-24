@@ -1,6 +1,7 @@
 /* The talents ruleset, played through the real engine: creation, rests, attacks, every talent, fights. */
 
 import {
+  boardOf,
   creatureOf,
   decideCharacter,
   deriveSheet,
@@ -8,6 +9,7 @@ import {
   talents,
   type CharacterIntent,
   type CharacterState,
+  type Creature,
   type GridMap,
   type Routed,
   type Side,
@@ -210,6 +212,64 @@ describe('fights', () => {
     const hits = kinds(a.events.flat(), 'damage.dealt').filter((e) => e.armour);
     expect(hits.length).toBeGreaterThan(3);
     for (const h of hits) expect(h.hpBefore + h.tempHpBefore - h.hpAfter - h.tempHpAfter).toBeLessThanOrEqual(h.total);
+  });
+
+  it('Parry and Riposte weigh more against a weapon swung with both hands', () => {
+    const memo = (who: string, by: string, talent: object) => ({
+      id: `m-${who}`,
+      name: 'Set up',
+      caster: { id: by, name: by },
+      conditions: [],
+      mods: { talent },
+    });
+    const dice = (on: 'a' | 'b', talent: object, by: string, attack?: object) => {
+      const a = field();
+      a.place({ character: make(by, 6, '1'), side: 'party', pos: { x: 45, y: 50 } });
+      a.place({ character: make('breaker', 6, '2'), side: 'foe', pos: { x: 50, y: 50 } });
+      const fx = memo(on, on === 'a' ? '2' : '1', talent) as unknown as Creature['effects'][number];
+      const [me, foe] = [creatureOf(a.w, '1')!, creatureOf(a.w, '2')!];
+      (on === 'a' ? me : foe).effects = [fx];
+      const plain = me.attacks[0]!;
+      const roll = talents.talentRoll(boardOf(a.w), me, foe, { ...plain, talent: { ...plain.talent!, ...attack } });
+      return [plain.damage[0]!.dice, roll.attack.damage[0]!.dice] as const;
+    };
+    const parry = { blow: { steps: 2, both: 3 }, once: true };
+    for (const [by, steps] of [
+      ['duelist', 2],
+      ['breaker', 3],
+    ] as const) {
+      const [own, now] = dice('b', parry, by);
+      expect(now).toBe(talents.stepDice(own, -steps));
+    }
+    const riposte = { id: 'swords/riposte', step: 1 };
+    for (const [swung, steps] of [
+      [{}, 1],
+      [{ swung: true }, 3],
+    ] as const) {
+      const [own, now] = dice('a', { missed: true, ...swung }, 'duelist', riposte);
+      expect(now).toBe(talents.stepDice(own, steps));
+    }
+  });
+
+  it('a fighter walks round a wall to its foe', () => {
+    const wall = (x: number, y: number) => x >= 48 && x < 52 && y >= 10 && y < 90;
+    const terrain = Array.from({ length: 10_000 }, (_, k) => (wall(k % 100, Math.floor(k / 100)) ? '#' : '.')).join('');
+    const a = new Arena({ ...FIELD, terrain }, seededRng(2), { ruleset: 'talents' });
+    a.place({ character: make('knight', 6, '1'), side: 'party', pos: { x: 40, y: 50 } });
+    a.place({ character: make('breaker', 6, '2'), side: 'foe', pos: { x: 60, y: 50 } });
+    expect(a.fight(40).winner).not.toBeNull();
+  });
+
+  it('an archer backs off from who would walk up to it', () => {
+    let backed = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const a = field(seed);
+      a.place({ character: make('archer', 6, '1'), side: 'party', pos: { x: 50, y: 50 } });
+      a.place({ character: make('breaker', 6, '2'), side: 'foe', pos: { x: 80, y: 50 } });
+      a.fight(30);
+      backed += kinds(a.events.flat(), 'moved').filter((e) => e.creatureId === '1').length;
+    }
+    expect(backed).toBeGreaterThan(3);
   });
 
   it('come to an end, whoever fights whom', () => {

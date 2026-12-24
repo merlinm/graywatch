@@ -58,7 +58,7 @@ export interface TalentUse {
   toHit?: number;
   step?: number;
   /** Steps only when: the target is Dazed, or an ally in formation is next to it. */
-  stepIf?: { when: 'dazed' | 'formation'; step: number };
+  stepIf?: { when: 'dazed' | 'formation' | 'swung'; step: number };
   armour?: number;
   only?: 'medium-heavy';
   tag?: TalentTag;
@@ -143,8 +143,8 @@ export const TALENT_USES: Record<string, TalentUse | 'passive'> = {
   'swords/opening-cut': { attack: 'melee', save: { by: 'con', fail: { effects: [bleeding(2)] } } },
   'swords/deep-cut': { attack: 'melee', hit: { ifDazed: true, effects: [bleeding(1)] } },
   'swords/dancing-blade': { attack: 'melee', foes: 2, hop: 5 },
-  'swords/parry': { attack: 'melee', self: [guarded('Parry', 1, true)] },
-  'swords/riposte': { attack: 'melee', needs: ['missed'], step: 1 },
+  'swords/parry': { attack: 'melee', self: [good('Parry', 1, { blow: { steps: 2, both: 3 }, once: true })] },
+  'swords/riposte': { attack: 'melee', needs: ['missed'], step: 1, stepIf: { when: 'swung', step: 2 } },
   'swords/slip-away': { attack: 'melee', extra: 20 },
   'swords/disarm': { attack: 'melee', save: { by: 'str', fail: { effects: [disarmed()] } }, loose: true },
   'swords/beat-aside': { attack: 'melee', step: -1, hit: { effects: [bad('Beaten Aside', 1, { hitMe: 2, others: true, once: true })] } },
@@ -172,7 +172,7 @@ export const TALENT_USES: Record<string, TalentUse | 'passive'> = {
   'heavy/crushing-blow': { attack: 'melee', armour: -2, only: 'medium-heavy' },
   'heavy/split-open': { attack: 'melee', hit: { effects: [bad('Split Open', 2, { armour: -2 })] } },
   'heavy/shoulder-in': { attack: 'melee', hit: { push: 5, follow: true } },
-  'heavy/rattle': { attack: 'melee', step: -1, hit: { effects: [bad('Rattled', 1, { more: '-stat' })] } },
+  'heavy/rattle': { attack: 'melee', step: -1, hit: { effects: [bad('Rattled', 1, { step: -2 })] } },
   'heavy/ring-the-bell': { attack: 'melee', save: { by: 'con', fail: { effects: [jolted()] } } },
   'heavy/break-guard': { attack: 'melee', save: { by: 'str', fail: { effects: [bad('Guard Broken', 2, { unshielded: true })] } } },
   'heavy/ground-slam': { area: { from: 'user', ft: 5 }, save: { by: 'str', fail: { prone: true } } },

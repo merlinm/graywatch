@@ -613,78 +613,85 @@ engine. From `packages/server`:
 `npx tsx tools/battles.ts duels|armour|weapons|teams|show [runs]`
 
 All have the standard array, so the best stat is +3 or +4. The bot plays
-simply, so small differences mean nothing.
+simply, so small differences mean nothing. It backs off with a bow or a spell,
+runs after those who do, walks round walls and disarms, but doesn't plan ahead.
 
 **The targets**, in duels of all 12 characters (20 fights a pair):
 
 | Level | Rounds | Attacks that hit | Of a hit, armour stops | Blocked in all |
 |---|---|---|---|---|
-| 2 | 8.6 | 64% | 49% | 67% |
+| 2 | 8.5 | 64% | 49% | 67% |
 | 6 | 5.6 | 68% | 37% | 57% |
-| 12 | 4.3 | 76% | 32% | 48% |
+| 12 | 4.3 | 76% | 31% | 48% |
 
 **Duels won**, against the other 11:
 
 | Character | Level 2 | Level 6 | Level 12 |
 |---|---|---|---|
-| Breaker: greatsword, half plate | 99% | 99% | 95% |
-| Knight: longsword, shield, plate | 84% | 74% | 94% |
-| Captain: halberd, breastplate | 78% | 66% | 61% |
-| Spellguard: longsword and spells | 70% | 75% | 58% |
-| Duelist: rapier, no armour | 65% | 50% | 65% |
-| Archer: longbow, studded leather | 56% | 73% | 49% |
-| Dancer: two short swords | 39% | 35% | 42% |
-| Caller | 36% | 18% | 15% |
-| Assassin: short sword, leather | 27% | 13% | 6% |
-| Mender: mace, shield, chain shirt | 24% | 16% | 32% |
-| Enchanter | 7% | 26% | 23% |
+| Breaker: greatsword, half plate | 99% | 96% | 94% |
+| Knight: longsword, shield, plate | 87% | 80% | 93% |
+| Captain: halberd, breastplate | 79% | 58% | 54% |
+| Spellguard: longsword and spells | 69% | 75% | 60% |
+| Duelist: rapier, no armour | 63% | 51% | 66% |
+| Archer: longbow, studded leather | 57% | 74% | 53% |
+| Dancer: two short swords | 41% | 36% | 42% |
+| Caller | 34% | 17% | 16% |
+| Assassin: short sword, leather | 31% | 16% | 4% |
+| Mender: mace, shield, chain shirt | 23% | 14% | 33% |
+| Enchanter | 6% | 25% | 25% |
 | Elementalist, no armour | 0% | 55% | 60% |
 
 **The same swordsman in each armour**, against himself in the others:
 
 | Level | None | Leather | Studded | Chain shirt | Breastplate | Half plate | Splint | Plate |
 |---|---|---|---|---|---|---|---|---|
-| 2 | 18% | 29% | 36% | 49% | 55% | 57% | 64% | 89% |
-| 6 | 21% | 36% | 43% | 52% | 52% | 58% | 60% | 79% |
-| 12 | 28% | 40% | 44% | 54% | 55% | 56% | 50% | 66% |
+| 2 | 12% | 34% | 38% | 44% | 54% | 59% | 64% | 89% |
+| 6 | 23% | 39% | 34% | 47% | 53% | 51% | 56% | 69% |
+| 12 | 29% | 44% | 45% | 49% | 56% | 54% | 50% | 64% |
 
 **The same human with each weapon**, in half plate (breastplate for the quick
 ones), against the others:
 
 | Weapon | Level 2 | Level 6 | Level 12 |
 |---|---|---|---|
-| Greatsword | 93% | 88% | 92% |
-| Halberd | 64% | 80% | 70% |
-| Longsword, both hands | 65% | 44% | 72% |
-| Mace and shield | 50% | 65% | 49% |
-| Longsword and shield | 48% | 31% | 49% |
-| Longbow | 31% | 57% | 37% |
-| Spear and shield | 37% | 50% | 32% |
-| Rapier, hand free | 33% | 16% | 30% |
-| Two short swords | 27% | 10% | 21% |
+| Greatsword | 94% | 86% | 88% |
+| Halberd | 66% | 76% | 67% |
+| Longsword, both hands | 67% | 46% | 76% |
+| Mace and shield | 51% | 63% | 53% |
+| Longsword and shield | 53% | 32% | 56% |
+| Longbow | 31% | 49% | 38% |
+| Spear and shield | 39% | 51% | 33% |
+| Rapier, hand free | 35% | 17% | 32% |
+| Two short swords | 28% | 9% | 14% |
 
-**Teams** on the broken lookout (40 fights each), first side's wins at levels 3,
+**Teams** on the broken lookout (30 fights each), first side's wins at levels 3,
 8 and 12:
 
 | Battle | Level 3 | Level 8 | Level 12 |
 |---|---|---|---|
-| Knight, breaker, archer and **mender** v the same with a **duelist** | 48% | 68% | 63% |
-| Knight, mender, archer, elementalist v breaker, duelist, dancer, assassin | 48% | 83% | 98% |
-| Knight, mender, archer, breaker v four casters | 60% | 88% | 83% |
-| One knight v dancer, archer and assassin | 25% | 0% | 33% |
+| Knight, breaker, archer and **mender** v the same with a **duelist** | 47% | 67% | 77% |
+| Knight, mender, archer, elementalist v breaker, duelist, dancer, assassin | 37% | 70% | 100% |
+| Knight, mender, archer, breaker v four casters | 77% | 83% | 100% |
+| One knight v dancer, archer and assassin | 40% | 0% | 37% |
 
 What they say:
 
-1. **The greatsword is too good.** Two dice gain twice from every step, and
-   armour takes off a flat roll, so big dice get through where small ones don't.
-2. **One-handed quick weapons are too weak**, for the same reason.
+1. **Heavy weapons are meant to hurt**, and the answer to them should be
+   counters, not lower numbers. *Parry*, *Rattle* and *Riposte* were changed for
+   that: they work in steps, which cost big dice the most, and *Parry* and
+   *Riposte* count for more against a weapon swung with both hands. The breaker
+   loses about a third of its duels with the knight at level 12, but still wins
+   nearly all the others.
+2. **One-handed quick weapons are weak.** Armour takes off a flat roll, so big
+   dice get through where small ones don't.
 3. **Plate is best at every level**, by a lot early on. AC never falls under 10,
-   so a character with little DEX pays almost nothing for its Burden.
-4. **Low levels are slow** (8.6 rounds, two thirds of the damage blocked). The
-   target is met at 6, and level 12 is a little fast.
-5. **A mender earns its place** in a team, though it loses duels.
+   so a character with little DEX pays little for its Burden but speed.
+4. **Low levels are slow** (8.5 rounds, two thirds of the damage blocked). Level
+   6 is near the target, and level 12 is a little fast.
+5. **A mender earns its place** in a team from the middle levels on, though it
+   loses duels.
 6. The assassin, the caller and the enchanter need a closer look. Part of it
-   may be the bot, which doesn't plan ahead.
+   may be the bot.
 
 ## Open questions
 

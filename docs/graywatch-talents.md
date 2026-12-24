@@ -23,8 +23,8 @@ Mobile and quick. Make them bleed, make them miss, never stand still. Main stat:
 | 2 | Edge: damage | **Opening Cut** | Activated | Melee attack. Save against DEX, or Bleeding for 2 rounds. |
 | 3 | Edge: damage | **Deep Cut** | At will | Melee attack. A Dazed foe is Bleeding for a round. |
 | 4 | Edge: damage | **Dancing Blade** | Activated | Melee attacks on two foes, moving 5 ft freely between them. |
-| 2 | Maneuver: defence | **Parry** | Activated | Melee attack. The next hit on you does DEX less damage. |
-| 3 | Maneuver: defence | **Riposte** | At will | Melee attack on a foe who missed you since your last turn, damage up 1 step. |
+| 2 | Maneuver: defence | **Parry** | Activated | Melee attack. The next hit on you is down 2 steps, or 3 if swung with both hands. |
+| 3 | Maneuver: defence | **Riposte** | At will | Melee attack on a foe who missed you since your last turn, damage up 1 step, or 3 if they swung with both hands. |
 | 4 | Maneuver: defence | **Slip Away** | Activated | Melee attack, then move 20 ft. No opportunity attacks. |
 | 2 | Guile: utility | **Disarm** | Activated | Melee attack. Save against STR, or drop their weapon. |
 | 3 | Guile: utility | **Beat Aside** | At will | Melee attack, damage down 1 step. The next ally has +2 to hit them. |
@@ -64,7 +64,7 @@ Bursts of force. Close in, plant your feet, and break what they hide behind. Mai
 | 3 | Sunder: damage | **Crushing Blow** | At will | Melee attack. Medium or heavy armour is down 2 steps for this hit. |
 | 4 | Sunder: damage | **Split Open** | Activated | Melee attack. Their armour is down 2 steps for 2 rounds, for everyone. |
 | 2 | Stagger: defence | **Shoulder In** | Activated | Melee attack. Push them 5 ft and step after them. |
-| 3 | Stagger: defence | **Rattle** | At will | Melee attack, damage down 1 step. Their hits do STR less damage for a round. |
+| 3 | Stagger: defence | **Rattle** | At will | Melee attack, damage down 1 step. Their hits are down 2 steps for a round. |
 | 4 | Stagger: defence | **Ring the Bell** | Activated | Melee attack. Save against STR, or Jolted for a round. |
 | 2 | Break: utility | **Break Guard** | Activated | Melee attack. Save against STR, or lose the use of their shield for 2 rounds. |
 | 3 | Break: utility | **Ground Slam** | At will | Everyone next to you saves against STR, or falls Prone. |

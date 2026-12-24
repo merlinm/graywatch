@@ -130,6 +130,8 @@ export interface TalentMods {
   saves?: number;
   /** Hits on the holder do this much less. */
   less?: number;
+  /** The next hits on the holder: their damage down this many steps, or `both` if swung with both hands. */
+  blow?: { steps: number; both: number };
   /** The holder's armour, in steps; rolled twice; more added to the roll; armour it has without wearing any. */
   armour?: number;
   twice?: boolean;
@@ -163,6 +165,8 @@ export interface TalentMods {
   eyeDice?: string;
   /** It missed the one this comes from. */
   missed?: boolean;
+  /** And it swung with both hands. */
+  swung?: boolean;
   /** Feet its melee reach is longer. */
   reach?: number;
   /** Foes in its reach are at half speed. */

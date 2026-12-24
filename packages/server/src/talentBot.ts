@@ -52,8 +52,15 @@ export function attackWorth(board: Board, me: Creature, t: Creature, attack: Att
 
 const WORTH: Record<string, number> = { dazed: 2, bleeding: 2.5, burning: 3.5, chilled: 0.5, hexed: 1, jolted: 3, exposed: 1, poisoned: 2 };
 
+/** What so many steps off its weapon take from a foe's best hit. */
+function stepsOff(t: Creature, steps: number): number {
+  const best = Math.max(0, ...t.attacks.map((a) => mean(a.damage[0]?.dice ?? '1')));
+  const a = t.attacks.find((x) => mean(x.damage[0]?.dice ?? '1') === best);
+  return a?.damage[0] ? best - mean(talents.stepDice(a.damage[0].dice, -steps)) : 0;
+}
+
 /** What a lasting effect is worth on a foe. */
-function harm(l: talents.Lasting, mod: number, company: boolean): number {
+function harm(l: talents.Lasting, mod: number, t: Creature, company: boolean): number {
   const m = l.mods;
   /* What only its allies can use is worth nothing alone. */
   if (m.others && !company) return 0;
@@ -61,7 +68,7 @@ function harm(l: talents.Lasting, mod: number, company: boolean): number {
   let v = m.condition ? (WORTH[m.condition] ?? 0) : 0;
   if (l.condition === 'stunned') v += 6;
   if (m.armour) v += -1.2 * m.armour * rounds;
-  if (m.step) v += -m.step * rounds;
+  if (m.step) v += m.step < 0 ? 0.65 * stepsOff(t, -m.step) * rounds : -m.step * rounds;
   if (m.more) v += (m.more === '-stat' ? mod : -Number(m.more)) * 0.6 * rounds;
   if (m.toHit) v += -0.5 * m.toHit * rounds;
   if (m.hitMe && m.condition !== 'dazed') v += 0.6 * m.hitMe * rounds;
@@ -76,7 +83,7 @@ function harm(l: talents.Lasting, mod: number, company: boolean): number {
 function outcomeWorth(o: talents.Outcome | undefined, mod: number, t: Creature, company: boolean): number {
   if (!o || (o.ifDazed && !talents.underCondition(t, 'dazed'))) return 0;
   return (
-    (o.effects ?? []).reduce((s, l) => s + harm(l, mod, company), 0) +
+    (o.effects ?? []).reduce((s, l) => s + harm(l, mod, t, company), 0) +
     (o.prone && !t.conditions.includes('prone') ? 2.5 : 0) +
     (o.push ? 0.5 : 0) +
     (o.bleedOut && talents.underCondition(t, 'bleeding') ? 2.5 : 0) +
@@ -92,6 +99,7 @@ function good(l: talents.Lasting, mod: number, foesNear: number): number {
   const hits = 0.6 * (m.once ? Math.min(1, foesNear) : foesNear) * rounds;
   let v = 0;
   if (m.less) v += hits * (m.less === 'stat' ? mod : Number(m.less));
+  if (m.blow) v += hits * 1.3 * m.blow.steps;
   if (m.armour) v += hits * m.armour;
   if (m.twice) v += hits * 2;
   if (m.air) v += hits * 3;
@@ -175,6 +183,12 @@ export function talentOptions(board: Board, me: Creature, foes: Creature[], alli
     intent: (t) => ({ type: 'attack', attackerId: me.id, targetId: t.id, attackId: a.id }),
     value: (t) => attackWorth(board, me, t, a),
   }));
+  /* From afar, a shot that costs the move lets a foe walk up and strike; one that moves away from a foe spares it that. */
+  const blow = (f: Creature) => Math.max(0, ...f.attacks.filter((a) => a.kind === 'melee').map((a) => attackWorth(board, f, me, a)));
+  const held = foes.filter((f) => withinFt(f, me, reachOf(f)));
+  const coming = held.length ? [] : foes.filter((f) => distanceFt(me, f) <= reachOf(f) + f.speedFt + 5);
+  const caught = 0.6 * Math.max(0, ...coming.map(blow));
+  const freed = 0.6 * Math.max(0, ...held.map(blow));
   for (const { id, use, kind } of active(me)) {
     if ((use.cost ?? 'action') !== 'action' || use.bind || (!use.attack && !use.save && !use.hit && !use.allies && !use.self)) continue;
     if (talents.talentRefused(board, me, id)) continue;
@@ -243,7 +257,10 @@ export function talentOptions(board: Board, me: Creature, foes: Creature[], alli
         value: (t) => {
           const rest = others(t, a);
           const twice = use.twice && !rest.length ? each(t, a) : 0;
-          return (each(t, a) + twice + rest.reduce((s, x) => s + each(x, a), 0) + own + help.worth) * thrift;
+          return (
+            (each(t, a) + twice + rest.reduce((s, x) => s + each(x, a), 0) + own + help.worth) * thrift -
+            (a?.kind === 'ranged' ? (use.move ? caught : 0) - (use.extra !== undefined ? freed : 0) : 0)
+          );
         },
       });
     }
@@ -280,4 +297,25 @@ export function talentHelp(board: Board, me: Creature, foes: Creature[], allies:
         out.push({ v: attackWorth(board, me, t, a), intent: { type: 'attack', attackerId: me.id, targetId: t.id, attackId: a.id, offHand: true } });
     }
   return out.sort((p, q) => q.v - p.v).map((x) => x.intent);
+}
+
+/** How far a creature strikes in melee. */
+const reachOf = (c: Creature) => Math.max(5, ...c.attacks.filter((a) => a.kind === 'melee').map((a) => a.reachFt ?? 5));
+
+/**
+ * Its action spent, one that fights best from afar backs off with what it has
+ * left to walk: how good a place is, up to where no foe could walk up and
+ * strike. Null: it stays (it fights hand to hand, or walking off would give a
+ * foe a free strike).
+ */
+export function backingOff(board: Board, me: Creature, foes: Creature[]): ((pos: Creature['pos']) => number) | null {
+  const near = foes.filter((f) => reachOf(f) + f.speedFt + 5 > distanceFt(me, f));
+  if (!near.length || (!me.turn.disengaged && foes.some((f) => withinFt(f, me, reachOf(f))))) return null;
+  const fresh = { ...me, turn: { ...me.turn, actionUsed: false, attacksMade: 0 } };
+  const options = talentOptions({ ...board, creatures: { ...board.creatures, [me.id]: fresh } }, fresh, foes, []);
+  const target = near.reduce((p, q) => (distanceFt(me, q) < distanceFt(me, p) ? q : p));
+  const best = options.reduce<Option | null>((p, o) => (!p || o.value(target) > p.value(target) ? o : p), null);
+  if (!best || best.melee || best.rangeFt < 30) return null;
+  const far = Math.min(best.rangeFt, Math.max(...foes.map((f) => reachOf(f) + f.speedFt + 5)));
+  return (pos) => Math.min(far, ...foes.map((f) => distanceFt({ pos, sizeFt: me.sizeFt }, f)));
 }
