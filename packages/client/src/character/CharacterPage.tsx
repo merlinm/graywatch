@@ -158,7 +158,7 @@ export function CharacterPage({
       </p>
     );
   return view.state.status === 'draft' ? (
-    <DraftEditor view={view} rulesets={!!me.rulesets} submit={submit} reload={load} reloadMe={reloadMe} />
+    <DraftEditor view={view} submit={submit} reload={load} reloadMe={reloadMe} />
   ) : (
     <FinishedCharacter view={view} me={me} submit={submit} reload={load} {...(tab ? { tab } : {})} />
   );
@@ -168,20 +168,7 @@ type Submit = (intent: CharacterIntent) => Promise<string | null>;
 
 /* ---------------------------------------------------------------- draft */
 
-function DraftEditor({
-  view,
-  rulesets,
-  submit,
-  reload,
-  reloadMe,
-}: {
-  view: CharacterView;
-  /** Whether the choice of ruleset is shown. */
-  rulesets: boolean;
-  submit: Submit;
-  reload: () => Promise<void>;
-  reloadMe?: () => void;
-}) {
+function DraftEditor({ view, submit, reload, reloadMe }: { view: CharacterView; submit: Submit; reload: () => Promise<void>; reloadMe?: () => void }) {
   const [build, setBuild] = useState<CharacterBuild>(() => withDefaults({ ...emptyBuild(), ...view.state.build }));
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -352,7 +339,7 @@ function DraftEditor({
   const points = derived.sheet.talents?.points;
   const talentErrors = derived.errors.filter((e) => e.path === 'talents');
   const crumbs: Crumb[] = [
-    ...(rulesets || gw ? [{ id: 'ruleset', label: 'Ruleset', left: 0 }] : []),
+    { id: 'ruleset', label: 'Ruleset', left: 0 },
     { id: 'race', label: 'Race', left: build.race ? 0 : 1 },
     ...(subraceStep ? [{ id: 'subrace', label: race!.subraceOptional ? 'Lineage' : 'Subrace', left: build.subrace || race!.subraceOptional ? 0 : 1 }] : []),
     ...raceSteps.map((c) => ({ id: `pick:${c.id}`, label: c.label, left: open([c.id]) })),

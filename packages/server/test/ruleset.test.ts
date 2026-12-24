@@ -16,7 +16,6 @@ import { talentCharacter } from '../src/talentBuilds';
 import { ROSTER } from '../src/talentRoster';
 import { newPool, resetDb } from './db';
 
-const TOKEN = 'the-admin-token-for-tests';
 const pool = newPool();
 let gateway: ReturnType<typeof createGateway>;
 let base = '';
@@ -24,7 +23,7 @@ let base = '';
 beforeAll(async () => {
   await resetDb(pool);
   await seedDemo(pool);
-  gateway = createGateway({ pool, devSignIn: true, adminToken: TOKEN });
+  gateway = createGateway({ pool, devSignIn: true });
   await new Promise<void>((r) => gateway.server.listen(0, '127.0.0.1', r));
   base = `127.0.0.1:${(gateway.server.address() as AddressInfo).port}`;
 });
@@ -66,26 +65,18 @@ async function character(who: Who, ruleset: 'talents' | '5e'): Promise<number> {
 }
 
 describe('rulesets', () => {
-  it('a Graywatch campaign: for an admin to start, for Graywatch characters to join', async () => {
+  it('a Graywatch campaign: for anyone to start, for Graywatch characters to join', async () => {
     const morgan = await signedIn('Morgan');
     const alice = await signedIn('Alice');
-    expect((await morgan.call('GET', '/me')).body.rulesets).toBeFalsy();
-    expect((await morgan.call('POST', '/campaigns', { name: 'Ash Road', ruleset: 'talents' })).status).toBe(403);
-
-    expect((await morgan.call('POST', '/admin/unlock', { token: TOKEN })).status).toBe(200);
-    expect((await morgan.call('GET', '/me')).body.rulesets).toBe(true);
     expect((await morgan.call('POST', '/campaigns', { name: 'Ash Road', ruleset: 'chess' })).status).toBe(400);
     const made = await morgan.call('POST', '/campaigns', { name: 'Ash Road', ruleset: 'talents' });
     expect(made.status).toBe(200);
     const campaignId = Number(made.body.campaignId);
     const plain = Number((await morgan.call('POST', '/campaigns', { name: 'Plain Road' })).body.campaignId);
 
-    /* A player who has nothing to do with it sees nothing of it, until they join. */
-    expect((await alice.call('GET', '/me')).body.rulesets).toBeFalsy();
     await joinCampaign(pool, campaignId, alice.accountId, 'player');
     await joinCampaign(pool, plain, alice.accountId, 'player');
     const home = (await alice.call('GET', '/me')).body;
-    expect(home.rulesets).toBe(true);
     const listed = home.campaigns.find((c: any) => Number(c.campaignId) === campaignId);
     expect(listed.ruleset).toBe('talents');
     expect(home.campaigns.find((c: any) => Number(c.campaignId) === plain).ruleset).toBeUndefined();

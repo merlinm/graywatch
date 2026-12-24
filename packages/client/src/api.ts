@@ -40,8 +40,6 @@ export interface Me {
   rollPrefs: RollPrefs;
   /** Shows the welcome window after signing in. */
   showWelcome: boolean;
-  /** Shows the choice of ruleset (the Graywatch one is still being tried out). */
-  rulesets?: boolean;
   campaigns: {
     campaignId: number;
     name: string;

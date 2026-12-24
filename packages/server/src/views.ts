@@ -31,8 +31,6 @@ export interface Home {
   rollPrefs: RollPrefs;
   /** Shows the welcome window after signing in. */
   showWelcome: boolean;
-  /** Shows the choice of ruleset: to the admin, and to whoever is in a campaign of the Graywatch one. */
-  rulesets?: boolean;
   campaigns: {
     campaignId: number;
     name: string;
@@ -85,23 +83,10 @@ export interface Home {
   }[];
 }
 
-/** Whether the account is in a campaign of the Graywatch ruleset, and so may see it. */
-export const playsGraywatch = async (db: Db, accountId: number): Promise<boolean> =>
-  (
-    await db.query<{ yes: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1
-         FROM gw.campaign_member m
-         JOIN gw.campaign c ON c.campaign_id = m.campaign_id
-         WHERE m.account_id = $1 AND c.settings->>'ruleset' = 'talents') AS yes`,
-      [accountId],
-    )
-  ).rows[0]!.yes;
-
 /** A stored ruleset, as a view carries it: nothing for 5e. */
 const played = (r: string | null): { ruleset?: 'talents' } => (r === 'talents' ? { ruleset: r } : {});
 
-export async function home(db: Db, accountId: number, admin = false): Promise<Home | null> {
+export async function home(db: Db, accountId: number): Promise<Home | null> {
   const a = (
     await db.query<{
       display_name: string;
@@ -206,7 +191,6 @@ export async function home(db: Db, accountId: number, admin = false): Promise<Ho
     numbersAt: a.numbers_at,
     rollPrefs: rollPrefsOf(a.roll_prefs ?? {}) ?? { ...DEFAULT_ROLL_PREFS },
     showWelcome: a.show_welcome,
-    ...(admin || campaigns.some((c) => c.ruleset === 'talents') ? { rulesets: true } : {}),
     campaigns: campaigns.map((c) => ({
       campaignId: c.campaign_id,
       name: c.name,

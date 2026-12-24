@@ -586,8 +586,10 @@ Where: `packages/engine/src/talents` (rules and numbers),
 
 Settled while building, and open to change:
 
-- **Who sees it.** An admin may start a Graywatch campaign. Its players may then
-  make Graywatch characters. Everyone else sees no ruleset at all.
+- **Who sees it.** Everyone (decided). The ruleset is asked at the first step of
+  a character, of a campaign and of the demo battle, and starts on 5e.
+- **A Graywatch campaign starts blank.** The built-in ones are 5e, and so are
+  their monsters.
 - **Creation** has steps of its own for the third focus, gear and talents. At
   least one talent is bought before going on; points may be saved.
 - **Talents can be changed freely** on the character's Talents tab, for testing.
@@ -596,8 +598,7 @@ Settled while building, and open to change:
 - A **long rest** gives back all hit points, talents and Recoveries. Wounds stay
   until a Recovery treats them.
 - Areas catch foes only, never friends.
-- **The demo battle** can be fought by these rules too, by those who see the
-  ruleset: knight, breaker, archer and mender against captain, duelist, dancer
+- **The demo battle** can be fought by these rules too: knight, breaker, archer and mender against captain, duelist, dancer
   and elementalist, at level 3, 6 or 12 (`packages/server/src/gwDemo.ts`).
   - It is meant to be a challenge, as the bots don't play well. Whoever plays a
     hero meets a fifth raider: an assassin at 3, a mender at 6, a spellguard at

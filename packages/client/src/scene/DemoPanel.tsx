@@ -90,8 +90,8 @@ export function DemoEnd({ info, outcome, onClose, onExplore }: { info: DemoInfo;
   const [pick, setPick] = useState(demo.pick ?? 0);
   const [picking, setPicking] = useState(false);
   /* The same rules and level again, unless changed; null: 5e. */
-  const [level, setLevel] = useState<number | null>(demo.ruleset ? (demo.level ?? info.graywatch?.levels[0] ?? null) : null);
-  const party = ((level !== null && info.graywatch) || info).party;
+  const [level, setLevel] = useState<number | null>(demo.ruleset ? (demo.level ?? info.graywatch.levels[0]!) : null);
+  const party = (level !== null ? info.graywatch : info).party;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const start = async (side: 'player' | 'gm', p = pick) => {
@@ -125,19 +125,17 @@ export function DemoEnd({ info, outcome, onClose, onExplore }: { info: DemoInfo;
       <div className="hp-modal welcome-modal demo-end" role="dialog" aria-label={title}>
         <h2>{title}</h2>
         <p>{words}</p>
-        {info.graywatch && (picking || level !== null) && (
-          <DemoRules
-            levels={info.graywatch.levels}
-            level={level}
-            onLevel={(l) => {
-              if ((l === null) !== (level === null)) {
-                setPick(0);
-                setPicking(true);
-              }
-              setLevel(l);
-            }}
-          />
-        )}
+        <DemoRules
+          levels={info.graywatch.levels}
+          level={level}
+          onLevel={(l) => {
+            if ((l === null) !== (level === null)) {
+              setPick(0);
+              if (!gm) setPicking(true);
+            }
+            setLevel(l);
+          }}
+        />
         {picking ? (
           <>
             <p className="small">Pick one of the party to play; the others and the raiders are played for you.</p>

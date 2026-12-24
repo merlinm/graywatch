@@ -5,7 +5,7 @@ engine that resolves play and Postgres that records every event.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the architecture.
 [docs/graywatch-ruleset.md](docs/graywatch-ruleset.md) is the design of a second
-ruleset, not built yet.
+ruleset, being tried out.
 
 ## Layout
 

@@ -132,7 +132,6 @@ import {
   hiddenIds,
   home,
   invitePreview,
-  playsGraywatch,
   redactScene,
   sceneRead,
   scenesOfCharacter,
@@ -758,7 +757,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
 
     const accountId = await requireAccount(req);
 
-    if (route === 'GET /me') return send(res, 200, await home(pool, accountId, isAdmin(req)));
+    if (route === 'GET /me') return send(res, 200, await home(pool, accountId));
     /* The account's name, the one every other player sees: its own choice, unique on the server. */
     if (route === 'PUT /account') {
       const name = accountName((await readJson(req)).displayName);
@@ -781,10 +780,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       return send(res, 200, { numbersAt: v });
     }
     /* The account's demo battle, if it has one, and the characters it can play. */
-    if (route === 'GET /demo') {
-      const graywatch = isAdmin(req) || (await playsGraywatch(pool, accountId));
-      return send(res, 200, { demo: await demoOf(pool, accountId), party: demoParty(), about: DEMO_ABOUT, ...(graywatch ? { graywatch: gwDemo() } : {}) });
-    }
+    if (route === 'GET /demo') return send(res, 200, { demo: await demoOf(pool, accountId), party: demoParty(), about: DEMO_ABOUT, graywatch: gwDemo() });
     /* A new demo battle in place of any old one: as the GM, or as a player playing the character picked. */
     if (route === 'POST /demo') {
       const b = await readJson(req);
@@ -793,7 +789,6 @@ export function createGateway(opts: GatewayOptions): Gateway {
       if (b.ruleset !== undefined && b.ruleset !== 'talents') throw new HttpError(400, 'invalid', 'no such ruleset');
       const gw = b.ruleset ? gwDemo() : null;
       if (gw && !gw.levels.includes(b.level as number)) throw new HttpError(400, 'invalid', `level is one of ${gw.levels.join(', ')}`);
-      if (gw && !isAdmin(req) && !(await playsGraywatch(pool, accountId))) throw new HttpError(403, 'forbidden', 'the Graywatch ruleset is not open yet');
       if (!Number.isInteger(pick) || (pick as number) < 0 || (pick as number) >= (gw?.party ?? demoParty()).length)
         throw new HttpError(400, 'invalid', 'no such character');
       const demo = await startDemo(pool, accountId, b.side, pick as number, gw ? (b.level as number) : undefined);
@@ -1171,8 +1166,6 @@ export function createGateway(opts: GatewayOptions): Gateway {
       const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
       if (!name) throw new HttpError(400, 'invalid', 'a campaign needs a name');
       if (body.ruleset !== undefined && body.ruleset !== 'talents') throw new HttpError(400, 'invalid', 'no such ruleset');
-      /* The Graywatch ruleset is still being tried out: the admin's to start campaigns with. */
-      if (body.ruleset && !isAdmin(req)) throw new HttpError(403, 'forbidden', 'the Graywatch ruleset is not open yet');
       return send(res, 200, { campaignId: await createCampaign(pool, accountId, name, body.ruleset as 'talents' | undefined) });
     }
     if (path[0] === 'campaigns' && path.length >= 2) {

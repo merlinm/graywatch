@@ -1,7 +1,7 @@
 /*
- * The demo battle by the Graywatch ruleset: only for those who may see the
- * ruleset, made with both sides as characters, and played to its end by the
- * bot with its own rules standing in for the person. The 5e demo is in
+ * The demo battle by the Graywatch ruleset: made with both sides as
+ * characters, and played to its end by the bot with its own rules standing in
+ * for the person. The 5e demo is in
  * demoCampaign.test.ts and demoBot.test.ts.
  */
 
@@ -13,7 +13,7 @@ import { startDemo } from '../src/demoCampaign';
 import { createGateway } from '../src/gateway';
 import { GW_DEMO_FOES, GW_DEMO_LEVELS, GW_DEMO_MORE, GW_DEMO_PARTY } from '../src/gwDemo';
 import { seedDemo } from '../src/seed';
-import { createCampaign, openSession, submitSceneIntent } from '../src/store';
+import { openSession, submitSceneIntent } from '../src/store';
 import { newPool, resetDb } from './db';
 
 const pool = newPool();
@@ -46,15 +46,7 @@ async function signIn(name: string) {
 }
 
 describe('the Graywatch demo', () => {
-  it('is neither offered nor started for those who may not see the ruleset', async () => {
-    const bob = await signIn('Bob');
-    expect((await bob('GET', '/demo')).body.graywatch).toBeUndefined();
-    expect((await bob('POST', '/demo', { side: 'player', pick: 0, ruleset: 'talents', level: 3 })).status).toBe(403);
-    expect((await bob('GET', '/demo')).body.demo).toBeNull();
-  });
-
-  it('is offered to those who play it, starts, and is remembered; the 5e one takes its place', async () => {
-    await createCampaign(pool, ids.Bob!, 'A Graywatch game', 'talents');
+  it('is offered to anyone, starts, and is remembered; the 5e one takes its place', async () => {
     const bob = await signIn('Bob');
     const offer = (await bob('GET', '/demo')).body;
     expect(offer.graywatch.levels).toEqual(GW_DEMO_LEVELS);

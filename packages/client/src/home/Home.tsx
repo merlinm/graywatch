@@ -149,7 +149,7 @@ export function Home({ me, reloadMe }: { me: Me; reloadMe: () => void }) {
             <span className="hm-count">{me.campaigns.length || ''}</span>
           </div>
           <div className="hm-scroll">
-            {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} rulesets={!!me.rulesets} />}
+            {making && <NewCampaign onCancel={() => setMaking(false)} accountId={me.accountId} />}
             <div className="hm-cards">
               {!making && (
                 <button className="hm-card hm-blank hm-camp" onClick={() => setMaking(true)}>
@@ -380,7 +380,7 @@ function CampaignCard({ c, accountId, onDeleted, onError }: { c: Campaign; accou
   );
 }
 
-function NewCampaign({ accountId, rulesets, onCancel }: { accountId: number; /** The choice of ruleset is shown. */ rulesets: boolean; onCancel: () => void }) {
+function NewCampaign({ accountId, onCancel }: { accountId: number; onCancel: () => void }) {
   const [ruleset, setRuleset] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -415,26 +415,33 @@ function NewCampaign({ accountId, rulesets, onCancel }: { accountId: number; /**
         void create();
       }}
     >
-      {rulesets && (
+      <label>
+        Ruleset{' '}
+        <select
+          value={ruleset}
+          onChange={(e) => {
+            setRuleset(e.target.value);
+            setFrom('');
+          }}
+        >
+          <option value="">5e</option>
+          <option value="talents">Graywatch</option>
+        </select>
+      </label>
+      {/* The built-in campaigns, and the monsters in them, are 5e. */}
+      {!ruleset && (
         <label>
-          Ruleset{' '}
-          <select value={ruleset} onChange={(e) => setRuleset(e.target.value)}>
-            <option value="">5e</option>
-            <option value="talents">Graywatch</option>
+          Start from{' '}
+          <select value={from} onChange={(e) => setFrom(e.target.value)}>
+            <option value="">A blank campaign</option>
+            {packs.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} (levels {p.levels})
+              </option>
+            ))}
           </select>
         </label>
       )}
-      <label>
-        Start from{' '}
-        <select value={from} onChange={(e) => setFrom(e.target.value)}>
-          <option value="">A blank campaign</option>
-          {packs.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title} (levels {p.levels})
-            </option>
-          ))}
-        </select>
-      </label>
       <label>
         Campaign name <input autoFocus value={name} maxLength={80} placeholder={pack?.title} onChange={(e) => setName(e.target.value)} />
       </label>
