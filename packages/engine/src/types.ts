@@ -1,4 +1,6 @@
 import type { D20Roll, RollMode, RolledTerm } from './dice';
+import type { TalentAttack, TalentMods, TalentStats } from './talents/types';
+import type { Outcome } from './talents/uses';
 
 export const ENGINE_VERSION = '0.4.0';
 
@@ -149,6 +151,8 @@ export interface Attack {
   weaponFx?: string;
   /** Nothing gives it disadvantage (a weapon effect's Measured Strike). */
   steady?: boolean;
+  /** The talents ruleset: the tree it is rolled with, and what a talent does to it. */
+  talent?: TalentAttack;
 }
 
 /** What earned a hit its advantage-or-ally damage (Sneak Attack): stealth, advantage, or `allyId` beside the target. */
@@ -860,6 +864,8 @@ export interface CreatureStats {
   swarm?: boolean;
   /** It sings a dryad's songs, as its action (`dryad.sing`). */
   singer?: boolean;
+  /** Built by the talents ruleset: what that adds. */
+  talents?: TalentStats;
 }
 
 /** A dryad's songs (Song of the Dryad). */
@@ -953,11 +959,25 @@ export interface CreatureEffect {
   gm?: { note: string; bad: boolean; by?: CreatureRef };
 }
 
+/** Armour's part in a hit (the talents ruleset): its dice as they fell, what else came off, and what was stopped in all. */
+export interface ArmourRoll {
+  dice?: string;
+  rolls: number[];
+  plus?: number;
+  /** Taken off besides (Parry, a share of the blow). */
+  less?: number;
+  /** The attack dealt half. */
+  half?: boolean;
+  stopped: number;
+}
+
 /** What lasting effects do to a creature, beyond conditions. */
 /** Aspect of the Wild: the part of a beast a Wild Heart druid takes on. */
 export type Aspect = 'talons' | 'hide' | 'legs';
 
 export interface EffectMods {
+  /** The talents ruleset: what a talent's effect does. */
+  talent?: TalentMods;
   /** Hawk's Talons (Aspect of the Wild): a talon attack, at the druid's spell attack bonus, 1d8 + its Wisdom modifier slashing. */
   talons?: { toHit: number; bonus: number };
   /** The song a dryad is singing (Song of the Dryad): it works on friends within 30 ft of it. */
@@ -1405,6 +1425,8 @@ export type SaveOutcome =
   | { op: 'repeat'; effectId: string }
   /** An attack's on-hit rider (a wolf's bite knocking prone). */
   | { op: 'condition'; condition: Condition }
+  /** A talent's save: what a failure brings (or, of poison and its like, what a success sheds). */
+  | { op: 'talent'; talentId: string; fail?: Outcome; shed?: string; wound?: true }
   /** Reeling in a foul cloud (Stinking Cloud): a failure spends the creature's action this turn. */
   | { op: 'reel' }
   /** Turned (Turn Undead): the effect on a failure, or destroyed outright. */
@@ -1972,6 +1994,8 @@ export interface SceneTimer {
 export interface SceneState {
   id: string;
   campaignId: string | null;
+  /** The rules it is played by, as its campaign's; missing: 5e. */
+  ruleset?: 'talents';
   name: string;
   status: 'new' | 'open';
   map: MapRef;
@@ -2356,6 +2380,8 @@ export type SceneIntent =
    * was taken whole, only the walk was still being drawn).
    */
   | { type: 'scene.lock'; locked: boolean; stops?: { creatureId: string; pos: Cell }[] }
+  /** The talents ruleset: a talent used, on these targets, with this attack (the one in hand when left out). */
+  | { type: 'talent.use'; creatureId: string; talentId: string; targetIds?: string[]; attackId?: string }
   | { type: 'scene.pathfinding'; on: boolean }
   /** The campaign's roll rules (GM only), as the campaign now has them. */
   | { type: 'scene.rolls'; rolls: CampaignRolls; manual: boolean }
@@ -2884,6 +2910,8 @@ export type LiveEvent =
       hpAfter: number;
       /** The hit points were the beast's it had become (Wild Shape). */
       form?: boolean;
+      /** The talents ruleset: what the target's armour rolled, and all that was stopped (already off the parts' `applied`). */
+      armour?: ArmourRoll;
     }
   | {
       type: 'hp.healed';
@@ -2968,7 +2996,7 @@ export interface CombatFields {
 }
 
 export type SceneEvent =
-  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings; clock: number }
+  | { type: 'scene.created'; id: string; campaignId: string | null; name: string; map: MapRef; settings: SceneSettings; clock: number; ruleset?: 'talents' }
   | { type: 'time.advanced'; seconds: number; clock: number; reason: 'round' | 'gm' }
   | { type: 'scene.locked'; locked: boolean; stops?: { creatureId: string; pos: Cell }[] }
   | { type: 'scene.pathfinding'; on: boolean }
@@ -3237,6 +3265,8 @@ export type SceneEvent =
   | { type: 'help.given'; help: Help; action: boolean }
   | { type: 'help.ended'; helpId: string; reason: 'used' | 'lapsed' | 'replaced' }
   | { type: 'braced'; creatureId: string }
+  /** A talent used: what of the turn it took; `still`: its movement too. */
+  | { type: 'talent.used'; creatureId: string; talentId: string; name: string; targetIds: string[]; cost: 'action' | 'bonus' | 'none'; still?: boolean }
   | { type: 'whirlwind.started'; creatureId: string; attackId: string; targets: string[] }
   /** Time Flux: its action spent; `foes` save or are slowed, `allies` are hasted, for a round. */
   | { type: 'timeflux.started'; creatureId: string; foes: string[]; allies: string[] }
@@ -3267,6 +3297,8 @@ export type SceneEvent =
       /** Follow-Through's extra attack, or one of a Whirlwind's; `braced`: Bracing Shot added to it. */
       followThrough?: boolean;
       whirlwind?: boolean;
+      /** One of a talent's attacks: the talent paid for it (talent.used). */
+      talent?: boolean;
       /** The off hand's attack, a bonus action (two-weapon fighting). */
       offHand?: boolean;
       /** An attack made as a bonus action of its own (Attack.bonusAction), or a Martial Arts strike. */
@@ -3284,6 +3316,8 @@ export type SceneEvent =
       outcome: 'hit' | 'crit' | 'miss';
       advantage: string[];
       disadvantage: string[];
+      /** The talents ruleset: what is in `toHit` besides the attack's own, each by name. */
+      notes?: { name: string; value: number }[];
       /** Conditional damage the hit earned (Sneak Attack), by feature id: those that count once a turn are spent. */
       extras?: string[];
       /** Why, for those that need advantage or an ally, by the same id. */

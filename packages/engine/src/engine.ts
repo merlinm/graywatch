@@ -1,3 +1,5 @@
+import * as talents from './talents/combat';
+import { rulesetName } from './charstream';
 import { deepEqual } from './equal';
 import {
   d20Count,
@@ -87,6 +89,7 @@ import {
 import { MONSTER_ART } from './tokenArt';
 import { applyRouted, boardOf, characterStats, creatureOf, numbered, type Routed, type World } from './scene';
 import {
+  type ArmourRoll,
   campaignRollsOf,
   rollChoices,
   rollBy,
@@ -209,6 +212,8 @@ export interface SceneDecideContext {
     campaignId: string | null;
     settings?: Partial<SceneSettings>;
     clock?: number;
+    /** The campaign's ruleset; missing: 5e. */
+    ruleset?: 'talents';
     /** Start with fog of war on (the server's scenes do). */ fog?: boolean;
   };
 }
@@ -235,6 +240,7 @@ const PRIMEVAL_TYPES = ['aberration', 'celestial', 'dragon', 'elemental', 'fey',
 /** Actions the GM can take back (within the current turn). */
 /** What the rules engine plays for the table, refused while the GM has it off. */
 const ENGINE_ONLY = new Set<SceneIntent['type']>([
+  'talent.use',
   'guard.set',
   'help',
   'action.surge',
@@ -320,6 +326,7 @@ const UNDOABLE = new Set<SceneIntent['type']>([
   'action',
   'help',
   'attack',
+  'talent.use',
   'reaction.respond',
   'reaction.expire',
   'heal',
@@ -899,7 +906,7 @@ function rollDamage(c: Ctx, target: Creature, parts: DamagePart[], crit: boolean
  * Applies damage, then everything that follows from it: dropping to 0 HP,
  * dying, death, concentration checks, waking sleepers.
  */
-function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: DamageRecord[], crit: boolean, borne = false) {
+function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: DamageRecord[], crit: boolean, borne = false, armour?: ArmourRoll) {
   const src = sourceId ? creatureOf(c.w, sourceId) : null;
   /* Bear Their Wounds: a paladin within 30 ft takes an ally's damage from an attack or spell in its place, its own resistances applying. */
   const bearer = !borne && src && src.id !== targetId && given.some((p) => p.applied > 0) ? woundBearer(c, src, targetId) : undefined;
@@ -933,7 +940,7 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
   const parts = pierce
     ? given.map((p) => (p.modifier === 'resisted' && pierce.includes(p.type) ? { ...p, applied: p.raw, modifier: 'none' as const } : p))
     : given;
-  if (dealDamageToHp(c, sourceId, targetId, parts, crit) === false) return;
+  if (dealDamageToHp(c, sourceId, targetId, parts, crit, armour) === false) return;
   const total = parts.reduce((n, p) => n + p.applied, 0);
   if (total <= 0) return;
   if (src && src.id !== targetId) afterHurting(c, src, parts, total);
@@ -963,7 +970,15 @@ function dealDamage(c: Ctx, sourceId: string | null, targetId: string, given: Da
   if (!conc) return;
   if (t.hp === 0 || t.death.dead) endConcentration(c, targetId, `${t.name} dropped to 0 HP`, true);
   else
-    requestSave(c, t, 'con', Math.max(10, Math.floor(total / 2)), `concentration on ${conc.name}`, sourceId, { op: 'concentration', effectId: conc.effectId });
+    requestSave(
+      c,
+      t,
+      'con',
+      t.talents ? Math.max(10, total) + t.talents.penalty : Math.max(10, Math.floor(total / 2)),
+      `concentration on ${conc.name}`,
+      sourceId,
+      { op: 'concentration', effectId: conc.effectId },
+    );
 }
 
 /** Wild Shape ends: its own shape and its own hit points again. `reason`: why, if it did not choose to. */
@@ -972,7 +987,7 @@ function leaveShape(c: Ctx, id: string, reason: string | null, cost: 'bonus' | '
   scene(c, { type: 'shape.changed', creatureId: id, into: null, cost, ...(reason ? { reason } : {}) });
 }
 
-function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean): false | void {
+function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts: DamageRecord[], crit: boolean, armour?: ArmourRoll): false | void {
   const t = view(c, targetId);
   const total = parts.reduce((n, p) => n + p.applied, 0);
   const absorbed = Math.min(t.tempHp, total);
@@ -1023,7 +1038,9 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
     toHp >= hpBefore &&
     toHp - hpBefore < t.maxHp &&
     (t.usesSpent?.['phoenix-seed'] ?? 0) < 1;
-  const hpAfter = ward || stand ? 1 : phoenix ? Math.max(1, Math.floor(t.maxHp / 2)) : Math.max(0, hpBefore - toHp);
+  /* Refuse to Fall (the talents ruleset): nothing takes it below 1. */
+  const floor = hpBefore > 0 && toHp >= hpBefore && t.effects.some((fx) => fx.mods.talent?.floor && (fx.endsAt === null || fx.endsAt > c.w.scene.clock));
+  const hpAfter = ward || stand || floor ? 1 : phoenix ? Math.max(1, Math.floor(t.maxHp / 2)) : Math.max(0, hpBefore - toHp);
   const overflow = toHp - hpBefore;
   live(c, t.id, {
     type: 'damage.dealt',
@@ -1036,7 +1053,9 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
     tempHpAfter: t.tempHp - absorbed,
     hpBefore,
     hpAfter,
+    ...(armour ? { armour } : {}),
   });
+  if (floor) return;
   if (ward) return loseEffect(c, t.id, ward.id, `${t.name} held on at 1 hit point`);
   if (stand) return lastStand(c, t);
   if (phoenix) return phoenixRises(c, t);
@@ -1082,6 +1101,7 @@ function dealDamageToHp(c: Ctx, sourceId: string | null, targetId: string, parts
     live(c, t.id, { type: 'creature.downed', creatureId: t.id, dying: true });
     addCondition(c, t, 'unconscious', sourceId);
     addCondition(c, t, 'prone', sourceId);
+    if (t.talents) talents.giveWound(table(c), t.id);
   }
 }
 
@@ -1093,6 +1113,8 @@ function heal(c: Ctx, target: Creature, amount: number, roll?: { dice: string; r
     scene(c, { type: 'healing.denied', targetId: target.id, byId: knight.id });
     return;
   }
+  /* Exposed (the talents ruleset): nothing heals it. */
+  if (!byGm && target.effects.some((fx) => fx.mods.talent?.condition === 'exposed')) return;
   /* Withered (a Necromancer's Withering): half as much. */
   if (!byGm && target.effects.some((fx) => fx.mods.withered && (fx.endsAt === null || fx.endsAt > c.w.scene.clock))) amount = Math.floor(amount / 2);
   const hpAfter = Math.min(target.maxHp, target.hp + amount);
@@ -1557,6 +1579,7 @@ function rollSave(
       reason: own.name,
     });
   if (muse) loseEffect(c, target.id, muse.id, INSPIRATION_SPENT);
+  for (const fx of target.effects) if (fx.mods.talent?.saves && fx.mods.talent.once) loseEffect(c, target.id, fx.id, 'its save used it');
   return success;
 }
 
@@ -1683,6 +1706,9 @@ function saveOutcome(c: Ctx, targetId: string, success: boolean, then: SaveOutco
       return;
     case 'repeat':
       if (success) loseEffect(c, targetId, then.effectId, 'saved');
+      return;
+    case 'talent':
+      talents.savedOrNot(table(c), targetId, success, then, sourceId, ability);
       return;
     case 'condition':
       if (!success && isAlive(t) && !t.death.dead) addCondition(c, t, then.condition, sourceId);
@@ -1981,7 +2007,21 @@ function typedRoll(natural: number[], mode: RollMode): D20Roll {
 
 /** How an attack is made, beyond the Attack action: each spends what it spends (scene.ts, attack.rolled). */
 type How =
-  'hasted' | 'followThrough' | 'whirlwind' | 'offHand' | 'bonus' | 'ballet' | 'cleave' | 'ricochet' | 'skewer' | 'volley' | 'nock' | 'flurry' | 'horde' | null;
+  | 'hasted'
+  | 'followThrough'
+  | 'whirlwind'
+  | 'offHand'
+  | 'bonus'
+  | 'ballet'
+  | 'cleave'
+  | 'ricochet'
+  | 'skewer'
+  | 'volley'
+  | 'nock'
+  | 'flurry'
+  | 'horde'
+  | 'talent'
+  | null;
 
 function resolveAttack(
   c: Ctx,
@@ -2121,6 +2161,9 @@ function attackToHit(
     outcome = 'hit';
   }
   if (outcome === 'hit' && ctx.autoCrit) outcome = 'crit';
+  /* The talents ruleset: a decoy struck, a turned mind. */
+  const tricked = !!ctx.attack.talent && talents.fooled(table(c), attacker, t);
+  if (tricked) outcome = 'miss';
   /* Adamantine armor: a critical hit on it is a normal hit. */
   if (outcome === 'crit' && t.traits?.adamantine) outcome = 'hit';
   if (attacker.raging !== undefined && isHostile(attacker, t)) feedRage(c, attacker.id);
@@ -2149,6 +2192,7 @@ function attackToHit(
     outcome,
     advantage: ctx.advantage,
     disadvantage: ctx.disadvantage,
+    ...(ctx.notes?.length ? { notes: ctx.notes } : {}),
     ...(extras.length ? { extras: extras.map((x) => x.id) } : {}),
     ...(reason ? { why: Object.fromEntries(extras.filter(stealthEarns).map((x) => [x.id, reason])) } : {}),
     ...(mirror ? { mirror } : {}),
@@ -2162,6 +2206,7 @@ function attackToHit(
     ...(guided ? { guided } : {}),
     ...(nocked ? { shots: [...nocked.shots], ...(nocked.fated ? { fated: true } : {}) } : {}),
   });
+  if (ctx.attack.talent) talents.rolled(table(c), attacker, t, ctx.attack, outcome !== 'miss');
   if (muse) loseEffect(c, attackerId, muse.id, INSPIRATION_SPENT);
   if (partner) loseEffect(c, attackerId, partner.id, INSPIRATION_SPENT);
   /* Chaos Channeler: a natural 1 turns the spell on its caster, 1d4 force for each of its levels. */
@@ -2346,7 +2391,7 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
   /* Uncanny Dodge: the target's reaction halves the hit. */
   const dodge = !deflect && !bronze && t.traits?.uncannyDodge && attacker.id !== t.id && autoReady(c, t, 'uncanny-dodge');
   if (dodge) scene(c, { type: 'reaction.used', creatureId: t.id, name: 'Uncanny Dodge', forId: null });
-  const halve = weak || !!dodge;
+  const halve = weak || !!dodge || !!carry.attack.talent?.half;
   if (parts.length) {
     /* The player's own dice, typed in, part by part: they stand in for the server's (a reroll of low dice is theirs to make). */
     const flat = dice?.flat();
@@ -2375,8 +2420,20 @@ function attackDamage(c: Ctx, carry: HitCarry, dice?: number[][]) {
       records = cutDamage(records, rollDice('1d10', c.rng).total + t.traits!.ironBell!.bronze!.amount);
       rung = before - records.reduce((n, p) => n + p.applied, 0);
     }
+    /* The talents ruleset: the target's armour takes its share. */
+    const worn = carry.attack.talent ? talents.soaked(table(c), t, carry.attack, records) : null;
+    if (worn) records = worn.records;
     if (spellId) spellHurts(c, attackerId, targetId, records, crit);
-    else dealDamage(c, attackerId, targetId, records, crit);
+    else dealDamage(c, attackerId, targetId, records, crit, false, worn?.armour);
+    if (carry.attack.talent)
+      talents.landed(
+        table(c),
+        attackerId,
+        targetId,
+        carry.attack,
+        crit,
+        records.reduce((n, p) => n + p.applied, 0),
+      );
     if (bronze) ringBack(c, targetId, attackerId, rung);
     if (deflect && records.every((p) => p.applied === 0)) throwBack(c, targetId, attackerId, carry.attack);
     mothToFlame(c, attackerId, targetId);
@@ -3644,6 +3701,7 @@ function startTurnFrom(c: Ctx, index: number, round: number) {
     vigilAtTurnStart(c, id);
     gravityAtTurnStart(c, id);
     noonAtTurnStart(c, id);
+    if (c.w.scene.ruleset === 'talents') talents.turnStarts(table(c), id);
     if (who.surprised) {
       scene(c, { type: 'surprise.ended', creatureId: id });
       /* Feral Instinct: surprised, a barbarian who can rage does so at once, and acts. */
@@ -6536,10 +6594,54 @@ function balletMove(c: Ctx, who: Creature, path: Cell[]) {
   }
 }
 
+/** Jolted (the talents ruleset): it moves or acts, not both. */
+function joltStops(who: Creature, did: boolean) {
+  if (did && who.effects.some((fx) => fx.mods.talent?.condition === 'jolted')) fail('invalid', `${who.name} is jolted: move or act, not both`);
+}
+
+/** What the talents ruleset (talents/combat.ts) needs of the engine's own steps. */
+function table(c: Ctx): talents.Table {
+  return {
+    rng: c.rng,
+    clock: () => c.w.scene.clock,
+    mark: () => turnMark(c),
+    id: () => `${c.w.scene.id}/${c.w.scene.version + 1}`,
+    board: () => board(c),
+    view: (id) => view(c, id),
+    seek: (id) => creatureOf(c.w, id),
+    ref: (id) => refOf(c, id),
+    fail,
+    scene: (e) => scene(c, e),
+    live: (id, e) => live(c, id, e),
+    gain: (id, fx) => gainEffect(c, id, fx),
+    lose: (id, effectId, reason) => loseEffect(c, id, effectId, reason, true),
+    condition: (id, k, sourceId) => addCondition(c, view(c, id), k, sourceId),
+    uncondition: (id, k) => removeCondition(c, view(c, id), k),
+    ask: (id, ability, dc, label, sourceId, then) => requestSave(c, view(c, id), ability, dc, label, sourceId, then),
+    save: (id, ability, dc, label) => rollSave(c, view(c, id), ability, dc, label, 'server'),
+    hurt: (sourceId, id, dice, bonus, type) => {
+      const x = view(c, id);
+      if (isAlive(x) && !x.death.dead) dealDamage(c, sourceId, id, rollDamage(c, x, [{ dice, bonus, type }], false), false);
+    },
+    heal: (id, n, roll) => {
+      const x = view(c, id);
+      if (x.hp < x.maxHp && isAlive(x) && !x.death.dead) heal(c, x, n, roll);
+    },
+    unfocus: (id, reason) => endConcentration(c, id, reason),
+    strike: (a, t, attack, how) => resolveAttack(c, a, t, attack, false, undefined, how),
+    waits: (a, t, attack, how) => waitForAttack(c, view(c, a), t, attack, how, null),
+  };
+}
+
 function combatMove(c: Ctx, moverId: string, path: Cell[], asked: string[]) {
   const who = view(c, moverId);
   if (effectiveSpeed(who) === 0) fail('cannot_move', `${who.name} cannot move right now`);
   tethered(c, who, path);
+  if (c.w.scene.ruleset === 'talents') {
+    joltStops(who, who.turn.actionUsed);
+    const held = talents.leashed(board(c), who, path);
+    if (held) fail('cannot_move', held);
+  }
   /* Ethereal: straight there, through anything, provoking nothing. */
   if (!pathfinding(c) || who.ethereal) return freeMove(c, who, path, true);
   const check = checkPath(board(c), who, path, { provoke: !who.turn.disengaged && !who.turn.ballet, ignore: asked });
@@ -6889,6 +6991,7 @@ const HANDLERS: Handlers = {
       map: { id: map!.id, width: map!.width, height: map!.height },
       settings,
       clock,
+      ...(c.create?.ruleset ? { ruleset: c.create.ruleset } : {}),
     });
     /* Fog of war from the start, where asked: players see only what their party has seen until the GM lifts it. */
     if (typeof i.fog === 'boolean' ? i.fog : c.create?.fog) scene(c, { type: 'fog.set', on: true });
@@ -7490,6 +7593,8 @@ const HANDLERS: Handlers = {
       if (s.campaignId && (ch.campaign?.id !== s.campaignId || ch.campaign.status !== 'approved'))
         fail('forbidden', `${ch.sheet!.name} is not an approved character in this campaign`);
       if (ch.sceneId) fail('invalid', ch.sceneId === s.id ? `${ch.sheet!.name} is already here` : `${ch.sheet!.name} is on another scene`);
+      if (ch.build.ruleset !== s.ruleset)
+        fail('invalid', `${ch.sheet!.name} is a ${rulesetName(ch.build.ruleset)} character; this scene is played by ${rulesetName(s.ruleset)}`);
       size = characterStats(ch.sheet!).sizeFt;
     }
     if (!pathfinding(c)) {
@@ -7885,6 +7990,17 @@ const HANDLERS: Handlers = {
     if (effectiveSpeed(who) === 0 || cost > movementBudget(who)) fail('not_enough_movement', 'standing up takes half your speed');
     scene(c, { type: 'stood', creatureId: who.id, costFt: cost });
     removeCondition(c, who, 'prone');
+  },
+
+  /* The talents ruleset: a talent used on its owner's turn. */
+  'talent.use'(c, i) {
+    const who = acting(c, i.creatureId);
+    if (!who.talents) fail('invalid', `${who.name} has no talents`);
+    if (typeof i.talentId !== 'string') fail('invalid', 'which talent?');
+    const targets = i.targetIds ?? [];
+    if (!Array.isArray(targets) || targets.length > 20 || targets.some((x) => typeof x !== 'string')) fail('invalid', 'targets is a short list of creatures');
+    if (i.attackId !== undefined && typeof i.attackId !== 'string') fail('invalid', 'which attack?');
+    talents.useTalent(table(c), who.id, i.talentId, targets, i.attackId);
   },
 
   action(c, i) {
@@ -10192,6 +10308,7 @@ const HANDLERS: Handlers = {
     if (c.w.scene.mode !== 'combat') fail('wrong_mode', 'attacks happen in combat; ask the GM to start it');
     const a = acting(c, i.attackerId);
     if (a.hp === 0 || isIncapacitated(a) || a.lethargic) fail('incapacitated', `${a.name} cannot act`);
+    if (a.talents) joltStops(a, a.turn.movementUsedFt > 0);
     if (a.bond?.familiar) fail('invalid', `${a.name} is a familiar and cannot attack`);
     /* Last Stand: a Defender holding the line near the attacker draws every attack. */
     const holder = standingFor(board(c), a, i.targetId);
@@ -10208,7 +10325,9 @@ const HANDLERS: Handlers = {
       if (a.turn.bonusUsed) fail('no_action', `${a.name} has already used their bonus action`);
       const attack = a.attacks.find((x) => x.id === off.attackId) ?? fail('unknown_attack', `${a.name} has no attack "${off.attackId}"`);
       const cut = off.fullDamage || !attack.ability ? 0 : Math.max(0, abilityMod(a.abilities[attack.ability]));
-      const weak = { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus - cut } : d)) };
+      /* The talents ruleset: the second weapon's own die, unless Master Stance grows it too. */
+      const plain = attack.talent?.own && !a.talents?.taken.includes('grip/master-stance') ? attack.talent.own : null;
+      const weak = { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, ...(plain ? { dice: plain } : {}), bonus: d.bonus - cut } : d)) };
       view(c, i.targetId);
       if (waitForAttack(c, a, i.targetId, weak, 'offHand', mode)) return;
       resolveAttack(c, a.id, i.targetId, weak, false, undefined, 'offHand', mode);
@@ -10792,6 +10911,7 @@ const HANDLERS: Handlers = {
         if (fx.untilTurnEndOf === who.id && fx.untilTurnEnd != null && turnMark(c) > fx.untilTurnEnd) loseEffect(c, id, fx.id, `${who.name}'s turn ended`);
     rageAtTurnEnd(c, who.id);
     areasLetGo(c, who.id);
+    if (c.w.scene.ruleset === 'talents') talents.turnEnds(table(c), who.id);
     /* End-of-turn saves against effects holding this creature (Hold Person). */
     for (const fx of [...view(c, who.id).effects])
       if (fx.repeatSave) requestSave(c, view(c, who.id), fx.repeatSave.ability, fx.repeatSave.dc, fx.name, fx.caster.id, { op: 'repeat', effectId: fx.id });

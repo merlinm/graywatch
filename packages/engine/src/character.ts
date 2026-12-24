@@ -13,6 +13,8 @@ import originalSubracesJson from './content/original/subraces.json';
 import originalRacesJson from './content/original/races.json';
 import originalSubclassesJson from './content/original/subclasses.json';
 import { fromSource } from './sources';
+import { deriveTalentSheet } from './talents/sheet';
+import type { TalentStats } from './talents/types';
 import listsJson from './content/srd51/lists.json';
 import racesJson from './content/srd51/races.json';
 import { WEAPONS, weaponAttack, weaponEffectsOf, type WeaponDef } from './content';
@@ -1065,6 +1067,10 @@ export interface CharacterBuild {
   };
   /** Spells prepared today (clerics, wizards; every preparing class's together); changed after finalizing with character.prepare. */
   prepared?: string[];
+  /** The rules it is made by, chosen first and never changed; missing: 5e. */
+  ruleset?: 'talents';
+  /** The talents ruleset: the talents taken, in order. */
+  talents?: string[];
   /**
    * Classes the owner uploaded that this character uses (or may level into),
    * as they stood when chosen: the character keeps its own snapshot, and the
@@ -1124,6 +1130,8 @@ export function rollAbilityScores(rng: Rng): AbilityRoll {
 }
 
 export interface CampaignRules {
+  /** The rules it is played by, chosen as it is made; missing: 5e. Only characters of the same ruleset join. */
+  ruleset?: 'talents';
   abilityMethods: AbilityMethod[];
   startingLevel: number;
   approvalRequired: boolean;
@@ -1296,6 +1304,8 @@ export interface CharacterSheet {
   items: SheetItem[];
   /** Creatures its features bring (an uploaded class's companions), worked out at its level. */
   companions?: SheetCompanion[];
+  /** The talents ruleset: what it adds. Missing: a 5e character. */
+  talents?: TalentStats;
 }
 
 export interface SheetClass {
@@ -1477,6 +1487,7 @@ const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterit
 
 /** Pure: build (+ recorded rolls) → sheet, what's still to choose, and what's wrong. */
 export function deriveSheet(build: CharacterBuild, opts: DeriveOptions = {}): DeriveResult {
+  if (build.ruleset === 'talents') return deriveTalentSheet(build, opts, deriveSheet);
   const content = withGear(withSubclassCasting(withClasses(opts.content ?? SRD_CONTENT, build.classes), build), build.inventory);
   const rules = opts.rules ?? DEFAULT_RULES;
   const pending: PendingChoice[] = [];

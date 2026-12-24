@@ -1,3 +1,4 @@
+import { talentRoll } from './talents/context';
 import { d20Chance, resolveMode, type RollMode } from './dice';
 import { charmedBy, distanceFt, highGround, isAlive, isHostile, isIncapacitated, meleeAcross, withinFt } from './grid';
 import { RuleError, type Ability, type Attack, type Board, type Creature, type DamagePart, type DamageRecord, type Help, type SaveThreat } from './types';
@@ -57,6 +58,8 @@ export interface AttackContext {
   help: Help | null;
   /** Song of the Wolf: what it added to hit and to damage (already in attack). */
   song: number;
+  /** The talents ruleset: what else is in attack.toHit, by name. */
+  notes?: { name: string; value: number }[];
 }
 
 /**
@@ -178,12 +181,31 @@ export function attackContext(board: Board, attackerId: string, targetId: string
   const mode = resolveMode(adv.length, dis.length);
   const autoCrit = near && (has(t, 'paralyzed') || has(t, 'unconscious'));
   /* Shooting or throwing down from higher ground: +2 to hit a level. Weapons only (a spell attack comes built, not by id). */
-  const highUp = attack.kind === 'ranged' && typeof attackId === 'string' ? highGround(board, a.pos, t.pos) : 0;
+  const highUp = attack.kind === 'ranged' && (typeof attackId === 'string' || (attack.talent && !attack.talent.magic)) ? highGround(board, a.pos, t.pos) : 0;
   /* Slowed: -2 to attack rolls. */
   const slow = a.slowed ? -2 : 0;
   const song = wolfSong(board, a, t);
   const sung = song ? { ...attack, damage: attack.damage.map((d, k) => (k === 0 ? { ...d, bonus: d.bonus + song } : d)) } : attack;
   const made = highUp || slow || song ? { ...sung, toHit: sung.toHit + highUp + slow + song } : attack;
+  /* The talents ruleset: what talents, conditions and armour make of it. */
+  const rolled = a.talents || t.talents ? talentRoll(board, a, t, made) : null;
+  if (rolled) {
+    if (!attack.steady) dis.push(...rolled.disadvantage);
+    const now = resolveMode(adv.length, dis.length);
+    return {
+      attack: rolled.attack,
+      distanceFt: dist,
+      mode: now,
+      advantage: adv,
+      disadvantage: dis,
+      autoCrit,
+      hitChance: d20Chance(rolled.attack.toHit, t.ac, now),
+      highGround: highUp,
+      help,
+      song,
+      notes: rolled.notes,
+    };
+  }
   return {
     attack: made,
     distanceFt: dist,

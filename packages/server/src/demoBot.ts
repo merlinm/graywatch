@@ -38,6 +38,7 @@ import {
   type World,
 } from '@graywatch/engine';
 import type pg from 'pg';
+import { talentHelp, talentOptions } from './talentBot';
 import { loadMap, loadScene, openSession, submitSceneIntent } from './store';
 
 /** Who the bot is on a scene, and which creatures it plays. */
@@ -76,7 +77,7 @@ function slotFor(c: Creature, level: number): number | null {
 }
 
 /** One way to hurt a foe this turn: how far it reaches and what it is worth. */
-interface Option {
+export interface Option {
   rangeFt: number;
   melee: boolean;
   /** The intent against this target (others, for spells with more targets). */
@@ -204,6 +205,11 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
     }
   }
 
+  /* The talents ruleset: what costs a bonus action or nothing, and the second weapon. */
+  if (me.talents) {
+    for (const intent of talentHelp(board, me, foes, allies)) if (fine(intent)) return intent;
+  }
+
   const canAct = !t.actionUsed || (t.attacksMade > 0 && t.attacksMade < me.attacksPerAction);
 
   /* Action: a healing touch for a fallen ally at hand. */
@@ -217,16 +223,18 @@ export function botStep(world: World, seat: BotSeat, refused: ReadonlySet<string
       }
   }
 
-  const options: Option[] = canAct
-    ? [
-        ...me.attacks.filter((a) => !a.bonusAction).map((a) => attackOption(me, a)),
-        ...(me.spellcasting?.spells ?? []).flatMap((id) => {
-          const sp = SPELL.get(id);
-          const o = sp && spellOption(me, sp);
-          return o ? [o] : [];
-        }),
-      ]
-    : [];
+  const options: Option[] = !canAct
+    ? []
+    : me.talents
+      ? talentOptions(board, me, foes, allies)
+      : [
+          ...me.attacks.filter((a) => !a.bonusAction).map((a) => attackOption(me, a)),
+          ...(me.spellcasting?.spells ?? []).flatMap((id) => {
+            const sp = SPELL.get(id);
+            const o = sp && spellOption(me, sp);
+            return o ? [o] : [];
+          }),
+        ];
 
   /* Strike now: the best thing it can do from where it stands. */
   if (options.length) {
@@ -318,7 +326,8 @@ function placesFor(board: Board, me: Creature, target: Creature, foes: Creature[
 /** An intent's identity for "already refused this turn". */
 export function intentKey(i: SceneIntent): string {
   const x = i as { type: string; creatureId?: string; casterId?: string; attackerId?: string; spellId?: string; attackId?: string; targetId?: string };
-  return [i.type, x.creatureId ?? x.casterId ?? x.attackerId ?? '', x.spellId ?? x.attackId ?? '', x.targetId ?? ''].join('|');
+  const talent = i.type === 'talent.use' ? [i.talentId, ...(i.targetIds ?? [])] : [];
+  return [i.type, x.creatureId ?? x.casterId ?? x.attackerId ?? '', x.spellId ?? x.attackId ?? '', x.targetId ?? '', ...talent].join('|');
 }
 
 /* ------------------------------------------------------------------ */

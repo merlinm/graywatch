@@ -26,3 +26,5 @@ export * from './logText';
 export * from './classfile';
 export * from './guide';
 export * from './carry';
+export * as talents from './talents/index';
+export type * from './talents/types';

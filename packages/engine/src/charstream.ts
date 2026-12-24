@@ -1,3 +1,5 @@
+import { talentContent } from './talents/classes';
+import { RECOVERY_KEY, recoveryOf } from './talents/combat';
 import {
   baseItem,
   checkAbilities,
@@ -140,6 +142,8 @@ export type CharacterIntent =
       /** The final adjustment to each score (replaces the old one; an empty object clears it). */
       adjust?: CharacterBuild['adjust'];
     }
+  /** The talents ruleset: all the talents taken, as they are to be (points may be left over). */
+  | { type: 'character.talents'; talents: string[] }
   /** GM: grant the next level (milestone levelling). */
   | { type: 'character.grantLevel' }
   /** Undo the last level taken: its hit points, hit die and choices go with it. */
@@ -203,7 +207,13 @@ export type CharacterIntent =
    * (each die rolled + Constitution modifier); a long rest gives back hit points,
    * slots, every feature and half the hit dice.
    */
-  | { type: 'character.rest'; kind: 'short' | 'long'; hitDice?: number; recover?: number[] }
+  | {
+      type: 'character.rest';
+      kind: 'short' | 'long';
+      hitDice?: number;
+      recover?: number[];
+      /** The talents ruleset: Recoveries spent on wounds, one each (hitDice: on hit points). */ wounds?: number;
+    }
   /** Inspiration given (by the GM, usually) or spent, by the owner or the GM. */
   | { type: 'character.inspiration'; on: boolean }
   /** A condition taken off by hand, away from the map (or anywhere): the owner or the GM. One an effect imposes goes with the effect. */
@@ -396,7 +406,8 @@ export function applyCharacterInPlace(n: CharacterState, e: CharacterEvent): voi
       n.levelsGranted = Math.max(0, n.levelsGranted - 1);
       if (n.live) {
         n.live.hp += e.hpGain;
-        n.live.hitDice += 1;
+        /* The talents ruleset has Recoveries in their place. */
+        if (!e.sheet.talents) n.live.hitDice += 1;
       }
       break;
     case 'character.edited':
@@ -584,6 +595,12 @@ function checkBackup(b: unknown, actor: string): CharacterBackup {
   return restored;
 }
 
+/** The talents ruleset: a list of talents as sent, checked for shape (what they cost and need, deriveSheet checks). */
+function cleanTalents(list: unknown): string[] {
+  if (!Array.isArray(list) || list.length > 120) fail('invalid', 'talents is a list');
+  return (list as unknown[]).map((t) => (typeof t === 'string' && t.length <= 60 ? t : fail('invalid', 'bad talent')));
+}
+
 /** Strips a client-sent build down to known fields with sane sizes. */
 export function sanitizeBuild(b: unknown): CharacterBuild {
   if (!b || typeof b !== 'object') fail('invalid', 'build must be an object');
@@ -629,6 +646,10 @@ export function sanitizeBuild(b: unknown): CharacterBuild {
     choices,
     details,
   };
+  if (x.ruleset === 'talents') {
+    out.ruleset = 'talents';
+    if (Array.isArray(x.talents)) out.talents = cleanTalents(x.talents);
+  }
   if (x.racialBonuses === 'choose' || x.racialBonuses === 'standard' || x.racialBonuses === 'two-one') out.racialBonuses = x.racialBonuses;
   if (x.adjust && typeof x.adjust === 'object') {
     const adj = x.adjust as Record<string, unknown>;
@@ -758,7 +779,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
             slotsUsed: freshSlots(),
             effects: [],
             concentration: null,
-            hitDice: r.sheet.level,
+            hitDice: r.sheet.talents ? 0 : r.sheet.level,
           },
         });
         break;
@@ -770,6 +791,11 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const c = ctx.campaign;
         if (!c || c.id !== intent.campaignId) fail('invalid', 'unknown campaign');
         if (!c!.actorRole) fail('forbidden', 'you are not a member of that campaign');
+        if (c!.rules.ruleset !== s.build.ruleset)
+          fail(
+            'invalid',
+            `that campaign is played by the ${rulesetName(c!.rules.ruleset)} ruleset, and ${s.sheet!.name} is a ${rulesetName(s.build.ruleset)} character`,
+          );
         /* Campaign rules are advisory: what does not fit is noted for the GM, who approves or not. */
         const warnings = campaignProblems(s, c!.rules);
         emit({
@@ -821,7 +847,9 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.levelUp': {
         owner();
         if (s.status !== 'active') fail('wrong_status', 'finalize the character first');
-        const content = withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
+        const gw = s.build.ruleset === 'talents';
+        const content = gw ? talentContent(ctx.content ?? SRD_CONTENT) : withClasses(ctx.content ?? SRD_CONTENT, s.build.classes);
+        if (gw && intent.classId !== undefined && intent.classId !== s.levels[0]?.classId) fail('invalid', 'a Graywatch character keeps its one class');
         const cls = content.classes.find((c) => c.id === (intent.classId ?? s.levels[0]?.classId));
         if (!cls) fail('invalid', 'unknown class');
         const have = new Set(s.levels.map((l) => l.classId));
@@ -850,7 +878,8 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         const die = cls!.hitDie;
         let hp: number;
         let hpMethod: CharacterLevel['hpMethod'];
-        if (intent.hp === 'average') [hp, hpMethod] = [Math.floor(die / 2) + 1, 'average'];
+        if (gw) [hp, hpMethod] = [1, 'average'];
+        else if (intent.hp === 'average') [hp, hpMethod] = [Math.floor(die / 2) + 1, 'average'];
         else if (intent.hp === 'roll') [hp, hpMethod] = [ctx.rng.int(die), 'rolled'];
         else if (intent.hp && typeof intent.hp === 'object' && Number.isInteger(intent.hp.entered) && intent.hp.entered >= 1 && intent.hp.entered <= die)
           [hp, hpMethod] = [intent.hp.entered, 'entered'];
@@ -896,6 +925,19 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
         };
         if (JSON.stringify(build) === JSON.stringify(s.build)) fail('invalid', 'nothing changes');
         if (!build.details.name.trim()) fail('invalid', 'a character needs a name');
+        const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) });
+        if (r.errors.length) fail('invalid', r.errors[0]!.message);
+        emit({ type: 'character.edited', build, sheet: r.sheet });
+        break;
+      }
+      case 'character.talents': {
+        owner();
+        if (s.status !== 'active') fail('wrong_status', 'a draft is changed by saving it');
+        if (s.build.ruleset !== 'talents') fail('invalid', 'talents are for Graywatch characters');
+        if (s.sceneId && s.live!.hp === 0) fail('invalid', `${s.sheet!.name} is down`);
+        const talents = cleanTalents(intent.talents);
+        if (deepEqual(talents, s.build.talents ?? [])) fail('invalid', 'nothing changes');
+        const build = { ...s.build, talents };
         const r = deriveSheet(build, { rolled: s.rolled, levels: s.levels, ...(ctx.content ? { content: ctx.content } : {}) });
         if (r.errors.length) fail('invalid', r.errors[0]!.message);
         emit({ type: 'character.edited', build, sheet: r.sheet });
@@ -1100,7 +1142,8 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
       case 'character.rest': {
         hand();
         if (intent.kind !== 'short' && intent.kind !== 'long') fail('invalid', 'a rest is short or long');
-        rest(s, intent.kind, intent.hitDice ?? 0, ctx.rng, emit, intent.recover);
+        if (s.sheet!.talents) restByTalents(s, intent.kind, intent.hitDice ?? 0, intent.wounds ?? 0, emit);
+        else rest(s, intent.kind, intent.hitDice ?? 0, ctx.rng, emit, intent.recover);
         break;
       }
       case 'character.hp': {
@@ -1122,7 +1165,7 @@ export function decideCharacter(state: CharacterState, intent: CharacterIntent, 
 export function resourceMax(s: Pick<CharacterState, 'sheet'>, key: string): number | null {
   const sheet = s.sheet;
   if (!sheet) return null;
-  if (key === 'hit-dice') return sheet.level;
+  if (key === 'hit-dice') return sheet.talents ? null : sheet.level;
   const slot = /^slot:(\d)$/.exec(key);
   if (slot) {
     const n = sheet.spellcasting?.slots[Number(slot[1])] ?? 0;
@@ -1175,6 +1218,38 @@ export function slotRecoveryOf(s: Pick<CharacterState, 'sheet' | 'live'>): { fea
     if (level > 0) return { featureId: f.id, name: f.name, budget: Math.ceil(level / 2), maxLevel: r.maxLevel };
   }
   return null;
+}
+
+/**
+ * A rest by the talents ruleset. Short: talents that come back on one do, and
+ * Recoveries may be spent, `heal` of them on hit points (a quarter of the
+ * maximum each) and `treat` of them each on a wound. Long: every talent,
+ * every Recovery and all hit points; wounds stay until a Recovery treats them.
+ */
+function restByTalents(s: CharacterState, kind: 'short' | 'long', heal: number, treat: number, emit: (e: CharacterEvent) => void) {
+  const live = s.live!;
+  const sheet = s.sheet!;
+  if (live.death.dead) fail('invalid', `${sheet.name} is dead`);
+  if (live.hp === 0 && (kind === 'long' || heal || treat))
+    fail('invalid', kind === 'long' ? 'a long rest needs at least 1 hit point' : 'Recoveries need at least 1 hit point');
+  const spent = live.usesSpent?.[RECOVERY_KEY] ?? 0;
+  const left = sheet.talents!.recoveries - spent;
+  const whole = (n: number) => Number.isInteger(n) && n >= 0;
+  if (!whole(heal) || !whole(treat) || heal + treat > left) fail('invalid', `${sheet.name} has ${left} Recover${left === 1 ? 'y' : 'ies'} left`);
+  const held = live.effects ?? [];
+  const wounds = held.filter((fx) => fx.mods.talent?.condition === 'wound');
+  if (treat > wounds.length) fail('invalid', `${sheet.name} has ${wounds.length || 'no'} wound${wounds.length === 1 ? '' : 's'}`);
+  /* What a talent left on it does not outlast a rest; its wounds do. */
+  for (const fx of [...held.filter((x) => x.mods.talent && x.mods.talent.condition !== 'wound' && !x.concentration), ...wounds.slice(0, treat)])
+    emit({ type: 'effect.lost', targetId: s.id, effectId: fx.id, reason: fx.mods.talent?.condition === 'wound' ? 'treated with a Recovery' : 'a rest' });
+  const usesSpent: Record<string, number> = {};
+  if (kind === 'short') {
+    for (const f of sheet.features) if (f.uses?.per === 'long' && live.usesSpent?.[f.id]) usesSpent[f.id] = live.usesSpent[f.id]!;
+    if (spent + heal + treat) usesSpent[RECOVERY_KEY] = spent + heal + treat;
+  }
+  const max = liveMaxHp(s);
+  const each = recoveryOf({ maxHp: max, talents: sheet.talents, abilities: sheet.abilities });
+  emit({ type: 'character.rested', kind, hp: kind === 'long' ? max : Math.min(max, live.hp + heal * each), hitDice: 0, slotsUsed: freshSlots(), usesSpent });
 }
 
 function rest(s: CharacterState, kind: 'short' | 'long', dice: number, rng: Rng, emit: (e: CharacterEvent) => void, recover?: number[]) {
@@ -1569,6 +1644,9 @@ function adjustHp(s: CharacterState, op: HpOp, amount: number, emit: (e: Charact
     }
   }
 }
+
+/** A ruleset as people know it. */
+export const rulesetName = (r: 'talents' | '5e' | undefined) => (r === 'talents' ? 'Graywatch' : '5e');
 
 /** Checks a finalized character against a campaign's rules. */
 export function campaignProblems(s: CharacterState, rules: CampaignRules = DEFAULT_RULES): string[] {

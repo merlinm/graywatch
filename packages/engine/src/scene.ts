@@ -18,6 +18,10 @@ import {
   type Token,
 } from './types';
 import { abilityMod } from './rules';
+import { talentSaves } from './talents/context';
+import { SHIELD } from './talents/numbers';
+import type { TalentStats } from './talents/types';
+import type { CreatureEffect } from './types';
 import { monster, otherSpeeds, weaponEffectsOf } from './content';
 import { MONSTER_ART } from './tokenArt';
 import { pieceLights } from './pieces';
@@ -123,6 +127,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       s.map = structuredClone(e.map);
       s.settings = structuredClone(e.settings);
       s.clock = e.clock;
+      if (e.ruleset) s.ruleset = e.ruleset;
       s.status = 'open';
       break;
     case 'time.advanced':
@@ -902,6 +907,13 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (turn) turn.balked = [...(turn.balked ?? []), e.targetId];
       break;
     }
+    case 'talent.used': {
+      const turn = s.combat?.turns[e.creatureId];
+      if (turn && e.cost === 'action') turn.actionUsed = true;
+      if (turn && e.cost === 'bonus') turn.bonusUsed = true;
+      if (turn && e.still) turn.braced = true;
+      break;
+    }
     case 'body.mended':
       if (e.action) combat().turns[e.creatureId]!.actionUsed = true;
       break;
@@ -927,7 +939,7 @@ export function applySceneInPlace(s: SceneState, e: SceneLogEvent): void {
       if (!e.reaction) delete turn.poised;
       if (e.reaction) turn.reactionUsed = true;
       else if (e.horde) turn.usedOnce = [...(turn.usedOnce ?? []), 'horde'];
-      else if (e.whirlwind || e.ballet || e.cleave || e.ricochet || e.skewer || e.volley) break;
+      else if (e.whirlwind || e.ballet || e.cleave || e.ricochet || e.skewer || e.volley || e.talent) break;
       else if (e.followThrough) turn.followThrough = true;
       else if (e.flurry) turn.flurry = Math.max(0, (turn.flurry ?? 0) - 1);
       else if (e.hasted) turn.hasteUsed = true;
@@ -1049,6 +1061,7 @@ export function characterStats(sheet: CharacterSheet): CreatureStats {
     conditionImmune: sheet.conditionImmune ?? [],
     spellcasting: withActions(sheet),
     ...(sheet.traits ? { traits: structuredClone(sheet.traits) } : {}),
+    ...(sheet.talents ? { talents: sheet.talents } : {}),
     ...(sheet.darkvisionFt ? { darkvisionFt: sheet.darkvisionFt } : {}),
     ...(sheet.features.some((f) => f.id === 'ki' && f.uses) ? { kiMax: sheet.features.find((f) => f.id === 'ki')!.uses!.max } : {}),
     /* A cleric's or a paladin's Channel Divinity: one pool (Vitals.usesSpent['channel-divinity']). */
@@ -1126,6 +1139,32 @@ function beastBody<B extends CreatureStats & Vitals>(body: B, form: BeastForm): 
     conditionImmune: union(body.conditionImmune, def.conditionImmune),
     ...(def.darkvisionFt && def.darkvisionFt > (body.darkvisionFt ?? 0) ? { darkvisionFt: def.darkvisionFt } : {}),
     traits: { ...(body.traits ?? {}), ...(def.packTactics ? { packTactics: true } : {}), ...(fly ? { beastFlier: true } : {}) },
+  };
+}
+
+/** The talents ruleset: what the effects on a creature, and those near it, do to its body (creatureOf adds it). */
+function talentBody(w: World, t: Token, body: CreatureStats, active: CreatureEffect[]) {
+  const mods = active.flatMap((fx) => (fx.mods.talent ? [fx.mods.talent] : []));
+  const near: { talents?: TalentStats; ft: number }[] = [];
+  let halved = false;
+  for (const o of Object.values(w.scene.tokens)) {
+    const ch = o === t || o.kind !== 'character' ? undefined : w.characters[o.id];
+    if (!ch?.live || !ch.sheet || ch.live.hp <= 0 || ch.live.death.dead) continue;
+    const gap = Math.hypot(t.pos.x - o.pos.x, t.pos.y - o.pos.y) - (body.sizeFt + SIZE_FT[ch.sheet.size]) / 2 + 2.5;
+    if (o.side === t.side) near.push({ talents: ch.sheet.talents, ft: gap });
+    /* Hedge of Points: no way through but slowly. */
+    else if (gap <= Math.max(5, ...ch.sheet.attacks.map((a) => (a.kind === 'melee' ? (a.reachFt ?? 5) : 0)))) {
+      const held = (ch.live.effects ?? []).some((fx) => fx.mods.talent?.hedge && (fx.endsAt === null || fx.endsAt > w.scene.clock));
+      if (held && o.side !== 'neutral' && t.side !== 'neutral') halved = true;
+    }
+  }
+  const reach = Math.max(0, ...mods.map((m) => m.reach ?? 0));
+  return {
+    ac: body.shielded && mods.some((m) => m.unshielded) ? -SHIELD.ac : 0,
+    speed: mods.some((m) => m.nimble) ? (body.talents?.slowFt ?? 0) : 0,
+    halved,
+    saves: talentSaves(near, { talents: body.talents, effects: active }).bonus,
+    attacks: reach ? body.attacks.map((a) => (a.kind === 'melee' ? { ...a, reachFt: (a.reachFt ?? 5) + reach } : a)) : null,
   };
 }
 
@@ -1225,6 +1264,12 @@ export function creatureOf(w: World, id: string): Creature | null {
   /* Fly: its flying speed, when that is the faster way to go. */
   const walk = Math.max(body.speedFt, ...mods.map((m) => m.flyFt ?? 0)) + mods.reduce((n, m) => n + (m.speedBonus ?? 0), 0);
   let speedFt = has('lethargic') ? 0 : mods.reduce((n, m) => n * (m.speedTimes ?? 1), walk);
+  /* The talents ruleset: what talents and conditions do to its shield, its speed, its reach and its saves. */
+  const gw = w.scene.ruleset === 'talents' ? talentBody(w, t, body, active) : null;
+  if (gw) {
+    ac += gw.ac;
+    speedFt = gw.halved ? Math.floor((speedFt + gw.speed) / 2) : speedFt > 0 ? Math.max(0, speedFt + gw.speed) : speedFt;
+  }
   const darkvisionFt = Math.max(body.darkvisionFt ?? 0, ...mods.map((m) => m.darkvisionFt ?? 0));
   let resist = mods.some((m) => m.resist?.length) ? [...new Set([...body.resist, ...mods.flatMap((m) => m.resist ?? [])])] : body.resist;
   /* Spirit Guardians: an enemy standing among the spirits moves at half speed. */
@@ -1307,7 +1352,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.frenzied) ? { frenzied: true } : {}),
     ...(mods.some((m) => m.reckless) ? { reckless: true } : {}),
     ...(mods.some((m) => m.exposed) ? { exposed: true } : {}),
-    ...(aura.save || glyph ? { auraSave: aura.save + glyph } : {}),
+    ...(aura.save || glyph || gw?.saves ? { auraSave: aura.save + glyph + (gw?.saves ?? 0) } : {}),
     weakened: has('weakened'),
     hasted: has('hasted'),
     lethargic: has('lethargic'),
@@ -1322,6 +1367,7 @@ export function creatureOf(w: World, id: string): Creature | null {
     ...(mods.some((m) => m.lastStand) ? { lastStand: true } : {}),
     /* Hawk's Talons: a talon attack beside its own. */
     ...(talons ? { attacks: [...body.attacks, talons] } : {}),
+    ...(gw?.attacks ? { attacks: gw.attacks } : {}),
     ...(pinned ? { pinned } : {}),
     ...(mods.some((m) => m.sigil) ? { sigils: mods.filter((m) => m.sigil).map((m) => m.sigil!) } : {}),
     ...(mods.some((m) => m.retaliate) ? { fireShield: mods.find((m) => m.retaliate)!.retaliate!.type } : {}),
