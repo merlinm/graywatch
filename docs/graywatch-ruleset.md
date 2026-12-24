@@ -375,6 +375,17 @@ version of *Receive Charge* is on the idea board.
 - Decided: **monsters are not converted for now.** Opponents are built like
   player characters, from the playable races. New monsters may be made for the
   ruleset later.
+- Decided: **one creature, with a combat block for each ruleset**.
+  - Shared: name, size, type, the six stats, speed, senses, picture and lore.
+  - In each block: AC, hit points, attacks, saves, resistances, special
+    actions, spells, traits, difficulty and XP.
+  - Today's entries stay as they are and count as the 5e block. Graywatch
+    blocks go in a file of their own that points to the same creature.
+  - A creature without a block for a ruleset is not offered in its campaigns,
+    so blocks can be added a few at a time.
+- Proposed: a Graywatch block has evasion and an armour die in place of AC,
+  and its specials are **talents from the same trees players use**. A monster
+  is then a short character sheet and needs no code of its own.
 - Decided: campaigns will be **redone for the ruleset**, with adjusted lore.
   The existing ones stay as they are, for 5e.
 
@@ -432,6 +443,19 @@ break or change** because of this ruleset. How, proposed:
   played with fixed dice and their events saved. The gate replays them, and any
   difference fails it.
 - The existing tests keep passing **without being edited**.
+
+### Rulesets as modules
+
+Each ruleset is one module that answers a fixed list of questions: attack bonus
+and AC, damage after a hit, saves and concentration, conditions, rest and 0 hit
+points, building and levelling a character, and which content it uses. The
+scene's ruleset picks the module. Everything else is shared.
+
+- A third ruleset is then a new module with its own content, and the first two
+  are not touched.
+- The list grows only as Graywatch needs a different answer. 5e's rules are not
+  pulled out of the engine all at once, since that would risk breaking them.
+- Rulesets are part of the code, never uploaded by players.
 
 ### Engine
 
