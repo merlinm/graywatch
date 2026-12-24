@@ -175,19 +175,19 @@ specialist is about right.
 ### The off hand (Grip)
 
 Three branches without subtitles: Shield, Both hands, and Light hand (a second
-blade, or nothing). Decided:
+light weapon, or nothing). Decided:
 
 - Each branch opens with a passive of its own at tier 2, and the last passive,
   at tier 5, improves it.
-- An attack with a second blade is a **bonus action, as in 5e**. It has full
-  Mastery to hit, but keeps its own die instead of growing by tier.
+- An attack with a second weapon is a **bonus action, as in 5e**, and **both
+  weapons must be light**. It has full Mastery to hit, but keeps its own die instead of growing by tier.
 - A *Shield Bash* as a bonus action is wanted.
 
 | Holding | Tier 2 passive | Tier 5 passive |
 |---|---|---|
 | Shield | +1 AC (decided) | allies next to you share it (proposed) |
 | Both hands on one weapon | +1 damage (proposed) | +2 in all (proposed) |
-| Second blade | its attack adds the stat to damage (decided) | its die grows by tier too (decided) |
+| Second light weapon | its attack adds the stat to damage (decided) | its die grows by tier too (decided) |
 | Empty hand | +2 to hit with thrown weapons (proposed) | +2 AC (decided) |
 
 ## Combat
