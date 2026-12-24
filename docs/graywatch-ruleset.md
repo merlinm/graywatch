@@ -132,6 +132,8 @@ Decided: both work **as in 5e**.
 
 - A save is d20 + the target's stat, plus the proficiency bonus if proficient,
   against a fixed difficulty.
+- The target saves with the stat 5e would use for that kind of effect. Each
+  talent names it; the cards still have to be filled in.
 - Proposed: the difficulty is 8 + stat + Mastery of the **talent's own tree**.
   *Shield Bash* gets harder to resist with Grip.
 - Skills are 5e's list with its proficiency bonus (Athletics, Stealth,
@@ -156,6 +158,8 @@ an AC of 10, needs about 3.2 rounds with a greatsword, 3.9 with a greataxe and
 6.3 with a longsword, using plain attacks. Three to four rounds for the
 specialist is about right.
 
+- Decided: a critical hit works **as in 5e**, doubling the damage dice. Armour
+  is rolled as usual.
 - Proposed: spells grow the same way with their school's tier.
 
 ### Defence
@@ -573,16 +577,17 @@ It stays hidden from players until it is ready.
 
 ## Open questions
 
-The first five block step 1 or 2.
+The first three and number 5 matter for steps 1 and 2.
 
 1. **Is attack too strong at the top?** Only plate and a maxed Motion stop
    nearly half the damage of a tier 5 greatsword; medium stops about a third.
    To be judged in testing.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
-3. **Which stat does the target save with?** The cards don't say yet.
-4. **Does armour reduce spell damage, and what does a critical hit do to
-   armour?** Both once skipped it, which "no straight cancels" now rules out.
+3. **Which stat does each talent's target save with?** The rule is decided, as
+   in 5e, but the cards don't say yet.
+4. **How does armour work against magic?** Put off: it depends on the effect, as
+   with storm against metal armour, so it is settled talent by talent.
 5. **Is plate too strong against beginners?** A tier 1 longsword needs about
    21 rounds for 30 hit points in plate, though a greatsword needs 7.6. Between
    equals with longswords, about 40% of damage gets through at tier 1, under
@@ -600,5 +605,7 @@ The first five block step 1 or 2.
 
 ## Backlog
 
+- **Magic** is refined later. Its effects belong mostly to single talents, while
+  weapon fighting and defence are where many rules meet.
 - **Deep review of all 208 talents**, not done yet. The list is a draft. The
   review also settles which talents raise AC and saves.
