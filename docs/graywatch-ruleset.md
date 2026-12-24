@@ -327,7 +327,7 @@ stronger. Poisoned is the exception.
 | Stunned | lose your next turn; never two rounds running | proposed |
 | Taunted | −2 to hit anyone but the one who taunted you | proposed |
 | Prone | as in 5e | proposed |
-| Open | **not defined yet** | open |
+| Dazed | attacks on you have +2 to hit, and you can't use reactions | decided |
 
 Proposed: a repeat resets the duration and never adds to it. A save shakes off
 one dose of poison, and ignores the poison penalty.
@@ -577,30 +577,28 @@ It stays hidden from players until it is ready.
 
 ## Open questions
 
-The first three and number 5 matter for steps 1 and 2.
+Numbers 1, 2 and 4 matter for steps 1 and 2.
 
 1. **Is attack too strong at the top?** Only plate and a maxed Motion stop
    nearly half the damage of a tier 5 greatsword; medium stops about a third.
    To be judged in testing.
-2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
-   Cut* use it, but it has no meaning of its own yet.
-3. **Which stat does each talent's target save with?** The rule is decided, as
+2. **Which stat does each talent's target save with?** The rule is decided, as
    in 5e, but the cards don't say yet.
-4. **How does armour work against magic?** Put off: it depends on the effect, as
+3. **How does armour work against magic?** Put off: it depends on the effect, as
    with storm against metal armour, so it is settled talent by talent.
-5. **Is plate too strong against beginners?** A tier 1 longsword needs about
+4. **Is plate too strong against beginners?** A tier 1 longsword needs about
    21 rounds for 30 hit points in plate, though a greatsword needs 7.6. Between
    equals with longswords, about 40% of damage gets through at tier 1, under
    the 50% target.
-6. Which classes are there, and what are their focuses?
-7. Does any talent raise maximum hit points?
-8. Is helping an ally worth less than attacking, and how do bonuses stack?
-9. How do magic items carry over?
-10. How should the weapon trees grow? They will probably be expanded or
+5. Which classes are there, and what are their focuses?
+6. Does any talent raise maximum hit points?
+7. Is helping an ally worth less than attacking, and how do bonuses stack?
+8. How do magic items carry over?
+9. How should the weapon trees grow? They will probably be expanded or
     enhanced, since they take no part in links.
-11. Which at-will talents are too good? *Rattle*, *Shield Wall* and *Killing
+10. Which at-will talents are too good? *Rattle*, *Shield Wall* and *Killing
     Stroke* are the first to test. *Spirit Claws* may be too weak.
-12. Is the world **mouse-sized**? An idea so far. It would decide the races,
+11. Is the world **mouse-sized**? An idea so far. It would decide the races,
     the monsters, the campaigns and what the distances on the map mean.
 
 ## Backlog

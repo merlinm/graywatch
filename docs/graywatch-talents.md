@@ -18,10 +18,10 @@ Mobile and quick. Make them bleed, make them miss, never stand still. Main stat:
 
 | Tier | Branch | Talent | Kind | Effect |
 |---|---|---|---|---|
-| 1 | shared | **Feint** | At will | Melee attack, damage down 1 step. Save against DEX, or Open for a round. |
+| 1 | shared | **Feint** | At will | Melee attack, damage down 1 step. Save against DEX, or Dazed for a round. |
 | 1 | shared | **Lunge** | Free, for −1 AC for a round | Melee attack, 5 ft beyond your reach. |
 | 2 | Edge: damage | **Opening Cut** | Activated | Melee attack. Save against DEX, or Bleeding for 2 rounds. |
-| 3 | Edge: damage | **Deep Cut** | At will | Melee attack. An Open foe is Bleeding for a round. |
+| 3 | Edge: damage | **Deep Cut** | At will | Melee attack. A Dazed foe is Bleeding for a round. |
 | 4 | Edge: damage | **Dancing Blade** | Activated | Melee attacks on two foes, moving 5 ft freely between them. |
 | 2 | Maneuver: defence | **Parry** | Activated | Melee attack. The next hit on you does DEX less damage. |
 | 3 | Maneuver: defence | **Riposte** | At will | Melee attack on a foe who missed you since your last turn, damage up 1 step. |
@@ -165,7 +165,7 @@ Speed as a weapon, a shield and a way through. Main stat: DEX, with a little STR
 | 4 | Momentum: damage | **Two Places** | Activated | Melee attacks on two foes, moving up to 20 ft between them. | Elements 2: Storm at level 1 on both. |
 | 2 | Evasion: defence | **Evasive** | Passive | +2 AC in light or no armour. |  |
 | 3 | Evasion: defence | **Weave** | Free, for −2 to hit | Melee attack. Attacks on you have −2 to hit until your next turn. |  |
-| 4 | Evasion: defence | **Tumble** | Activated | Move through foes' spaces, then a melee attack. No opportunity attacks. | Shadow 2: Foes you pass are Open. |
+| 4 | Evasion: defence | **Tumble** | Activated | Move through foes' spaces, then a melee attack. No opportunity attacks. | Shadow 2: Foes you pass save against DEX, or are Dazed for a round. |
 | 2 | Freedom: utility | **Sure Grip** | Activated | For 3 rounds, climb and swim as fast as you walk. | Endurance 1: An hour. |
 | 3 | Freedom: utility | **Drag Along** | At will | Melee attack. On a hit: damage up 1 step. Save against DEX, or be pulled 10 ft with you. |  |
 | 4 | Freedom: utility | **Carry Along** | Activated | Move 30 ft with a willing ally, then a melee attack. | Calling 2: Two allies, over any ground. |
@@ -178,7 +178,7 @@ Be where they aren't looking. Main stat: DEX, with a little CHA.
 
 | Tier | Branch | Talent | Kind | Effect | With a partner |
 |---|---|---|---|---|---|
-| 1 | shared | **Low Blow** | At will | Weapon attack. Damage up 1 step on an Open foe. |  |
+| 1 | shared | **Low Blow** | At will | Weapon attack. Damage up 1 step on a Dazed foe. |  |
 | 1 | shared | **Hit and Hide** | Free, for half your damage | Weapon attack, then hide if there is anything to hide behind. |  |
 | 2 | Ambush: damage | **From Behind** | Activated | From hiding: weapon attack, their armour is down 2 steps. | Armour 1: 3 steps. |
 | 3 | Ambush: damage | **Killing Stroke** | At will | From hiding: weapon attack, damage up 2 steps. |  |
@@ -198,7 +198,7 @@ Your best weapon is everyone else. Main stat: CHA, with a little WIS.
 
 | Tier | Branch | Talent | Kind | Effect | With a partner |
 |---|---|---|---|---|---|
-| 1 | shared | **Point Out** | At will | Save against CHA, or Open to your allies for a round. |  |
+| 1 | shared | **Point Out** | At will | Save against CHA, or your allies have +2 to hit them for a round. |  |
 | 1 | shared | **Steady Word** | Free, for your move | An ally who hears you has +2 on their next save. |  |
 | 2 | Attack: damage | **Set Them Up** | Activated | Weapon attack. The next ally to hit them does CHA more damage. | Veiling 1: And has +2 to hit. |
 | 3 | Attack: damage | **Your Moment** | At will | Instead of your attack, an ally's next hit does CHA more damage. |  |
@@ -261,7 +261,7 @@ Walls, seals and the quiet word that stops a spell. Main stat: INT, with a littl
 | 1 | shared | **Force Bolt** | At will | Ranged INT attack, 1d6. |  |
 | 1 | shared | **Raised Hand** | Free, for your attack | Hits on you do INT less damage until your next turn. |  |
 | 2 | Runes: control | **Hidden Rune** | Activated | Mark the ground. The first foe on it takes an INT attack, 1d10. | Artifice 1: Unseen, and up 2 steps. |
-| 3 | Runes: control | **Heavy Mark** | At will | Save against INT, or half speed and Open for a round. |  |
+| 3 | Runes: control | **Heavy Mark** | At will | Save against INT, or half speed and Dazed for a round. |  |
 | 4 | Runes: control | **Rebuke** | Activated | INT attack, 1d12, on a foe who hit an ally since your last turn. | Command 2: Up 2 steps. |
 | 2 | Shelter: defence | **Woven Air** | Activated | Without armour, roll 1d6 as your armour for 3 rounds. | Motion 1: 1d8, and 5 ft more speed. |
 | 3 | Shelter: defence | **Force Edge** | At will | While you concentrate, foes an ally hits save against INT, or are pushed 5 ft. |  |
@@ -304,7 +304,7 @@ What they see, what they fear, and who you are today. Main stat: CHA, with a lit
 | 3 | Dread: damage | **Nightmare** | At will | Ranged CHA attack, 1d10. Their armour is down 1 step. |  |
 | 4 | Dread: damage | **Panic** | Activated | A foe saves against CHA, or spends its move running from you. | Command 2: Every foe in a 15 ft area. |
 | 2 | Unseen: defence | **Shimmer** | Activated | For a round, foes save against CHA, or have −2 to hit you. | Mending 1: And your allies next to you. |
-| 3 | Unseen: defence | **Phantom Twin** | At will | A copy of you with 1d4 + CHA HP. A foe next to it is Open. One at a time. |  |
+| 3 | Unseen: defence | **Phantom Twin** | At will | A copy of you with 1d4 + CHA HP. A foe next to it saves against CHA, or is Dazed for a round. One at a time. |  |
 | 4 | Unseen: defence | **Vanish** | Activated | Unseen for 2 rounds. Your first attack does CHA more damage and ends it. | Shadow 2: The second one ends it. |
 | 2 | Masquerade: utility | **False Face** | Activated | Look like someone else for 30 minutes. Doubters save against INT. | Artifice 1: 3 hours, with their voice. |
 | 3 | Masquerade: utility | **Cloud the Eyes** | At will | Save against CHA, or −2 to hit for a round. |  |
@@ -329,7 +329,7 @@ Friends in strange places, and short ways to reach them. Main stat: WIS, with a 
 | 2 | Paths: utility | **Borrowed Eyes** | Activated | See through a small animal for 10 minutes. | Shadow 1: An hour, and nobody notices it. |
 | 3 | Paths: utility | **Snatch** | At will | Save against WIS, or it is pulled 10 ft in any direction. |  |
 | 4 | Paths: utility | **Doorway** | Activated | Two linked doors up to 30 ft apart, for a round. | Warding 2: 60 ft, 3 rounds, closed to foes. |
-| 5 | shared | **Pack Bond** | Passive | Foes next to your creature are Open. Hits on it do WIS less damage. |  |
+| 5 | shared | **Pack Bond** | Passive | You and allies have +2 to hit foes next to your creature. Hits on it do WIS less damage. |  |
 | 5 | shared | **Old Friend** | Long rest | Your creature stays for a day, and does CHA more damage. | Veiling 3: And a copy of it, with its own attack. |
 
 ## Set aside
