@@ -160,7 +160,8 @@ specialist is about right.
 - Decided: **nothing raises AC or saves automatically.** Defence is DEX plus
   what specific talents give.
 - Decided: **Motion is the main tree that raises your own AC.** Guard adds
-  to it only through a shield, by +1 at most.
+  to it through a shield, by +1 at most, or at its last tier through an empty
+  hand, by +2.
 - Proposed: one passive in Motion's Evasion branch, +1 AC for each tier reached
   in Motion, in light or no armour. *Never Still* and *Blur of Motion* would
   swap places for it.
@@ -169,10 +170,25 @@ specialist is about right.
 - With one of the two, about half of all damage is stopped at every tier. With
   neither, light and medium armour fall from half to under a third.
 - Under discussion: **rebuilding Guard around the off hand**, working name
-  *Grip*. It has three branches: Shield, Both hands, and Light hand (empty or
-  a second blade). Decided so far: the branches have no subtitles, each opens
-  with a passive of its own at tier 2, and the Shield one gives the +1 AC. A
-  *Shield Bash* as a bonus action is wanted; the rule for bonus actions is open.
+  *Grip*, see below.
+
+### The off hand (Grip)
+
+Three branches without subtitles: Shield, Both hands, and Light hand (a second
+blade, or nothing). Decided:
+
+- Each branch opens with a passive of its own at tier 2, and the last passive,
+  at tier 5, improves it.
+- An attack with a second blade is a **bonus action, as in 5e**. It has full
+  Mastery to hit, but keeps its own die instead of growing by tier.
+- A *Shield Bash* as a bonus action is wanted.
+
+| Holding | Tier 2 passive | Tier 5 passive |
+|---|---|---|
+| Shield | +1 AC (decided) | allies next to you share it (proposed) |
+| Both hands on one weapon | +1 damage (proposed) | +2 in all (proposed) |
+| Second blade | its attack adds the stat to damage (decided) | its die grows by tier too (decided) |
+| Empty hand | +2 to hit with thrown weapons (proposed) | +2 AC (decided) |
 
 ## Combat
 
