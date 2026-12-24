@@ -156,16 +156,16 @@ Speed as a weapon, a shield and a way through. Main stat: DEX, with a little STR
 
 | Tier | Branch | Talent | Kind | Effect | With a partner |
 |---|---|---|---|---|---|
-| 1 | shared | **Sidestep** | At will | DEX attack, damage down 1 step. Then move 5 ft, no opportunity attack. |  |
+| 1 | shared | **Sidestep** | At will | DEX attack. On a hit: damage up 1 step, then move 5 ft, no opportunity attack. |  |
 | 1 | shared | **Sprint** | Free, for your attack | Move twice your speed. |  |
 | 2 | Momentum: damage | **Running Strike** | Activated | After a 20 ft run: STR attack, damage up 1 step. | Armour 1: Save against STR, or fall Prone. |
-| 3 | Momentum: damage | **Leaping Strike** | At will | Jump up to 15 ft over anything, then a DEX attack. No opportunity attacks. |  |
+| 3 | Momentum: damage | **Leaping Strike** | At will | Jump up to 15 ft over anything, no opportunity attacks. DEX attack. On a hit: damage up 2 steps. |  |
 | 4 | Momentum: damage | **Two Places** | Activated | DEX attacks on two foes, moving up to 20 ft between them. | Elements 2: Storm at level 1 on both. |
 | 2 | Evasion: defence | **Evasive** | Passive | +2 AC in light or no armour. |  |
-| 3 | Evasion: defence | **Weave** | At will | DEX attack. The first attack on you before your next turn has −2 to hit. |  |
+| 3 | Evasion: defence | **Weave** | At will | DEX attack. On a hit: damage up 1 step, and the next attack on you has −2 to hit. |  |
 | 4 | Evasion: defence | **Tumble** | Activated | Move through foes' spaces, then a DEX attack. No opportunity attacks. | Shadow 2: Foes you pass are Open. |
 | 2 | Freedom: utility | **Sure Grip** | Activated | For 3 rounds, climb and swim as fast as you walk. | Endurance 1: An hour. |
-| 3 | Freedom: utility | **Drag Along** | At will | DEX attack, damage down 1 step. Save against DEX, or be pulled 10 ft with you. |  |
+| 3 | Freedom: utility | **Drag Along** | At will | DEX attack. On a hit: damage up 1 step. Save against DEX, or be pulled 10 ft with you. |  |
 | 4 | Freedom: utility | **Carry Along** | Activated | Move 30 ft with a willing ally, then a STR attack. | Calling 2: Two allies, over any ground. |
 | 5 | shared | **Never Still** | Passive | With Evasive: +2 more AC. |  |
 | 5 | shared | **Second Gear** | Activated | DEX attack. For 3 rounds, you have 10 ft more speed. | Artifice 3: 20 ft, and jump twice as far. |

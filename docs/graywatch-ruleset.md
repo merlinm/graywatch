@@ -168,6 +168,9 @@ specialist is about right.
 - An equal attacker then hits 55 to 65% of the time at every tier, with +4 DEX
   on both sides. The most that lasts is AC 18, or 20 with an empty hand (Grip
   tier 5) and 21 with a shield (Grip tier 2).
+- Decided: **Motion's at will attacks add damage on a hit** instead of costing
+  it, and their effect needs the hit too. This is special to Motion; at will
+  attacks in other trees keep their costs.
 - Proposed: one passive in Armour, moving the armour die up 1 step for each
   tier reached there, never above 2d8.
 - With one of the two, about half of all damage is stopped, a little less at
