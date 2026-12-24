@@ -163,7 +163,7 @@ specialist is about right.
   to it through a shield, by +1 at most, or at its last tier through an empty
   hand, by +2.
 - Decided: **plain passives, not Mastery.** Motion's Evasion branch gives +2 AC
-  at tier 2 (*Light Feet*), and tier 5 gives +2 more to those who have it
+  at tier 2 (*Evasive*), and tier 5 gives +2 more to those who have it
   (*Never Still*), in light or no armour.
 - An equal attacker then hits 55 to 65% of the time at every tier, with +4 DEX
   on both sides. The most that lasts is AC 18, or 20 with an empty hand (Grip
@@ -564,7 +564,7 @@ The first five block step 1 or 2.
 
 1. **Is attack too strong at the top?** Evasion doesn't grow by itself, so at
    tier 5 only about 30% of damage is stopped by light or medium armour. The
-   target is half. *Light Feet* and *Never Still* settle this for light armour;
+   target is half. *Evasive* and *Never Still* settle this for light armour;
    the passive proposed in Armour would for the rest.
 2. **What does Open do?** Several talents cause it and *Low Blow* and *Deep
    Cut* use it, but it has no meaning of its own yet.
