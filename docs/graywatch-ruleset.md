@@ -41,8 +41,8 @@ Principles that came out of the design, all decided:
 ### Classes and focuses
 
 - Decided: a class gives **three focuses**, two set by the class and one picked
-  by the player, and its save and skill proficiencies as in 5e. Nothing else. A focus is a talent tree whose talents cost
-  less.
+  by the player, and its save and skill proficiencies as in 5e. Nothing else.
+  A focus is a talent tree whose talents cost less.
 - Decided: there is no multiclassing. Any character may take talents from any
   tree, at the higher price.
 - Open: which classes there are, and their focuses.
@@ -159,8 +159,8 @@ specialist is about right.
 
 - Decided: **nothing raises AC or saves automatically.** Defence is DEX plus
   what specific talents give.
-- Decided: **Motion is the main tree that raises your own AC.** Guard may play
-  a smaller part.
+- Decided: **Motion is the main tree that raises your own AC.** Guard adds
+  to it only through a shield, by +1 at most.
 - Proposed: one passive in Motion's Evasion branch, +1 AC for each tier reached
   in Motion, in light or no armour. *Never Still* and *Blur of Motion* would
   swap places for it.
@@ -168,8 +168,11 @@ specialist is about right.
   tier reached there, never above 2d8.
 - With one of the two, about half of all damage is stopped at every tier. With
   neither, light and medium armour fall from half to under a third.
-- Under discussion: **rebuilding Guard around the off hand**: a shield, both
-  hands on one weapon, a second blade, or nothing.
+- Under discussion: **rebuilding Guard around the off hand**, working name
+  *Grip*. It has three branches: Shield, Both hands, and Light hand (empty or
+  a second blade). Decided so far: the branches have no subtitles, each opens
+  with a passive of its own at tier 2, and the Shield one gives the +1 AC. A
+  *Shield Bash* as a bonus action is wanted; the rule for bonus actions is open.
 
 ## Combat
 
@@ -330,8 +333,8 @@ Decided.
 
 | Kind | Use |
 |---|---|
-| Core | at will: an attack, an improvement to one, a summoning, or a penalty on a foe |
-| Free | at will, but always with a trade-off |
+| At will | every turn, at no price: an attack, an improvement to one, a summoning, or a penalty on a foe |
+| Free | every turn, but always with a trade-off |
 | Activated | once per short rest |
 | Long rest | once per long rest |
 | Passive | always on; one or two in a tree, the better one at a higher tier |
@@ -342,7 +345,7 @@ A summoning has a strict limit, often one creature at a time.
 
 Decided: 13 talents. Tier 1 is a shared pair. Three branches, by theme (for
 example damage, defence and utility), run through tiers 2, 3 and 4. Tier 5 is
-a shared pair. Each tree has one low-power core talent and at least one
+a shared pair. Each tree has one low-power at-will talent and at least one
 stronger one.
 
 ### Links between trees
@@ -559,7 +562,7 @@ The first five block step 1 or 2.
 9. How do magic items carry over?
 10. How should the weapon trees grow? They will probably be expanded or
     enhanced, since they take no part in links.
-11. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
+11. Which at-will talents are too good? *Rattle*, *Shield Wall* and *Killing
     Stroke* are the first to test. *Spirit Claws* may be too weak.
 12. Is the world **mouse-sized**? An idea so far. It would decide the races,
     the monsters, the campaigns and what the distances on the map mean.
