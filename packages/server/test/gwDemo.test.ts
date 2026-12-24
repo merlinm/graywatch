@@ -50,8 +50,8 @@ describe('the Graywatch demo', () => {
     const bob = await signIn('Bob');
     const offer = (await bob('GET', '/demo')).body;
     expect(offer.graywatch.levels).toEqual(GW_DEMO_LEVELS);
-    expect(offer.graywatch.party).toHaveLength(4);
-    for (const bad of [{ level: 4 }, { level: undefined }, { pick: 4 }, { ruleset: 'other' }])
+    expect(offer.graywatch.party).toHaveLength(5);
+    for (const bad of [{ level: 4 }, { level: undefined }, { pick: 5 }, { ruleset: 'other' }])
       expect((await bob('POST', '/demo', { side: 'player', pick: 0, ruleset: 'talents', level: 3, ...bad })).status).toBe(400);
     const demo = (await bob('POST', '/demo', { side: 'player', pick: 2, ruleset: 'talents', level: 6 })).body;
     expect(demo).toMatchObject({ side: 'player', pick: 2, ruleset: 'talents', level: 6 });
