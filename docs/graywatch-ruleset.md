@@ -50,19 +50,22 @@ Decided: talents and spells are the same thing, with one format, one price
 table and one shared pool of points. At level 12 a character can fill **two
 trees** along one branch each, in focus.
 
-| Tier | Opens at level | Price in focus | Price outside |
-|---|---|---|---|
-| 1 | 1 | 1 | 3 |
-| 2 | 2 | 2 | 5 |
-| 3 | 5 | 4 | 6 |
-| 4 | 9 | 3 | 4 |
-| 5 | 9 | 3 | 4 |
+| Tier | Price in focus | Price outside | Total in focus | Earliest level, if rushed |
+|---|---|---|---|---|
+| 1 | 1 | 3 | 1 | 1 |
+| 2 | 2 | 5 | 3 | 1 |
+| 3 | 4 | 6 | 7 | 3 |
+| 4 | 5 | 7 | 12 | 4 |
+| 5 | 5 | 7 | 17 | 6 |
 
-The first three prices follow the agreed steps (1-2-4-8 in focus, 3-5-6-10
-outside). Proposed: 3 points a level up to a cap of level 12, so 36 in all;
-the levels at which tiers open; and the last step split over tiers 4 and 5, at
-3 or 4 points for each talent. A full path is seven talents (both of tier 1,
-one branch, both of tier 5) and costs 17 in focus.
+- Decided: **price is the only limit.** No tier has a minimum level. A talent
+  does need the tier above it in its branch.
+- Decided, for testing: the prices in focus. Those of tiers 4 and 5 outside a
+  focus are proposed.
+- Proposed: 3 points a level up to a cap of level 12, so 36 in all. Two trees
+  to tier 5 cost 34, with one talent of each shared pair.
+- Known effect: a specialist can finish one tree at level 6, with almost
+  nothing else. Growth is quick at first and then goes into breadth.
 
 Decided: power in a tree is a **hump**. Early talents are minor but set the
 theme, the strongest sit in the middle, and the end is for those going all in.
@@ -110,14 +113,33 @@ it.
 |---|---|---|---|---|---|---|
 | Mastery | 0 | 3 | 4 | 5 | 6 | 7 |
 
-- Decided: it is **not added to damage**. Damage grows through what the talents
-  themselves do, not through how many you have.
+- Decided: it is **not added to damage**. Damage has its own rule, below.
 - Proposed: a save's difficulty is 8 + stat + Mastery of the **talent's own
   tree**. *Taunt* gets harder to resist with Guard.
 - Proposed: magic uses its school's Mastery, including weapon attacks made by
   a spell, such as *Firebrand*. The Burden penalty comes off.
 - Proposed: daggers belong to Swords and maces to Heavy Weapons. Fists have no
   tree yet.
+
+### Damage by tier
+
+- Decided: weapons keep their normal 5e dice.
+- Decided, for testing: each tier reached in a weapon's tree moves its die **up
+  one step** on the dice ladder, and the last tier **two steps**. What a talent
+  does itself comes on top.
+
+| Highest tier | none | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Longsword | 1d8 | 2d4 | 1d10 | 1d12 | 2d6 | 4d4 |
+| Greataxe | 1d12 | 2d6 | 2d8 | 4d4 | 2d10 | 4d6 |
+| Greatsword | 2d6 | 2d8 | 4d4 | 2d10 | 2d12 | 3d10 |
+
+A fighter at tier 5 with a stat of +4, against 30 hit points in plate with
+Defence 5, needs about 3.4 rounds with a greatsword, 4.1 with a greataxe and
+6.6 with a longsword, using plain attacks. Three to four rounds for the
+specialist is about right.
+
+- Proposed: spells grow the same way with their school's tier.
 
 ### Defence
 
@@ -176,8 +198,9 @@ by steps, instead of adding or cancelling.
 
 - The small steps are intended: they leave room for many modest upgrades. Two
   dice are preferred to one large one, because they swing less.
-- Proposed above 2d6: 2d8, 4d4, 2d10, 2d12, 4d6.
-- Proposed: no roll moves more than 4 steps in total.
+- Proposed above 2d6: 2d8, 4d4, 2d10, 2d12, 4d6, 3d10.
+- Proposed: talents and tags together move a roll no more than 4 steps, not
+  counting the steps from tiers.
 - From 1d8, a step down costs a full point on average and a step up adds half
   a point. "Damage down 1 step" is therefore a real price for a 1d8 weapon,
   but a small one for a 2d6 weapon. To be checked in testing.
@@ -191,9 +214,6 @@ by steps, instead of adding or cancelling.
   instead of more attacks each turn.
 - Decided: **one technique per turn**. A talent that includes an attack is
   the turn's attack.
-- Agreed as the level 1 baseline for the "half is blocked" target: a sword at
-  +7 to hit for 1d8 + 7, a greatsword at +7 for 2d8 + 6. With damage as die +
-  stat, a sword now does 1d8 + 4. See the open questions.
 
 ### Magic
 
@@ -398,6 +418,9 @@ rest window. Help pages for the ruleset.
 
 ### Balance
 
+Prices, steps, dice and the depth of trees are **expected to change in
+testing**, so they belong in one data file, not in code.
+
 The demo battle's bot already plays whole fights through the real engine. Once
 it can use talents, it can play thousands of them, so the balance tests run
 the actual game. Targets:
@@ -430,13 +453,17 @@ The first five block step 1 or 2.
    the target saves with.
 4. **Does armour reduce spell damage, and what does a critical hit do to
    armour?** Both once skipped it, which "no straight cancels" now rules out.
-5. **How is the 50% target met without Mastery on damage?** At 1d8 + 4, a
-   sword gets clearly less through armour than the baseline did.
+5. **Is plate too strong against beginners?** A tier 1 longsword needs about
+   21 rounds for 30 hit points in plate, though a greatsword needs 7.6. Between
+   equals with longswords, about 40% of damage gets through at tier 1, under
+   the 50% target.
 6. Which classes are there, and what are their focuses?
 7. Does any talent raise maximum hit points?
 8. Is helping an ally worth less than attacking, and how do bonuses stack?
 9. How do magic items carry over?
 10. How do everyday skills, such as Stealth and Perception, work? The simplest
     start is 5e's list with its proficiency bonus, used outside combat only.
-11. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
+11. How should the weapon trees grow? They will probably be expanded or
+    enhanced, since they take no part in links.
+12. Which cores are too good at will? *Rattle*, *Shield Wall* and *Killing
     Stroke* are the first to test. *Spirit Claws* may be too weak.
